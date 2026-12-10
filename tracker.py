@@ -12,7 +12,7 @@ ENDPOINTS = {
 }
 
 # 2. Your Discord Webhook & ntfy Topic
-DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1580714158880718878/UOZzUZRjcHEW3Dt_cYec2RcUv5esv7ttuFZs3ZN1mpmExVXA72v-qoaAYN5rrru244vB"
+DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
 NTFY_TOPIC = "https://ntfy.sh/robrun4223"
 
 STATE_FILE = "seen.json"
