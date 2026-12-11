@@ -115,7 +115,7 @@
     </header>
 
     <div id="statusBanner" class="status-banner">
-      <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
+      <div><span class="status-dot"></span><strong id="maintText">ing server status...</strong></div>
       <div style="color: var(--muted);">Last data change: <strong id="updatedAt" style="color: var(--text);">—</strong></div>
     </div>
 
@@ -252,7 +252,8 @@
 
     async function loadStatus() {
       try {
-        const res = await fetch("./status.json?t=" + Date.now());
+        const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
+        const res = await fetch(WORKER_URL + "?t=" + Date.now());
         const data = await res.json();
 
         const banner = document.getElementById("statusBanner");
