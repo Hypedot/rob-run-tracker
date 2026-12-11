@@ -3,7 +3,7 @@
     "ec_first_timers": 124,
     "ec_veterans": 63,
     "eu_first_timers": 364,
-    "eu_veterans": 81
+    "eu_veterans": 82
   },
   "endpoints": {
     "ec_first_timers": {
@@ -689,11 +689,11 @@
           "wipe_ts": 1797535061
         },
         {
-          "id": 5944,
-          "name": "Pine Rocas",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797419438
+          "id": 5898,
+          "name": "Coastal Campos",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797602019
         },
         {
           "id": 6158,
@@ -724,7 +724,7 @@
           "wipe_ts": 1797510763
         }
       ],
-      "total": 81
+      "total": 82
     }
   },
   "maintenance": {
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796997076
+  "updated_at": 1796997256
 }
