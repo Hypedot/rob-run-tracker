@@ -253,10 +253,11 @@
       }).join("");
     }
     const VISITOR_ID = sessionStorage.getItem("hyped_vid") || (() => {
-    const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    sessionStorage.setItem("hyped_vid", id);
-    return id;
-})();
+      const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      sessionStorage.setItem("hyped_vid", id);
+      return id;
+    })();
+
     async function loadStatus() {
       try {
         const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
@@ -264,9 +265,6 @@
         const data = await res.json();
 
         document.getElementById("onlineVisitors").textContent = data.online_visitors ?? 1;
-        const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
-        const res = await fetch(WORKER_URL + "?t=" + Date.now());
-        const data = await res.json();
 
         const banner = document.getElementById("statusBanner");
         const maintText = document.getElementById("maintText");
