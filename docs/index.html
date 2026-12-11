@@ -572,6 +572,19 @@ tbody tr:hover {
 .best-item-bottom {
   margin-top: 0 !important;
 }
+    /* Make the grid rows fit the tighter card height & remove any inner box on the first card */
+.best-grid,
+#bestServerGrid {
+  grid-auto-rows: auto !important;
+  align-items: stretch !important;
+}
+
+.best-item > div {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
   </style>
 </head>
 <body>
