@@ -1,6 +1,6 @@
 {
   "counts": {
-    "ec_first_timers": 124,
+    "ec_first_timers": 123,
     "ec_veterans": 63,
     "eu_first_timers": 364,
     "eu_veterans": 81
@@ -184,7 +184,7 @@
           "wipe_ts": 1797510865
         }
       ],
-      "total": 124
+      "total": 123
     },
     "ec_veterans": {
       "servers": [
@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797592474
         },
         {
@@ -476,8 +476,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797594900
         },
         {
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796991736
+  "updated_at": 1796992339
 }
