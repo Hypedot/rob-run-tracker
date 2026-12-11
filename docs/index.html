@@ -81,23 +81,31 @@
       color: #fca5a5;
     }
 
-    /* Best Server Recommendation Card */
-    .best-card {
-      display: none;
-      flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 14px; background: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(99, 102, 241, 0.1));
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      border-radius: 12px; padding: 14px 18px; margin-bottom: 20px;
+    /* 4-Card Best Server Recommendation Grid */
+    .best-section { margin-bottom: 22px; }
+    .best-header {
+      font-size: 0.78rem; font-weight: 800; color: #4ade80;
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 6px;
     }
-    .best-card.visible { display: flex; }
-    .best-tag {
-      display: inline-block; background: rgba(34, 197, 94, 0.2); color: #4ade80;
-      border: 1px solid rgba(34, 197, 94, 0.4); font-size: 0.72rem; font-weight: 800;
-      padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em;
-      margin-bottom: 4px;
+    .best-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
     }
-    .best-title { font-size: 1.05rem; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .best-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 0.9rem; }
+    .best-item {
+      background: linear-gradient(145deg, rgba(34, 197, 94, 0.08), var(--surface));
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .best-item.ec { border-left: 4px solid var(--ec); }
+    .best-item.eu { border-left: 4px solid var(--eu); }
+    .best-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .best-item-name { font-size: 1.02rem; font-weight: 800; margin-top: 2px; }
+    .best-item-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.84rem; color: var(--muted); padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
 
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
     .card {
@@ -168,19 +176,9 @@
       <div style="font-size: 0.82rem; opacity: 0.85;">Updated <span id="manualTime">—</span></div>
     </div>
 
-    <div id="bestServerCard" class="best-card">
-      <div>
-        <div class="best-tag">⚡ Best Server to Join Right Now</div>
-        <div class="best-title">
-          <span id="bestName">—</span>
-          <span id="bestBadge" class="badge badge-eu">—</span>
-        </div>
-      </div>
-      <div class="best-meta">
-        <span id="bestOcc">🟢 Empty</span>
-        <span>Wipe: <strong id="bestWipe">—</strong></span>
-        <button id="bestCopyBtn" class="copy-id">Copy ID</button>
-      </div>
+    <div id="bestServerSection" class="best-section" style="display: none;">
+      <div class="best-header">⚡ Best Servers to Join Right Now (Lowest Pop &amp; Freshest Wipe)</div>
+      <div id="bestServerGrid" class="best-grid"></div>
     </div>
 
     <div class="cards">
@@ -284,13 +282,55 @@
     }
 
     function renderBestServer() {
-      const card = document.getElementById("bestServerCard");
-      const pool = allServers.filter(s => activeEndpoint === "all" || s.endpoint === activeEndpoint);
+      const section = document.getElementById("bestServerSection");
+      const grid = document.getElementById("bestServerGrid");
 
-      if (pool.length === 0) {
-        card.classList.remove("visible");
+      if (allServers.length === 0) {
+        section.style.display = "none";
         return;
       }
+
+      const order = ["eu_first_timers", "eu_veterans", "ec_first_timers", "ec_veterans"];
+      const cardsHtml = order.map(epKey => {
+        const pool = allServers.filter(s => s.endpoint === epKey);
+        const meta = ENDPOINT_META[epKey];
+        const sideCls = epKey.startsWith("ec") ? "ec" : "eu";
+
+        if (pool.length === 0) {
+          return `<div class="best-item ${sideCls}">
+            <div>
+              <span class="badge ${meta.cls}">${meta.label}</span>
+              <div class="best-item-name" style="color: var(--muted);">No open servers</div>
+            </div>
+            <div class="best-item-bottom"><span>—</span><span>—</span></div>
+          </div>`;
+        }
+
+        const best = [...pool].sort((a, b) => {
+          const occA = a.occupancy ?? 99;
+          const occB = b.occupancy ?? 99;
+          if (occA !== occB) return occA - occB;
+          return (b.wipe_ts || 0) - (a.wipe_ts || 0);
+        })[0];
+
+        return `<div class="best-item ${sideCls}">
+          <div>
+            <div class="best-item-top">
+              <span class="badge ${meta.cls}">${meta.label}</span>
+              <button class="copy-id" onclick="copyId(this, ${best.id})">ID: ${best.id}</button>
+            </div>
+            <div class="best-item-name">${best.name || `ID-${best.id}`}</div>
+          </div>
+          <div class="best-item-bottom">
+            <span>${formatOcc(best.occupancy)}</span>
+            <span>Wipe: <strong style="color: var(--text);">${formatRelative(best.wipe_ts)}</strong></span>
+          </div>
+        </div>`;
+      }).join("");
+
+      grid.innerHTML = cardsHtml;
+      section.style.display = "block";
+    }
 
       const best = [...pool].sort((a, b) => {
         const occA = a.occupancy ?? 99;
