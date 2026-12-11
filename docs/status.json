@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797592474
         },
         {
@@ -448,8 +448,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797594900
         },
         {
@@ -490,8 +490,8 @@
         {
           "id": 5850,
           "name": "San Tierra",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797597060
         },
         {
@@ -502,18 +502,18 @@
           "wipe_ts": 1797547328
         },
         {
+          "id": 6196,
+          "name": "Rocky Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797538745
+        },
+        {
           "id": 6333,
           "name": "Shadow Sol",
           "occupancy": 1,
           "occupancy_label": "low_medium",
           "wipe_ts": 1797542381
-        },
-        {
-          "id": 6415,
-          "name": "Dusty Rocas",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797601315
         },
         {
           "id": 6506,
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796997256
+  "updated_at": 1796997736
 }
