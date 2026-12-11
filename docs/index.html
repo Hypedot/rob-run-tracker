@@ -3,588 +3,240 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="preconnect" href="https://googleapis.com">
-  <link rel="preconnect" href="https://gstatic.com" crossorigin>
-  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
   <title>Hyped — ROB RUN Live Server Tracker</title>
   <style>
-    /* === 1. MAKE THE 4 STAT CARDS (.cards > .card) ~30% SMALLER === */
-.cards {
-  gap: 10px !important;
-  margin-bottom: 14px !important;
-}
-
-.cards .card {
-  padding: 10px 14px !important;
-  border-radius: 12px !important;
-  min-height: auto !important;
-}
-
-.cards .card .label {
-  font-size: 0.72rem !important;
-  margin-bottom: 3px !important;
-  letter-spacing: 0.04em;
-}
-
-.cards .card .count {
-  font-family: 'Orbitron', sans-serif !important;
-  font-size: 1.45rem !important; /* ~30% smaller & futuristic */
-  font-weight: 700 !important;
-  line-height: 1.15 !important;
-}
-
-/* === 2. HIGH-VISIBILITY 2027 ANIMATIONS === */
-
-/* A. Stronger Animated Cyber Grid + Breathing Spotlight Background */
-body {
-  background-image:
-    radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.22), transparent 40%),
-    radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.18), transparent 45%),
-    linear-gradient(rgba(16, 185, 129, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(16, 185, 129, 0.055) 1px, transparent 1px) !important;
-  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px !important;
-  animation: cyberGridMove 14s linear infinite !important;
-}
-
-@keyframes cyberGridMove {
-  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
-  100% { background-position: 0 0, 0 0, 38px 38px, 38px 38px; }
-}
-
-/* B. Continuous Neon Scanner Sweep Across the Status Bar & Top Cards */
-.status-banner,
-.cards .card {
-  position: relative;
-  overflow: hidden;
-}
-
-.status-banner::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -50%;
-  width: 45%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
-  transform: skewX(-20deg);
-  animation: radarSweep 4.5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes radarSweep {
-  0% { left: -50%; }
-  100% { left: 140%; }
-}
-
-/* C. Subtle Breathing Glow & Interactive Lift on Stat Cards */
-.cards .card.eu-accent {
-  border-color: rgba(56, 189, 248, 0.25) !important;
-  animation: cardFloatIn 0.5s ease backwards, euPulse 4s ease-in-out infinite;
-}
-
-.cards .card.ec-accent {
-  border-color: rgba(245, 158, 11, 0.25) !important;
-  animation: cardFloatIn 0.5s ease backwards, ecPulse 4s ease-in-out infinite 2s;
-}
-
-@keyframes euPulse {
-  0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 rgba(56, 189, 248, 0); }
-  50% { box-shadow: 0 8px 28px -6px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(56, 189, 248, 0.35); }
-}
-
-@keyframes ecPulse {
-  0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 rgba(245, 158, 11, 0); }
-  50% { box-shadow: 0 8px 28px -6px rgba(245, 158, 11, 0.2), inset 0 1px 0 rgba(245, 158, 11, 0.32); }
-}
-
-@keyframes cardFloatIn {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* D. Frosted Table Wrap & Controls Bar */
-.table-wrap {
-  background: rgba(14, 19, 29, 0.74) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 16px !important;
-  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8);
-}
-
-/* E. Tactile Filter Pills inside .controls */
-.controls button {
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.2s ease,
-              background-color 0.2s ease !important;
-}
-
-.controls button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22);
-}
     :root {
-      --bg: #0b0e14;
       --surface: #131823;
       --surface-hover: #1a2130;
       --border: #232c3d;
       --text: #e6edf3;
       --muted: #8b949e;
-      --eu: #3b82f6;
-      --ec: #ef4444;
       --green: #22c55e;
       --yellow: #eab308;
       --accent: #6366f1;
+      --emerald: #10b981;
+      --obsidian: #06080d;
+      --glass: rgba(14, 19, 29, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.08);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ---------- Base ---------- */
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
       line-height: 1.5;
       padding: 24px 16px 48px;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      background-color: var(--obsidian);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.15), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.13), transparent 40%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+      animation: gridMove 14s linear infinite;
+    }
+    @keyframes gridMove {
+      from { background-position: 0 0, 0 0, 0 0, 0 0; }
+      to   { background-position: 0 0, 0 0, 38px 38px, 38px 38px; }
     }
     .container { max-width: 1120px; margin: 0 auto; }
+    .muted { color: var(--muted); }
+
+    /* Frosted glass (shared blur) */
+    .card, .status-banner, .table-wrap, .best-item {
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+
+    /* ---------- Header ---------- */
     header {
-      display: flex; flex-wrap: wrap; justify-content: space-between;
-      align-items: center; gap: 16px; margin-bottom: 24px;
-      padding-bottom: 20px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
     }
-    .brand h1 { font-size: 1.65rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .brand h1 {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Orbitron', sans-serif; font-size: 1.65rem; font-weight: 800;
+      letter-spacing: 0.05em; text-transform: uppercase;
+      text-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
+    }
     .brand .tag {
-      background: rgba(99, 102, 241, 0.15); color: #818cf8;
-      border: 1px solid rgba(99, 102, 241, 0.35); font-size: 0.75rem;
-      padding: 2px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase;
+      padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.35);
     }
-    .brand p { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .brand p { margin-top: 4px; color: var(--muted); font-size: 0.92rem; }
     .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
-      border-radius: 8px; font-size: 0.88rem; font-weight: 600; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600; text-decoration: none;
       border: 1px solid var(--border); background: var(--surface); color: var(--text);
     }
     .btn:hover { background: var(--surface-hover); }
-    .btn-discord { background: #5865F2; border-color: #5865F2; color: #fff; }
-    .btn-discord:hover { background: #4752c4; }
+    .btn-discord {
+      position: relative; overflow: hidden;
+      background: #5865f2; border-color: #5865f2; color: #fff;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-discord:hover { background: #4752c4; transform: translateY(-2px); box-shadow: 0 8px 26px rgba(88, 101, 242, 0.55); }
+    .btn-discord::after {
+      content: ""; position: absolute; top: 0; left: -130%; width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      transform: skewX(-24deg); animation: shine 3.8s infinite;
+    }
+    @keyframes shine {
+      0%, 60% { transform: translateX(0) skewX(-24deg); }
+      100%    { transform: translateX(483.33%) skewX(-24deg); }
+    }
 
-    /* Game & Manual Status Banners */
+    /* ---------- Status banners ---------- */
     .status-banner {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; font-size: 0.9rem;
+      position: relative; overflow: hidden;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 14px; padding: 12px 16px; font-size: 0.9rem;
+      background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px;
+      box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
-    .status-banner.maint { border-color: rgba(234, 179, 8, 0.5); background: rgba(234, 179, 8, 0.08); }
+    .status-banner::after {
+      content: ""; position: absolute; top: 0; left: -50%; width: 45%; height: 100%; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+      transform: skewX(-20deg); animation: radar 4.5s ease-in-out infinite;
+    }
+    @keyframes radar {
+      from { transform: translateX(0) skewX(-20deg); }
+      to   { transform: translateX(422.22%) skewX(-20deg); }
+    }
     .status-dot {
-      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-      background: var(--green); margin-right: 8px; box-shadow: 0 0 8px var(--green);
+      display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%;
+      background: var(--green); box-shadow: 0 0 8px var(--green);
     }
-    .status-banner.maint .status-dot { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .maint .status-dot { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
 
     .manual-banner {
-      display: none;
-      flex-wrap: wrap; justify-content: space-between; align-items: center;
-      gap: 12px; border-radius: 10px; padding: 13px 16px; margin-bottom: 18px;
-      font-size: 0.92rem; border: 1px solid transparent;
+      display: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 18px; padding: 13px 16px; border: 1px solid transparent; border-radius: 10px; font-size: 0.92rem;
     }
-    .manual-banner.updating {
-      display: flex;
-      background: rgba(234, 179, 8, 0.12);
-      border-color: rgba(234, 179, 8, 0.55);
-      color: #fde047;
-    }
-    .manual-banner.offline {
-      display: flex;
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.6);
-      color: #fca5a5;
-    }
+    .manual-banner.updating, .manual-banner.offline { display: flex; }
+    .manual-banner.updating { background: rgba(234, 179, 8, 0.12); border-color: rgba(234, 179, 8, 0.55); color: #fde047; }
+    .manual-banner.offline  { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.6);  color: #fca5a5; }
 
-    /* 4-Card Best Server Recommendation Grid */
+    /* ---------- Best servers ---------- */
     .best-section { margin-bottom: 22px; }
     .best-header {
-      font-size: 0.78rem; font-weight: 800; color: #4ade80;
-      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
-      display: flex; align-items: center; gap: 6px;
+      display: flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 14px 16px;
+      color: #4ade80; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
     }
     .best-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 14px 16px;
     }
     .best-item {
-      background: linear-gradient(145deg, rgba(34, 197, 94, 0.08), var(--surface));
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      border-radius: 12px; padding: 14px 16px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 14px 16px;
+      background: rgba(14, 19, 29, 0.76); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
     }
-    .best-item.ec { border-left: 4px solid var(--ec); }
-    .best-item.eu { border-left: 4px solid var(--eu); }
-    .best-item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .best-item-name { font-size: 1.02rem; font-weight: 800; margin-top: 2px; }
+    .best-item.eu { --c: 56, 189, 248; }
+    .best-item.ec { --c: 239, 68, 68; }
+    .best-item.eu, .best-item.ec {
+      border-color: rgba(var(--c), 0.42);
+      box-shadow: 0 10px 28px -8px rgba(var(--c), 0.22), inset 0 1px 0 rgba(var(--c), 0.28);
+    }
+    .best-item.eu:hover, .best-item.ec:hover {
+      transform: translateY(-4px) scale(1.015);
+      border-color: rgba(var(--c), 0.75);
+      box-shadow: 0 16px 36px -6px rgba(var(--c), 0.34), inset 0 1px 0 rgba(var(--c), 0.45);
+    }
+    .best-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .best-item-top > * { white-space: nowrap; }
+    .best-item-top .badge { padding: 3px 8px; font-size: 0.72rem; }
+    .best-item-name { margin-top: 8px; font-size: 1.05rem; font-weight: 800; }
     .best-item-bottom {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 0.84rem; color: var(--muted); padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      color: var(--muted); font-size: 0.72rem;
     }
+    .best-item-bottom > * { white-space: nowrap; }
+    .best-item-bottom strong { color: var(--text); }
 
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    /* ---------- Stat cards ---------- */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      padding: 16px; cursor: pointer; transition: 0.15s ease;
+      padding: 10px 14px; cursor: pointer;
+      background: var(--glass); border: 1px solid var(--glass-border); border-radius: 12px;
+      box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
-    .card:hover { border-color: var(--accent); background: var(--surface-hover); }
-    .card .label { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .card .count { font-size: 1.9rem; font-weight: 800; margin-top: 4px; }
-    .eu-accent { border-left: 4px solid var(--eu); }
-    .ec-accent { border-left: 4px solid var(--ec); }
+    .eu-accent, .ec-accent {
+      border-color: rgba(var(--c), 0.25);
+      animation: rise 0.5s ease backwards, pulse 4s ease-in-out infinite;
+    }
+    .eu-accent { --c: 56, 189, 248; --a: 0.22; --i: 0.35; }
+    .ec-accent { --c: 245, 158, 11; --a: 0.2;  --i: 0.32; animation-delay: 0s, 2s; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 rgba(var(--c), 0); }
+      50%      { box-shadow: 0 8px 28px -6px rgba(var(--c), var(--a)), inset 0 1px 0 rgba(var(--c), var(--i)); }
+    }
+    .card .label {
+      margin-bottom: 3px; color: var(--muted); font-size: 0.72rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .card .count { margin-top: 4px; font-family: 'Orbitron', sans-serif; font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+
+    /* ---------- Controls ---------- */
     .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
     .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
     .pill {
       padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: var(--surface); color: var(--muted); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
     }
-    .pill:hover { color: var(--text); }
-    .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pill:hover { color: var(--text); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22); }
+    .pill.active {
+      background: rgba(16, 185, 129, 0.18); border-color: var(--emerald); color: #6ee7b7;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.3);
+    }
     .search-box { margin-left: auto; min-width: 240px; flex: 1; max-width: 340px; }
     .search-box input {
       width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: var(--surface); color: var(--text); font-size: 0.9rem; outline: none;
     }
-    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
-    th {
-      padding: 13px 16px; color: var(--muted); font-size: 0.78rem; text-transform: uppercase;
-      border-bottom: 1px solid var(--border); background: rgba(0, 0, 0, 0.15);
+
+    /* ---------- Table ---------- */
+    .table-wrap {
+      overflow-x: auto; background: rgba(14, 19, 29, 0.74); border: 1px solid var(--glass-border);
+      border-radius: 16px; box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8);
     }
-    td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; background: rgba(0, 0, 0, 0.15); }
     tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background-color 0.16s ease; }
+    tbody tr:hover { background: rgba(16, 185, 129, 0.06); }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
     .badge-eu { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
     .badge-ec { background: rgba(239, 68, 68, 0.15); color: #f87171; }
     .copy-id {
-      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text);
-      padding: 3px 8px; border-radius: 6px; font-family: monospace; font-size: 0.84rem; cursor: pointer;
+      padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.05);
+      color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .copy-id:hover { border-color: var(--accent); }
+    .copy-id:hover { border-color: var(--accent); transform: translateY(-1.5px); }
+    .copy-id:active { transform: scale(0.96); }
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
     footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+
+    /* ---------- Refresh bar ---------- */
+    #refreshProgressBar {
+      position: fixed; top: 0; left: 0; width: 100%; height: 2.5px; z-index: 9999;
+      background: linear-gradient(90deg, #10b981, #38bdf8); box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+      transform-origin: left; pointer-events: none;
+    }
+
     @media (max-width: 640px) { .search-box { max-width: 100%; margin-left: 0; } }
-    /* === HYPED 2027 DARK TACTICAL HEIST UI === */
-:root {
-  --bg-obsidian: #06080d;
-  --glass-bg: rgba(14, 19, 29, 0.72);
-  --glass-bg-hover: rgba(19, 27, 42, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --emerald: #10b981;
-  --emerald-bright: #34d399;
-  --emerald-glow: rgba(16, 185, 129, 0.35);
-  --cyan-glow: rgba(56, 189, 248, 0.22);
-}
-
-/* 1. Animated Tactical Grid + Dual Ambient Spotlights */
-body {
-  background-color: var(--bg-obsidian) !important;
-  color: #f1f5f9;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-image:
-    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.15), transparent 36%),
-    radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.13), transparent 40%),
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) !important;
-  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px !important;
-  animation: tacticalGridDrift 22s linear infinite;
-  overflow-x: hidden;
-}
-
-@keyframes tacticalGridDrift {
-  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
-  100% { background-position: 0 0, 0 0, 42px 42px, 42px 42px; }
-}
-
-/* 2. Futuristic Orbitron Font for Headings & "Best Servers" */
-h1,
-.best-section-title,
-.section-title {
-  font-family: 'Orbitron', sans-serif !important;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  text-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
-}
-
-/* Crisp Monospace for Server IDs */
-.server-id,
-code,
-.copy-btn {
-  font-family: 'JetBrains Mono', monospace !important;
-}
-
-/* 3. Frosted Glassmorphism Cards + Staggered Entrance Animation */
-.best-card,
-.rec-card,
-.card,
-.status-banner,
-.table-wrapper,
-.table-container {
-  background: var(--glass-bg) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--glass-border) !important;
-  border-radius: 16px;
-  box-shadow:
-    0 14px 36px -10px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.25s ease,
-    box-shadow 0.25s ease,
-    background 0.25s ease;
-}
-
-/* Laser Top Edge + Hover Elevation on the 4 Best Server Cards */
-.best-card,
-.rec-card {
-  position: relative;
-  overflow: hidden;
-  animation: cardSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.best-card:nth-child(1), .rec-card:nth-child(1) { animation-delay: 0.05s; }
-.best-card:nth-child(2), .rec-card:nth-child(2) { animation-delay: 0.12s; }
-.best-card:nth-child(3), .rec-card:nth-child(3) { animation-delay: 0.19s; }
-.best-card:nth-child(4), .rec-card:nth-child(4) { animation-delay: 0.26s; }
-
-@keyframes cardSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.best-card::before,
-.rec-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 10%;
-  right: 10%;
-  height: 1.5px;
-  background: linear-gradient(90deg, transparent, var(--emerald-bright), transparent);
-  opacity: 0.75;
-}
-
-.best-card:hover,
-.rec-card:hover {
-  background: var(--glass-bg-hover) !important;
-  transform: translateY(-5px) scale(1.015);
-  border-color: rgba(16, 185, 129, 0.48) !important;
-  box-shadow:
-    0 18px 40px -8px rgba(16, 185, 129, 0.26),
-    inset 0 1px 0 0 rgba(52, 211, 153, 0.3);
-}
-
-/* 4. Animated Shimmer Discord CTA Button */
-.discord-btn,
-a[href*="discord"] {
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.discord-btn::after,
-a[href*="discord"]::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -130%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-  transform: skewX(-24deg);
-  animation: lightSweep 3.8s infinite;
-}
-
-.discord-btn:hover,
-a[href*="discord"]:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 26px rgba(88, 101, 242, 0.55);
-}
-
-@keyframes lightSweep {
-  0%, 60% { left: -130%; }
-  100% { left: 160%; }
-}
-
-/* 5. Glowing Filter Pills & Tactile Copy Buttons */
-button {
-  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-button:hover {
-  transform: translateY(-1.5px);
-}
-
-button:active {
-  transform: scale(0.96);
-}
-
-button.active {
-  background: rgba(16, 185, 129, 0.18) !important;
-  border-color: var(--emerald) !important;
-  color: #6ee7b7 !important;
-  box-shadow: 0 0 18px rgba(16, 185, 129, 0.3);
-}
-
-/* 6. Top 30-Second Auto-Refresh Progress Bar */
-#refreshProgressBar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 2.5px;
-  width: 100%;
-  background: linear-gradient(90deg, #10b981, #38bdf8);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
-  transform-origin: left;
-  z-index: 9999;
-  pointer-events: none;
-}
-
-/* 7. Smooth Table Row Hover Highlight */
-tbody tr {
-  transition: background-color 0.16s ease, transform 0.16s ease;
-}
-
-tbody tr:hover {
-  background-color: rgba(16, 185, 129, 0.06) !important;
-}
-    /* 1. Keep Blue (EU) & Red (EC/NA) borders uniform & glowing without the thick curved bar */
-.best-card,
-.rec-card,
-[class*="best"] > div {
-  border-left-width: 1px !important;
-  padding: 14px 16px !important;
-}
-
-/* === EXACT STYLING FOR .best-item CARDS (BLUE EU / RED EC) === */
-
-/* 1. Restore Frosted Glass Cards on .best-item */
-.best-item {
-  background: rgba(14, 19, 29, 0.76) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 14px !important;
-  padding: 14px 16px !important;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.25s ease,
-              border-color 0.25s ease !important;
-}
-
-/* 2. Clean Uniform Blue Glow for EU & Red Glow for EC/NA */
-.best-item.eu {
-  border-color: rgba(56, 189, 248, 0.42) !important;
-  box-shadow: 0 10px 28px -8px rgba(56, 189, 248, 0.22),
-              inset 0 1px 0 rgba(56, 189, 248, 0.28) !important;
-}
-
-.best-item.eu:hover {
-  transform: translateY(-4px) scale(1.015);
-  border-color: rgba(56, 189, 248, 0.75) !important;
-  box-shadow: 0 16px 36px -6px rgba(56, 189, 248, 0.34),
-              inset 0 1px 0 rgba(56, 189, 248, 0.45) !important;
-}
-
-.best-item.ec {
-  border-color: rgba(239, 68, 68, 0.42) !important;
-  box-shadow: 0 10px 28px -8px rgba(239, 68, 68, 0.22),
-              inset 0 1px 0 rgba(239, 68, 68, 0.28) !important;
-}
-
-.best-item.ec:hover {
-  transform: translateY(-4px) scale(1.015);
-  border-color: rgba(239, 68, 68, 0.75) !important;
-  box-shadow: 0 16px 36px -6px rgba(239, 68, 68, 0.34),
-              inset 0 1px 0 rgba(239, 68, 68, 0.45) !important;
-}
-
-/* 3. Clean Spacing & Single-Line Alignment in .best-item-bottom */
-.best-item-bottom {
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  gap: 10px !important;
-  font-size: 0.78rem !important;
-  margin-top: 10px !important;
-}
-
-.best-item-bottom > * {
-  white-space: nowrap !important;
-}
-    /* Keep top badge text single-line & give bottom row 8px extra breathing room */
-.best-item {
-  padding: 13px 13px !important;
-}
-
-.best-item-top span,
-.best-item-top div {
-  white-space: nowrap !important;
-  font-size: 0.72rem !important;
-}
-
-.best-item-bottom {
-  font-size: 0.72rem !important;
-  gap: 6px !important;
-}
-    /* Keep "ID: 6196" on one single line & vertically center all 4 cards evenly */
-.best-item {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-}
-
-.best-item-top {
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  gap: 6px !important;
-}
-
-.best-item-top > * {
-  white-space: nowrap !important;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
-}
-    /* Remove the empty middle gap inside .best-item cards */
-.best-item {
-  min-height: auto !important;
-  height: auto !important;
-  justify-content: center !important;
-  gap: 14px !important;
-  padding: 14px 16px !important;
-}
-
-.best-item-name {
-  margin-top: 8px !important;
-  font-size: 1.05rem !important;
-}
-
-.best-item-bottom {
-  margin-top: 0 !important;
-}
-    /* Make the grid rows fit the tighter card height & remove any inner box on the first card */
-.best-grid,
-#bestServerGrid {
-  grid-auto-rows: auto !important;
-  align-items: stretch !important;
-}
-
-.best-item > div {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
   </style>
 </head>
 <body>
@@ -613,7 +265,7 @@ tbody tr:hover {
       <div style="font-size: 0.82rem; opacity: 0.85;">Updated <span id="manualTime">—</span></div>
     </div>
 
-    <div id="bestServerSection" class="best-section" style="display: none;">
+    <div id="bestServerSection" class="best-section" hidden>
       <div class="best-header">⚡ Best Servers to Join Right Now (Lowest Pop &amp; Freshest Wipe)</div>
       <div id="bestServerGrid" class="best-grid"></div>
     </div>
@@ -679,260 +331,186 @@ tbody tr:hover {
   </div>
 
   <script>
-    const ENDPOINT_META = {
-      eu_first_timers: { label: "EU (First-Timers)", cls: "badge-eu" },
-      eu_veterans: { label: "EU (Veterans)", cls: "badge-eu" },
-      ec_first_timers: { label: "EC/NA (First-Timers)", cls: "badge-ec" },
-      ec_veterans: { label: "EC/NA (Veterans)", cls: "badge-ec" }
+  (() => {
+    const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
+    const REFRESH_MS = 30000;
+    const ENDPOINTS = {
+      eu_first_timers: { label: "EU (First-Timers)",   cls: "badge-eu", side: "eu" },
+      eu_veterans:     { label: "EU (Veterans)",       cls: "badge-eu", side: "eu" },
+      ec_first_timers: { label: "EC/NA (First-Timers)", cls: "badge-ec", side: "ec" },
+      ec_veterans:     { label: "EC/NA (Veterans)",     cls: "badge-ec", side: "ec" }
     };
+    const OCC = ["🟢 Empty", "🟡 Low / Medium", "🔴 High"];
 
-    let allServers = [];
-    let activeEndpoint = "all";
-    let activeOcc = "all";
-    let searchQuery = "";
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const formatOcc = o => OCC[o] ?? "⚪ Unknown";
+    // Only touch the DOM when the markup actually changed (avoids needless reflows)
+    const setHtml = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html; } };
 
-    function formatRelative(unixSec) {
-      if (!unixSec) return "Unknown";
-      const diff = unixSec - Math.floor(Date.now() / 1000);
-      const abs = Math.abs(diff);
-      const suffix = diff >= 0 ? "from now" : "ago";
-      if (abs < 60) return `${abs}s ${suffix}`;
-      if (abs < 3600) return `${Math.floor(abs / 60)}m ${suffix}`;
-      if (abs < 86400) {
-        return `${Math.floor(abs / 3600)}h ${Math.floor((abs % 3600) / 60)}m ${suffix}`;
-      }
-      return `${Math.floor(abs / 86400)}d ${Math.floor((abs % 86400) / 3600)}h ${suffix}`;
+    function formatRelative(ts) {
+      if (!ts) return "Unknown";
+      const diff = ts - Math.floor(Date.now() / 1000), a = Math.abs(diff), s = diff >= 0 ? "from now" : "ago";
+      if (a < 60) return `${a}s ${s}`;
+      if (a < 3600) return `${Math.floor(a / 60)}m ${s}`;
+      if (a < 86400) return `${Math.floor(a / 3600)}h ${Math.floor((a % 3600) / 60)}m ${s}`;
+      return `${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h ${s}`;
     }
 
-    function formatOcc(occ) {
-      if (occ === 0) return "🟢 Empty";
-      if (occ === 1) return "🟡 Low / Medium";
-      if (occ === 2) return "🔴 High";
-      return "⚪ Unknown";
-    }
+    const VISITOR_ID = (() => {
+      const make = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try {
+        let id = sessionStorage.getItem("hyped_vid");
+        if (!id) sessionStorage.setItem("hyped_vid", id = make());
+        return id;
+      } catch { return make(); }
+    })();
 
-    function copyId(btn, id) {
-      navigator.clipboard.writeText(String(id));
-      const orig = btn.textContent;
-      btn.textContent = "Copied!";
-      setTimeout(() => { btn.textContent = orig; }, 1200);
-    }
+    const state = { endpoint: "all", occ: "all", q: "" };
+    let servers = [];
+    let loading = false;
 
-    function renderBestServer() {
-      const section = document.getElementById("bestServerSection");
-      const grid = document.getElementById("bestServerGrid");
+    /* ---------- Rendering ---------- */
+    function renderBest() {
+      const section = $("bestServerSection");
+      section.hidden = !servers.length;
+      if (!servers.length) return;
 
-      if (allServers.length === 0) {
-        section.style.display = "none";
-        return;
-      }
+      const now = Math.floor(Date.now() / 1000);
+      // 0 = fresh empty, 1 = fresh low/med, 2 = empty, 3 = low/med, 4 = high ("fresh" = >6d of wipe timer left)
+      const score = s => {
+        const fresh = s.wipe_ts && s.wipe_ts - now > 6 * 86400;
+        return s.occupancy === 0 ? (fresh ? 0 : 2) : s.occupancy === 1 ? (fresh ? 1 : 3) : 4;
+      };
+      const better = (a, b) => score(a) - score(b) || (b.wipe_ts || 0) - (a.wipe_ts || 0);
 
-      const order = ["eu_first_timers", "eu_veterans", "ec_first_timers", "ec_veterans"];
-      const cardsHtml = order.map(epKey => {
-        const pool = allServers.filter(s => s.endpoint === epKey);
-        const meta = ENDPOINT_META[epKey];
-        const sideCls = epKey.startsWith("ec") ? "ec" : "eu";
-
-        if (pool.length === 0) {
-          return `<div class="best-item ${sideCls}">
-            <div>
-              <span class="badge ${meta.cls}">${meta.label}</span>
-              <div class="best-item-name" style="color: var(--muted);">No open servers</div>
-            </div>
+      setHtml($("bestServerGrid"), Object.entries(ENDPOINTS).map(([key, m]) => {
+        const pool = servers.filter(s => s.endpoint === key);
+        if (!pool.length) {
+          return `<div class="best-item ${m.side}">
+            <div><span class="badge ${m.cls}">${m.label}</span><div class="best-item-name muted">No open servers</div></div>
             <div class="best-item-bottom"><span>—</span><span>—</span></div>
           </div>`;
         }
-
-        const nowSec = Math.floor(Date.now() / 1000);
-        const best = [...pool].sort((a, b) => {
-          // Score: 0 = Fresh Empty (<24h), 1 = Fresh Low/Med (<24h), 2 = Any Empty, 3 = Any Low/Med, 4 = High
-          const score = s => {
-            const isFresh = s.wipe_ts && (s.wipe_ts - nowSec) > 6 * 86400; // < 24h since wipe started
-            if (s.occupancy === 0 && isFresh) return 0;
-            if (s.occupancy === 1 && isFresh) return 1;
-            if (s.occupancy === 0) return 2;
-            if (s.occupancy === 1) return 3;
-            return 4;
-          };
-          const diff = score(a) - score(b);
-          if (diff !== 0) return diff;
-          return (b.wipe_ts || 0) - (a.wipe_ts || 0);
-        })[0];
-
-        return `<div class="best-item ${sideCls}">
+        const b = pool.reduce((best, s) => (better(s, best) < 0 ? s : best));
+        return `<div class="best-item ${m.side}">
           <div>
             <div class="best-item-top">
-              <span class="badge ${meta.cls}">${meta.label}</span>
-              <button class="copy-id" onclick="copyId(this, ${best.id})">ID: ${best.id}</button>
+              <span class="badge ${m.cls}">${m.label}</span>
+              <button class="copy-id" data-copy="${b.id}">ID: ${b.id}</button>
             </div>
-            <div class="best-item-name">${best.name || `ID-${best.id}`}</div>
+            <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
           </div>
           <div class="best-item-bottom">
-            <span>${formatOcc(best.occupancy)}</span>
-            <span>Wipe: <strong style="color: var(--text);">${formatRelative(best.wipe_ts)}</strong></span>
+            <span>${formatOcc(b.occupancy)}</span>
+            <span>Wipe: <strong>${formatRelative(b.wipe_ts)}</strong></span>
           </div>
         </div>`;
-      }).join("");
-
-      grid.innerHTML = cardsHtml;
-      section.style.display = "block";
+      }).join(""));
     }
 
     function renderTable() {
-      renderBestServer();
-      const tbody = document.getElementById("serverTableBody");
-      const filtered = allServers.filter(s => {
-        if (activeEndpoint !== "all" && s.endpoint !== activeEndpoint) return false;
-        if (activeOcc === "low" && s.occupancy > 1) return false;
-        if (searchQuery) {
-          const q = searchQuery.toLowerCase();
-          if (!(s.name || "").toLowerCase().includes(q) && !String(s.id).includes(q)) return false;
-        }
-        return true;
-      });
-
-      filtered.sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
-
-      if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(s => {
-        const meta = ENDPOINT_META[s.endpoint] || { label: s.endpoint, cls: "badge-eu" };
+      const rows = servers.filter(s =>
+        (state.endpoint === "all" || s.endpoint === state.endpoint) &&
+        !(state.occ === "low" && s.occupancy > 1) &&
+        (!state.q || s.search.includes(state.q) || String(s.id).includes(state.q))
+      );
+      setHtml($("serverTableBody"), rows.length ? rows.map(s => {
+        const m = ENDPOINTS[s.endpoint] || { label: s.endpoint, cls: "badge-eu" };
         return `<tr>
-          <td><strong>${s.name || "Unknown"}</strong></td>
-          <td><span class="badge ${meta.cls}">${meta.label}</span></td>
-          <td><button class="copy-id" onclick="copyId(this, ${s.id})">${s.id}</button></td>
+          <td><strong>${esc(s.name || "Unknown")}</strong></td>
+          <td><span class="badge ${m.cls}">${m.label}</span></td>
+          <td><button class="copy-id" data-copy="${s.id}">${s.id}</button></td>
           <td>${formatOcc(s.occupancy)}</td>
           <td>${formatRelative(s.wipe_ts)}</td>
         </tr>`;
-      }).join("");
+      }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
     }
 
-    const VISITOR_ID = sessionStorage.getItem("hyped_vid") || (() => {
-      const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      sessionStorage.setItem("hyped_vid", id);
-      return id;
-    })();
-
+    /* ---------- Data loading ---------- */
     async function loadStatus() {
+      if (loading) return;
+      loading = true;
       try {
-        const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
         const res = await fetch(`${WORKER_URL}?ping=${VISITOR_ID}&t=${Date.now()}`);
         const data = await res.json();
 
-        document.getElementById("onlineVisitors").textContent = data.online_visitors ?? 1;
+        $("onlineVisitors").textContent = data.online_visitors ?? 1;
 
-        const banner = document.getElementById("statusBanner");
-        const maintText = document.getElementById("maintText");
-        if (data.maintenance && data.maintenance.active) {
-          banner.classList.add("maint");
-          maintText.textContent = "Maintenance Active" + (data.maintenance.notice ? `: ${data.maintenance.notice}` : "");
-        } else {
-          banner.classList.remove("maint");
-          maintText.textContent = "Game Servers Online & Operational";
+        const maint = data.maintenance;
+        $("statusBanner").classList.toggle("maint", !!maint?.active);
+        $("maintText").textContent = maint?.active
+          ? "Maintenance Active" + (maint.notice ? `: ${maint.notice}` : "")
+          : "Game Servers Online & Operational";
+
+        const m = data.tracker_manual;
+        const manualOn = m && (m.state === "updating" || m.state === "offline");
+        $("manualBanner").className = "manual-banner" + (manualOn ? ` ${m.state}` : "");
+        if (manualOn) {
+          $("manualTitle").textContent = m.state === "updating" ? "🛠️ Tracker Updating:" : "🔴 Tracker Offline:";
+          $("manualNote").textContent = m.note || "";
+          $("manualTime").textContent = formatRelative(m.updated_at);
         }
 
-        const manualBanner = document.getElementById("manualBanner");
-        const manual = data.tracker_manual;
-        if (manual && (manual.state === "updating" || manual.state === "offline")) {
-          manualBanner.className = `manual-banner ${manual.state}`;
-          document.getElementById("manualTitle").textContent =
-            manual.state === "updating" ? "🛠️ Tracker Updating:" : "🔴 Tracker Offline:";
-          document.getElementById("manualNote").textContent = manual.note || "";
-          document.getElementById("manualTime").textContent = formatRelative(manual.updated_at);
-        } else {
-          manualBanner.className = "manual-banner";
-        }
+        $("updatedAt").textContent = formatRelative(data.updated_at);
+        for (const key in ENDPOINTS) $("count-" + key).textContent = data.counts?.[key] ?? 0;
 
-        document.getElementById("updatedAt").textContent = formatRelative(data.updated_at);
+        servers = Object.entries(data.endpoints || {})
+          .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: (s.name || "").toLowerCase() })))
+          .sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
 
-        const counts = data.counts || {};
-        for (const key of Object.keys(ENDPOINT_META)) {
-          const el = document.getElementById("count-" + key);
-          if (el) el.textContent = counts[key] ?? 0;
-        }
-
-        const list = [];
-        for (const [epKey, epData] of Object.entries(data.endpoints || {})) {
-          for (const srv of (epData.servers || [])) {
-            list.push({ ...srv, endpoint: epKey });
-          }
-        }
-        allServers = list;
+        renderBest();
         renderTable();
-      } catch (err) {
-        document.getElementById("maintText").textContent = "Unable to load status.json";
+      } catch {
+        $("maintText").textContent = "Unable to load status.json";
+      } finally {
+        loading = false;
       }
     }
 
-    document.querySelectorAll("#endpointFilters .pill").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#endpointFilters .pill").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeEndpoint = btn.dataset.filter;
-        renderTable();
-      });
+    /* ---------- Events (delegated) ---------- */
+    const bindPills = (id, key) => $(id).addEventListener("click", e => {
+      const btn = e.target.closest(".pill");
+      if (!btn) return;
+      e.currentTarget.querySelector(".active")?.classList.remove("active");
+      btn.classList.add("active");
+      state[key] = btn.dataset.filter ?? btn.dataset.occ;
+      renderTable();
+    });
+    bindPills("endpointFilters", "endpoint");
+    bindPills("occFilters", "occ");
+
+    document.querySelector(".cards").addEventListener("click", e => {
+      const card = e.target.closest(".card[data-endpoint]");
+      if (card) document.querySelector(`#endpointFilters .pill[data-filter="${card.dataset.endpoint}"]`)?.click();
     });
 
-    document.querySelectorAll(".card[data-endpoint]").forEach(card => {
-      card.addEventListener("click", () => {
-        const targetBtn = document.querySelector(`#endpointFilters .pill[data-filter="${card.dataset.endpoint}"]`);
-        if (targetBtn) targetBtn.click();
-      });
-    });
-
-    document.querySelectorAll("#occFilters .pill").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#occFilters .pill").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeOcc = btn.dataset.occ;
-        renderTable();
-      });
-    });
-
-    document.getElementById("searchInput").addEventListener("input", e => {
-      searchQuery = e.target.value.trim();
+    $("searchInput").addEventListener("input", e => {
+      state.q = e.target.value.trim().toLowerCase();
       renderTable();
     });
 
-    loadStatus();
-    setInterval(loadStatus, 30000);
-  </script>
-  <script>
-  (function setupLiveAutoRefresh() {
-    const REFRESH_INTERVAL_MS = 30000; // 30 seconds
-    const bar = document.getElementById("refreshProgressBar");
+    document.addEventListener("click", e => {
+      const btn = e.target.closest("[data-copy]");
+      if (!btn || btn.dataset.orig) return;
+      navigator.clipboard?.writeText(btn.dataset.copy)?.catch(() => {});
+      btn.dataset.orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = btn.dataset.orig; delete btn.dataset.orig; }, 1200);
+    });
 
-    function animateRefreshBar() {
-      if (!bar) return;
-      bar.style.transition = "none";
-      bar.style.transform = "scaleX(0)";
-      // Force reflow so the browser restarts the transition cleanly
-      void bar.offsetWidth;
-      bar.style.transition = `transform ${REFRESH_INTERVAL_MS}ms linear`;
-      bar.style.transform = "scaleX(1)";
+    /* ---------- Single refresh timer + progress bar ---------- */
+    const bar = $("refreshProgressBar");
+    let barAnim;
+    function tick() {
+      barAnim?.cancel();
+      barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+                            { duration: REFRESH_MS, easing: "linear", fill: "forwards" });
+      loadStatus();
     }
-
-    // Start progress bar on initial load
-    animateRefreshBar();
-
-    // Auto-refresh live data every 30 seconds (no full-page flash)
-    setInterval(async () => {
-      animateRefreshBar();
-      if (typeof loadStatus === "function") {
-        await loadStatus();
-      } else if (typeof fetchStatus === "function") {
-        await fetchStatus();
-      } else if (typeof refreshData === "function") {
-        await refreshData();
-      } else {
-        // Fallback if your existing script doesn't expose a global refresh function
-        window.location.reload();
-      }
-    }, REFRESH_INTERVAL_MS);
+    tick();
+    setInterval(tick, REFRESH_MS);
   })();
-</script>
+  </script>
 </body>
 </html>
