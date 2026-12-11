@@ -375,8 +375,10 @@
     "migrated": true
   },
   "_meta": {
-    "fail_streak": 17,
-    "alerted": true
+    "fail_streak": 0,
+    "alerted": false,
+    "maintenance_active": false,
+    "status_message_id": "1580916375185006663"
   },
   "EC/NA (First-Timers)-1488": {
     "first_seen": 1796983036,
@@ -402,5 +404,10 @@
     "first_seen": 1796987775,
     "message_id": "1580906058560573502",
     "last_occ": 0
+  },
+  "EU (First-Timers)-4844": {
+    "first_seen": 1796990234,
+    "message_id": "1580916369464102974",
+    "last_occ": 1
   }
 }
