@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797592474
         },
         {
@@ -399,8 +399,8 @@
         {
           "id": 2629,
           "name": "Rocky Heights",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797586327
         },
         {
@@ -432,13 +432,6 @@
           "wipe_ts": 1797576161
         },
         {
-          "id": 3585,
-          "name": "Santa Laguna",
-          "occupancy": 2,
-          "occupancy_label": "high",
-          "wipe_ts": 1797536725
-        },
-        {
           "id": 3818,
           "name": "Dusty Ridge",
           "occupancy": 1,
@@ -462,8 +455,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797594900
         },
         {
@@ -490,8 +483,8 @@
         {
           "id": 5633,
           "name": "Broken Costa",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797598099
         },
         {
@@ -528,6 +521,13 @@
           "occupancy": 1,
           "occupancy_label": "low_medium",
           "wipe_ts": 1797584384
+        },
+        {
+          "id": 6886,
+          "name": "Iron Mesa",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797598635
         },
         {
           "id": 7009,
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796995274
+  "updated_at": 1796995875
 }
