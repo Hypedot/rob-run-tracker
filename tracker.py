@@ -276,3 +276,108 @@ seen_servers = load_seen()
 meta = seen_servers.setdefault("_meta", {"fail_streak": 0, "alerted": False})
 
 # Ignore "_meta" when checking if this is the very first run
+server_keys = [k for k in seen_servers.keys() if k != "_meta"]
+first_run = len(server_keys) == 0
+now = int(time.time())
+
+successful_fetches = 0
+last_error = ""
+maintenance_info = None
+server_counts = {"eu_ft": 0, "eu_vet": 0, "ec_ft": 0, "ec_vet": 0}
+
+for label, info in ENDPOINTS.items():
+    try:
+        resp = requests.get(info["url"], headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        resp.raise_for_status()
+        res = resp.json()
+        successful_fetches += 1
+
+        if maintenance_info is None and isinstance(res.get("maintenance"), dict):
+            maintenance_info = res["maintenance"]
+
+        open_servers = res.get("servers", [])
+        total_open = res.get("total", len(open_servers))
+        if label == "EU (First-Timers)":
+            server_counts["eu_ft"] = total_open
+        elif label == "EU (Veterans)":
+            server_counts["eu_vet"] = total_open
+        elif label == "EC/NA (First-Timers)":
+            server_counts["ec_ft"] = total_open
+        elif label == "EC/NA (Veterans)":
+            server_counts["ec_vet"] = total_open
+
+        for srv in open_servers:
+            srv_id = srv.get("id")
+            unique_key = f"{label}-{srv_id}"
+            current_occ = srv.get("occupancy")
+
+            if unique_key not in seen_servers:
+                msg_id = None
+                if not first_run:
+                    print(f"NEW SERVER: {unique_key} - {srv.get('name')}")
+                    msg_id = send_alerts(label, info["region"], info["color"], srv)
+
+                seen_servers[unique_key] = {
+                    "first_seen": now,
+                    "message_id": msg_id,
+                    "last_occ": current_occ,
+                }
+            else:
+                entry = seen_servers[unique_key]
+                msg_id = entry.get("message_id")
+                first_seen = entry.get("first_seen", 0)
+                last_occ = entry.get("last_occ")
+
+                if msg_id and (now - first_seen) <= UPDATE_WINDOW_SECONDS:
+                    if current_occ != last_occ:
+                        print(f"UPDATING POP: {unique_key} ({last_occ} -> {current_occ})")
+                        update_discord_alert(msg_id, label, info["region"], info["color"], srv)
+                        entry["last_occ"] = current_occ
+
+    except Exception as e:
+        last_error = str(e)
+        print(f"Error fetching {label}: {e}")
+
+# Maintenance / Game Update Detection
+if maintenance_info is not None:
+    is_maint = bool(maintenance_info.get("active", False))
+    was_maint = bool(meta.get("maintenance_active", False))
+
+    if is_maint and not was_maint:
+        print("MAINTENANCE STARTED!")
+        send_maintenance_alert(True, maintenance_info.get("notice"))
+    elif not is_maint and was_maint:
+        print("MAINTENANCE ENDED!")
+        send_maintenance_alert(False)
+
+    meta["maintenance_active"] = is_maint
+
+# 3-Strike Watchdog Logic
+if successful_fetches == 0:
+    meta["fail_streak"] = meta.get("fail_streak", 0) + 1
+    print(f"All endpoints failed. Strike {meta['fail_streak']}/3")
+    if meta["fail_streak"] >= 3 and not meta.get("alerted", False):
+        send_admin_push(
+            "⚠️ ROB RUN Tracker Down (3 Strikes)",
+            f"MetaForge API failed 3 minutes in a row.\nLast error: {last_error}",
+            priority="urgent",
+        )
+        meta["alerted"] = True
+else:
+    if meta.get("alerted", False):
+        send_admin_push(
+            "✅ ROB RUN Tracker Recovered",
+            "MetaForge API is back online and scanning normally.",
+            priority="default",
+        )
+    meta["fail_streak"] = 0
+    meta["alerted"] = False
+
+update_status_board(meta, successful_fetches, maintenance_info, server_counts, now)
+save_seen(seen_servers)
+
+if str(os.environ.get("TEST_WATCHDOG", "")).strip().lower() == "true":
+    print("Running watchdog test...")
+    send_admin_push("Watchdog Test", "Your private NTFY_ADMIN alert is working!", priority="high")
+
+print("Scan complete!")
