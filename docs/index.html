@@ -111,7 +111,6 @@
       </div>
       <div class="header-actions">
         <a class="btn btn-discord" href="https://discord.gg/ddFfRyTQa" target="_blank" rel="noopener">Join Hyped Discord</a>
-        <a class="btn" href="./status.json" target="_blank" rel="noopener">JSON API</a>
       </div>
     </header>
 
@@ -232,6 +231,7 @@
       });
 
       if (filtered.length === 0) {
+        filtered.sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
         tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`;
         return;
       }
