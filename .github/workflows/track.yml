@@ -18,6 +18,7 @@ jobs:
       - name: Run tracker
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          NTFY_ADMIN: ${{ secrets.NTFY_ADMIN }}
         run: python tracker.py
       - name: Save seen servers
         run: |
