@@ -26,7 +26,7 @@ NTFY_REGIONS = {
 }
 
 STATE_FILE = "seen.json"
-UPDATE_WINDOW_SECONDS = 300  # 5-minute auto-update window
+UPDATE_WINDOW_SECONDS = 150  # 5-minute auto-update window
 OCC_MAP = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
 
 
