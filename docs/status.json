@@ -2,7 +2,7 @@
   "counts": {
     "ec_first_timers": 124,
     "ec_veterans": 63,
-    "eu_first_timers": 365,
+    "eu_first_timers": 364,
     "eu_veterans": 81
   },
   "endpoints": {
@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797592474
         },
         {
@@ -448,8 +448,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797594900
         },
         {
@@ -462,8 +462,8 @@
         {
           "id": 4993,
           "name": "Grand Laguna",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797590622
         },
         {
@@ -490,8 +490,8 @@
         {
           "id": 5850,
           "name": "San Tierra",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797597060
         },
         {
@@ -511,8 +511,8 @@
         {
           "id": 6415,
           "name": "Dusty Rocas",
-          "occupancy": 0,
-          "occupancy_label": "empty",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797601315
         },
         {
@@ -544,7 +544,7 @@
           "wipe_ts": 1797540732
         }
       ],
-      "total": 365
+      "total": 364
     },
     "eu_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796996658
+  "updated_at": 1796997076
 }
