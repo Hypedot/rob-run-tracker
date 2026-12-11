@@ -466,27 +466,44 @@ tbody tr:hover {
   padding: 14px 16px !important;
 }
 
-/* Keep EU cards glowing blue and EC/NA cards glowing red */
+/* === CLEAN SINGLE-BOX BEST SERVER CARDS (BLUE EU / RED EC) === */
+
+/* 1. Reset any accidental inner box styling */
+.best-card > div,
+.rec-card > div,
+[class*="best"] > div > div {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* 2. Style ONLY the outer card cleanly */
+.best-card,
+.rec-card {
+  border-left-width: 1px !important;
+  padding: 14px 16px !important;
+  border-radius: 14px !important;
+}
+
+/* Keep Blue glow on EU cards & Red glow on EC/NA cards */
 .best-card.eu-accent,
-.rec-card.eu-accent,
-[class*="best"] > div.eu-accent,
-[class*="best"] > div[class*="eu"] {
-  border-color: rgba(56, 189, 248, 0.42) !important;
+.rec-card.eu-accent {
+  border-color: rgba(56, 189, 248, 0.45) !important;
   box-shadow: 0 10px 28px -8px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(56, 189, 248, 0.25) !important;
 }
 
 .best-card.ec-accent,
-.rec-card.ec-accent,
-[class*="best"] > div.ec-accent,
-[class*="best"] > div[class*="ec"] {
-  border-color: rgba(239, 68, 68, 0.42) !important;
+.rec-card.ec-accent {
+  border-color: rgba(239, 68, 68, 0.45) !important;
   box-shadow: 0 10px 28px -8px rgba(239, 68, 68, 0.22), inset 0 1px 0 rgba(239, 68, 68, 0.25) !important;
 }
 
-/* 2. Fix text wrapping on "Low / Medium" and "Wipe: 6d 23h from now" */
-.best-card *,
-.rec-card *,
-[class*="best"] > div * {
+/* 3. Keep bottom row spaced nicely without squishing "Low / Medium" into "Wipe:" */
+.best-card span,
+.rec-card span {
   white-space: nowrap;
 }
   </style>
