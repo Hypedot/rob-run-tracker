@@ -215,4 +215,8 @@ else:
     meta["alerted"] = False
 
 save_seen(seen_servers)
+
+if os.environ.get("TEST_WATCHDOG") == "true":
+    send_admin_push("🧪 Watchdog Test", "Your private NTFY_ADMIN alert is working!", priority="high")
+
 print("Scan complete!")
