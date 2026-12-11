@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyped — ROB RUN Live Server Tracker</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-hover: #1a2130;
+      --border: #232c3d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --eu: #3b82f6;
+      --ec: #ef4444;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --accent: #6366f1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 16px; margin-bottom: 24px;
+      padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { font-size: 1.65rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .brand .tag {
+      background: rgba(99, 102, 241, 0.15); color: #818cf8;
+      border: 1px solid rgba(99, 102, 241, 0.35); font-size: 0.75rem;
+      padding: 2px 8px; border-radius: 999px; font-weight: 700; text-transform: uppercase;
+    }
+    .brand p { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
+      border-radius: 8px; font-size: 0.88rem; font-weight: 600; text-decoration: none;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn-discord { background: #5865F2; border-color: #5865F2; color: #fff; }
+    .btn-discord:hover { background: #4752c4; }
+    .status-banner {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; font-size: 0.9rem;
+    }
+    .status-banner.maint { border-color: rgba(234, 179, 8, 0.5); background: rgba(234, 179, 8, 0.08); }
+    .status-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--green); margin-right: 8px; box-shadow: 0 0 8px var(--green);
+    }
+    .status-banner.maint .status-dot { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; cursor: pointer; transition: 0.15s ease;
+    }
+    .card:hover { border-color: var(--accent); background: var(--surface-hover); }
+    .card .label { font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .card .count { font-size: 1.9rem; font-weight: 800; margin-top: 4px; }
+    .eu-accent { border-left: 4px solid var(--eu); }
+    .ec-accent { border-left: 4px solid var(--ec); }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    .pill:hover { color: var(--text); }
+    .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .search-box { margin-left: auto; min-width: 240px; flex: 1; max-width: 340px; }
+    .search-box input {
+      width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 0.9rem; outline: none;
+    }
+    .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th {
+      padding: 13px 16px; color: var(--muted); font-size: 0.78rem; text-transform: uppercase;
+      border-bottom: 1px solid var(--border); background: rgba(0, 0, 0, 0.15);
+    }
+    td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+    .badge-eu { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+    .badge-ec { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .copy-id {
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text);
+      padding: 3px 8px; border-radius: 6px; font-family: monospace; font-size: 0.84rem; cursor: pointer;
+    }
+    .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
+    footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+    @media (max-width: 640px) { .search-box { max-width: 100%; margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>HYPED <span class="tag">ROB RUN Live Tracker</span></h1>
+        <p>Real-time EU &amp; EC/NA open server monitor, occupancy &amp; Federal Raid timers</p>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-discord" href="https://discord.gg" target="_blank" rel="noopener">Join Hyped Discord</a>
+        <a class="btn" href="./status.json" target="_blank" rel="noopener">JSON API</a>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner">
+      <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
+      <div style="color: var(--muted);">Last data change: <strong id="updatedAt" style="color: var(--text);">—</strong></div>
+    </div>
+
+    <div class="cards">
+      <div class="card eu-accent" data-endpoint="eu_first_timers">
+        <div class="label">EU (First-Timers)</div>
+        <div class="count" id="count-eu_first_timers">—</div>
+      </div>
+      <div class="card eu-accent" data-endpoint="eu_veterans">
+        <div class="label">EU (Veterans)</div>
+        <div class="count" id="count-eu_veterans">—</div>
+      </div>
+      <div class="card ec-accent" data-endpoint="ec_first_timers">
+        <div class="label">EC/NA (First-Timers)</div>
+        <div class="count" id="count-ec_first_timers">—</div>
+      </div>
+      <div class="card ec-accent" data-endpoint="ec_veterans">
+        <div class="label">EC/NA (Veterans)</div>
+        <div class="count" id="count-ec_veterans">—</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="filter-group" id="endpointFilters">
+        <button class="pill active" data-filter="all">All Servers</button>
+        <button class="pill" data-filter="eu_first_timers">EU First-Timers</button>
+        <button class="pill" data-filter="eu_veterans">EU Veterans</button>
+        <button class="pill" data-filter="ec_first_timers">EC First-Timers</button>
+        <button class="pill" data-filter="ec_veterans">EC Veterans</button>
+      </div>
+
+      <div class="filter-group" id="occFilters">
+        <button class="pill active" data-occ="all">Any Pop</button>
+        <button class="pill" data-occ="low">Empty / Low Only</button>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search server name or ID..." />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Server Name</th>
+            <th>Region &amp; Mode</th>
+            <th>Server ID</th>
+            <th>Occupancy</th>
+            <th>Federal Raid (Wipe)</th>
+          </tr>
+        </thead>
+        <tbody id="serverTableBody">
+          <tr><td colspan="5" class="empty-state">Fetching live servers...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh (robrun4223)
+    </footer>
+  </div>
+  <script>
+    const ENDPOINT_META = {
+      eu_first_timers: { label: "EU (First-Timers)", cls: "badge-eu" },
+      eu_veterans: { label: "EU (Veterans)", cls: "badge-eu" },
+      ec_first_timers: { label: "EC/NA (First-Timers)", cls: "badge-ec" },
+      ec_veterans: { label: "EC/NA (Veterans)", cls: "badge-ec" }
+    };
+
+    let allServers = [];
+    let activeEndpoint = "all";
+    let activeOcc = "all";
+    let searchQuery = "";
+
+    function formatRelative(unixSec) {
+      if (!unixSec) return "Unknown";
+      const diff = unixSec - Math.floor(Date.now() / 1000);
+      const abs = Math.abs(diff);
+      const suffix = diff >= 0 ? "from now" : "ago";
+      if (abs < 60) return `${abs}s ${suffix}`;
+      if (abs < 3600) return `${Math.floor(abs / 60)}m ${suffix}`;
+      if (abs < 86400) {
+        return `${Math.floor(abs / 3600)}h ${Math.floor((abs % 3600) / 60)}m ${suffix}`;
+      }
+      return `${Math.floor(abs / 86400)}d ${Math.floor((abs % 86400) / 3600)}h ${suffix}`;
+    }
+
+    function formatOcc(occ) {
+      if (occ === 0) return "🟢 Empty";
+      if (occ === 1) return "🟡 Low / Medium";
+      if (occ === 2) return "🔴 High";
+      return "⚪ Unknown";
+    }
+
+    function copyId(btn, id) {
+      navigator.clipboard.writeText(String(id));
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("serverTableBody");
+      const filtered = allServers.filter(s => {
+        if (activeEndpoint !== "all" && s.endpoint !== activeEndpoint) return false;
+        if (activeOcc === "low" && s.occupancy > 1) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          if (!(s.name || "").toLowerCase().includes(q) && !String(s.id).includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const meta = ENDPOINT_META[s.endpoint] || { label: s.endpoint, cls: "badge-eu" };
+        return `<tr>
+          <td><strong>${s.name || "Unknown"}</strong></td>
+          <td><span class="badge ${meta.cls}">${meta.label}</span></td>
+          <td><button class="copy-id" onclick="copyId(this, ${s.id})">${s.id}</button></td>
+          <td>${formatOcc(s.occupancy)}</td>
+          <td>${formatRelative(s.wipe_ts)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch("./status.json?t=" + Date.now());
+        const data = await res.json();
+
+        const banner = document.getElementById("statusBanner");
+        const maintText = document.getElementById("maintText");
+        if (data.maintenance && data.maintenance.active) {
+          banner.classList.add("maint");
+          maintText.textContent = "Maintenance Active" + (data.maintenance.notice ? `: ${data.maintenance.notice}` : "");
+        } else {
+          banner.classList.remove("maint");
+          maintText.textContent = "Game Servers Online & Operational";
+        }
+
+        document.getElementById("updatedAt").textContent = formatRelative(data.updated_at);
+
+        const counts = data.counts || {};
+        for (const key of Object.keys(ENDPOINT_META)) {
+          const el = document.getElementById("count-" + key);
+          if (el) el.textContent = counts[key] ?? 0;
+        }
+
+        const list = [];
+        for (const [epKey, epData] of Object.entries(data.endpoints || {})) {
+          for (const srv of (epData.servers || [])) {
+            list.push({ ...srv, endpoint: epKey });
+          }
+        }
+        allServers = list;
+        renderTable();
+      } catch (err) {
+        document.getElementById("maintText").textContent = "Unable to load status.json";
+      }
+    }
+
+    document.querySelectorAll("#endpointFilters .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#endpointFilters .pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeEndpoint = btn.dataset.filter;
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll(".card[data-endpoint]").forEach(card => {
+      card.addEventListener("click", () => {
+        const targetBtn = document.querySelector(`#endpointFilters .pill[data-filter="${card.dataset.endpoint}"]`);
+        if (targetBtn) targetBtn.click();
+      });
+    });
+
+    document.querySelectorAll("#occFilters .pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#occFilters .pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeOcc = btn.dataset.occ;
+        renderTable();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      searchQuery = e.target.value.trim();
+      renderTable();
+    });
+
+    loadStatus();
+    setInterval(loadStatus, 30000);
+  </script>
+</body>
+</html>
