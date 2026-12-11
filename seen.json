@@ -373,5 +373,14 @@
   },
   "EU (Veterans)-5685": {
     "migrated": true
+  },
+  "_meta": {
+    "fail_streak": 0,
+    "alerted": false
+  },
+  "EC/NA (First-Timers)-1488": {
+    "first_seen": 1796983036,
+    "message_id": "1580886181791539293",
+    "last_occ": 0
   }
 }
