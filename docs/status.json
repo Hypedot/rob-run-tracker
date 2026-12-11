@@ -3,7 +3,7 @@
     "ec_first_timers": 124,
     "ec_veterans": 63,
     "eu_first_timers": 364,
-    "eu_veterans": 82
+    "eu_veterans": 81
   },
   "endpoints": {
     "ec_first_timers": {
@@ -691,8 +691,8 @@
         {
           "id": 5898,
           "name": "Coastal Campos",
-          "occupancy": 0,
-          "occupancy_label": "empty",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797602019
         },
         {
@@ -724,7 +724,7 @@
           "wipe_ts": 1797510763
         }
       ],
-      "total": 82
+      "total": 81
     }
   },
   "maintenance": {
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796997736
+  "updated_at": 1796997801
 }
