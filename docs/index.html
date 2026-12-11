@@ -230,6 +230,8 @@
         return true;
       });
 
+      filtered.sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
+
       if (filtered.length === 0) {
         filtered.sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
         tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`;
