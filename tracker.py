@@ -15,8 +15,10 @@ ENDPOINTS = {
 # 2. Discord Webhook (from GitHub Secrets), Role IDs & Split ntfy Topics
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
 DISCORD_ROLES = {
-    "EU": "1580738017792884888",
-    "EC": "1580738314632175738",
+    "EU (First-Timers)": "1580738017792884888",
+    "EU (Veterans)": "1580903803765391400",
+    "EC/NA (First-Timers)": "1580738314632175738",
+    "EC/NA (Veterans)": "1580903978432991252",
 }
 
 NTFY_ALL = "https://ntfy.sh/robrun4223"
@@ -98,7 +100,7 @@ def send_alerts(label, region_code, color, srv):
 
     # 1. Discord Role Ping + Rich Embed (?wait=true returns message ID)
     if DISCORD_WEBHOOK:
-        role_id = DISCORD_ROLES.get(region_code, "")
+        role_id = DISCORD_ROLES.get(label, "")
         ping_text = f"<@&{role_id}>" if role_id and role_id.isdigit() else ""
         embed = build_embed(label, color, srv, is_updated=False)
 
@@ -130,7 +132,7 @@ def send_alerts(label, region_code, color, srv):
 def update_discord_alert(message_id, label, region_code, color, srv):
     if not DISCORD_WEBHOOK or not message_id:
         return
-    role_id = DISCORD_ROLES.get(region_code, "")
+    role_id = DISCORD_ROLES.get(label, "")
     ping_text = f"<@&{role_id}>" if role_id and role_id.isdigit() else ""
     embed = build_embed(label, color, srv, is_updated=True)
 
