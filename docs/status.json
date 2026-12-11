@@ -3,7 +3,7 @@
     "ec_first_timers": 123,
     "ec_veterans": 63,
     "eu_first_timers": 364,
-    "eu_veterans": 81
+    "eu_veterans": 80
   },
   "endpoints": {
     "ec_first_timers": {
@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797592474
         },
         {
@@ -497,8 +497,8 @@
         {
           "id": 5850,
           "name": "San Tierra",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797597060
         },
         {
@@ -724,7 +724,7 @@
           "wipe_ts": 1797510763
         }
       ],
-      "total": 81
+      "total": 80
     }
   },
   "maintenance": {
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796992403
+  "updated_at": 1796992939
 }
