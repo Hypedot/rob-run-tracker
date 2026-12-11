@@ -8,6 +8,121 @@
   <link href="https://googleapis.com" rel="stylesheet">
   <title>Hyped — ROB RUN Live Server Tracker</title>
   <style>
+    /* === 1. MAKE THE 4 STAT CARDS (.cards > .card) ~30% SMALLER === */
+.cards {
+  gap: 10px !important;
+  margin-bottom: 14px !important;
+}
+
+.cards .card {
+  padding: 10px 14px !important;
+  border-radius: 12px !important;
+  min-height: auto !important;
+}
+
+.cards .card .label {
+  font-size: 0.72rem !important;
+  margin-bottom: 3px !important;
+  letter-spacing: 0.04em;
+}
+
+.cards .card .count {
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 1.45rem !important; /* ~30% smaller & futuristic */
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+}
+
+/* === 2. HIGH-VISIBILITY 2027 ANIMATIONS === */
+
+/* A. Stronger Animated Cyber Grid + Breathing Spotlight Background */
+body {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(16, 185, 129, 0.22), transparent 40%),
+    radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.18), transparent 45%),
+    linear-gradient(rgba(16, 185, 129, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 185, 129, 0.055) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px !important;
+  animation: cyberGridMove 14s linear infinite !important;
+}
+
+@keyframes cyberGridMove {
+  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 0 0, 38px 38px, 38px 38px; }
+}
+
+/* B. Continuous Neon Scanner Sweep Across the Status Bar & Top Cards */
+.status-banner,
+.cards .card {
+  position: relative;
+  overflow: hidden;
+}
+
+.status-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -50%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+  transform: skewX(-20deg);
+  animation: radarSweep 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes radarSweep {
+  0% { left: -50%; }
+  100% { left: 140%; }
+}
+
+/* C. Subtle Breathing Glow & Interactive Lift on Stat Cards */
+.cards .card.eu-accent {
+  border-color: rgba(56, 189, 248, 0.25) !important;
+  animation: cardFloatIn 0.5s ease backwards, euPulse 4s ease-in-out infinite;
+}
+
+.cards .card.ec-accent {
+  border-color: rgba(245, 158, 11, 0.25) !important;
+  animation: cardFloatIn 0.5s ease backwards, ecPulse 4s ease-in-out infinite 2s;
+}
+
+@keyframes euPulse {
+  0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 rgba(56, 189, 248, 0); }
+  50% { box-shadow: 0 8px 28px -6px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(56, 189, 248, 0.35); }
+}
+
+@keyframes ecPulse {
+  0%, 100% { box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 rgba(245, 158, 11, 0); }
+  50% { box-shadow: 0 8px 28px -6px rgba(245, 158, 11, 0.2), inset 0 1px 0 rgba(245, 158, 11, 0.32); }
+}
+
+@keyframes cardFloatIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* D. Frosted Table Wrap & Controls Bar */
+.table-wrap {
+  background: rgba(14, 19, 29, 0.74) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* E. Tactile Filter Pills inside .controls */
+.controls button {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.2s ease,
+              background-color 0.2s ease !important;
+}
+
+.controls button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22);
+}
     :root {
       --bg: #0b0e14;
       --surface: #131823;
