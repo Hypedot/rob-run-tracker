@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797592474
         },
         {
@@ -446,13 +446,6 @@
           "wipe_ts": 1797538612
         },
         {
-          "id": 3831,
-          "name": "Dusty Mirador",
-          "occupancy": 2,
-          "occupancy_label": "high",
-          "wipe_ts": 1797534990
-        },
-        {
           "id": 4372,
           "name": "Nuevo Rocas",
           "occupancy": 1,
@@ -490,8 +483,8 @@
         {
           "id": 4993,
           "name": "Grand Laguna",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797590622
         },
         {
@@ -500,6 +493,13 @@
           "occupancy": 2,
           "occupancy_label": "high",
           "wipe_ts": 1797540945
+        },
+        {
+          "id": 5850,
+          "name": "San Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797597060
         },
         {
           "id": 5998,
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796992339
+  "updated_at": 1796992403
 }
