@@ -3,7 +3,7 @@
     "ec_first_timers": 124,
     "ec_veterans": 63,
     "eu_first_timers": 364,
-    "eu_veterans": 80
+    "eu_veterans": 81
   },
   "endpoints": {
     "ec_first_timers": {
@@ -661,6 +661,13 @@
           "wipe_ts": 1797533149
         },
         {
+          "id": 5477,
+          "name": "Iron Plains",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797600874
+        },
+        {
           "id": 5613,
           "name": "Shadow Rios",
           "occupancy": 1,
@@ -710,13 +717,6 @@
           "wipe_ts": 1797572074
         },
         {
-          "id": 6578,
-          "name": "Lone Plains",
-          "occupancy": 0,
-          "occupancy_label": "empty",
-          "wipe_ts": 1797405037
-        },
-        {
           "id": 6905,
           "name": "Shady Rio",
           "occupancy": 1,
@@ -724,7 +724,7 @@
           "wipe_ts": 1797510763
         }
       ],
-      "total": 80
+      "total": 81
     }
   },
   "maintenance": {
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796996121
+  "updated_at": 1796996175
 }
