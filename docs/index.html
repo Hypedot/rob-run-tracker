@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
   <title>Hyped — ROB RUN Live Server Tracker</title>
   <style>
     :root {
@@ -149,9 +152,201 @@
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
     footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
     @media (max-width: 640px) { .search-box { max-width: 100%; margin-left: 0; } }
+    /* === HYPED 2027 DARK TACTICAL HEIST UI === */
+:root {
+  --bg-obsidian: #06080d;
+  --glass-bg: rgba(14, 19, 29, 0.72);
+  --glass-bg-hover: rgba(19, 27, 42, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --emerald: #10b981;
+  --emerald-bright: #34d399;
+  --emerald-glow: rgba(16, 185, 129, 0.35);
+  --cyan-glow: rgba(56, 189, 248, 0.22);
+}
+
+/* 1. Animated Tactical Grid + Dual Ambient Spotlights */
+body {
+  background-color: var(--bg-obsidian) !important;
+  color: #f1f5f9;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.15), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.13), transparent 40%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 42px 42px, 42px 42px !important;
+  animation: tacticalGridDrift 22s linear infinite;
+  overflow-x: hidden;
+}
+
+@keyframes tacticalGridDrift {
+  0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+  100% { background-position: 0 0, 0 0, 42px 42px, 42px 42px; }
+}
+
+/* 2. Futuristic Orbitron Font for Headings & "Best Servers" */
+h1,
+.best-section-title,
+.section-title {
+  font-family: 'Orbitron', sans-serif !important;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
+}
+
+/* Crisp Monospace for Server IDs */
+.server-id,
+code,
+.copy-btn {
+  font-family: 'JetBrains Mono', monospace !important;
+}
+
+/* 3. Frosted Glassmorphism Cards + Staggered Entrance Animation */
+.best-card,
+.rec-card,
+.card,
+.status-banner,
+.table-wrapper,
+.table-container {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 16px;
+  box-shadow:
+    0 14px 36px -10px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+/* Laser Top Edge + Hover Elevation on the 4 Best Server Cards */
+.best-card,
+.rec-card {
+  position: relative;
+  overflow: hidden;
+  animation: cardSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.best-card:nth-child(1), .rec-card:nth-child(1) { animation-delay: 0.05s; }
+.best-card:nth-child(2), .rec-card:nth-child(2) { animation-delay: 0.12s; }
+.best-card:nth-child(3), .rec-card:nth-child(3) { animation-delay: 0.19s; }
+.best-card:nth-child(4), .rec-card:nth-child(4) { animation-delay: 0.26s; }
+
+@keyframes cardSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.best-card::before,
+.rec-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--emerald-bright), transparent);
+  opacity: 0.75;
+}
+
+.best-card:hover,
+.rec-card:hover {
+  background: var(--glass-bg-hover) !important;
+  transform: translateY(-5px) scale(1.015);
+  border-color: rgba(16, 185, 129, 0.48) !important;
+  box-shadow:
+    0 18px 40px -8px rgba(16, 185, 129, 0.26),
+    inset 0 1px 0 0 rgba(52, 211, 153, 0.3);
+}
+
+/* 4. Animated Shimmer Discord CTA Button */
+.discord-btn,
+a[href*="discord"] {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.discord-btn::after,
+a[href*="discord"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transform: skewX(-24deg);
+  animation: lightSweep 3.8s infinite;
+}
+
+.discord-btn:hover,
+a[href*="discord"]:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 26px rgba(88, 101, 242, 0.55);
+}
+
+@keyframes lightSweep {
+  0%, 60% { left: -130%; }
+  100% { left: 160%; }
+}
+
+/* 5. Glowing Filter Pills & Tactile Copy Buttons */
+button {
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button:hover {
+  transform: translateY(-1.5px);
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+button.active {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: var(--emerald) !important;
+  color: #6ee7b7 !important;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.3);
+}
+
+/* 6. Top 30-Second Auto-Refresh Progress Bar */
+#refreshProgressBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2.5px;
+  width: 100%;
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+  transform-origin: left;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+/* 7. Smooth Table Row Hover Highlight */
+tbody tr {
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+tbody tr:hover {
+  background-color: rgba(16, 185, 129, 0.06) !important;
+}
   </style>
 </head>
 <body>
+  <div id="refreshProgressBar"></div>
   <div class="container">
     <header>
       <div class="brand">
@@ -463,5 +658,39 @@
     loadStatus();
     setInterval(loadStatus, 30000);
   </script>
+  <script>
+  (function setupLiveAutoRefresh() {
+    const REFRESH_INTERVAL_MS = 30000; // 30 seconds
+    const bar = document.getElementById("refreshProgressBar");
+
+    function animateRefreshBar() {
+      if (!bar) return;
+      bar.style.transition = "none";
+      bar.style.transform = "scaleX(0)";
+      // Force reflow so the browser restarts the transition cleanly
+      void bar.offsetWidth;
+      bar.style.transition = `transform ${REFRESH_INTERVAL_MS}ms linear`;
+      bar.style.transform = "scaleX(1)";
+    }
+
+    // Start progress bar on initial load
+    animateRefreshBar();
+
+    // Auto-refresh live data every 30 seconds (no full-page flash)
+    setInterval(async () => {
+      animateRefreshBar();
+      if (typeof loadStatus === "function") {
+        await loadStatus();
+      } else if (typeof fetchStatus === "function") {
+        await fetchStatus();
+      } else if (typeof refreshData === "function") {
+        await refreshData();
+      } else {
+        // Fallback if your existing script doesn't expose a global refresh function
+        window.location.reload();
+      }
+    }, REFRESH_INTERVAL_MS);
+  })();
+</script>
 </body>
 </html>
