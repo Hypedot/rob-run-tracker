@@ -115,9 +115,12 @@
     </header>
 
     <div id="statusBanner" class="status-banner">
-      <div><span class="status-dot"></span><strong id="maintText">ing server status...</strong></div>
-      <div style="color: var(--muted);">Last data change: <strong id="updatedAt" style="color: var(--text);">—</strong></div>
+  <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
+  <div style="color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap;">
+    <span>👀 <strong id="onlineVisitors" style="color: var(--text);">1</strong> online</span>
+    <span>Last data change: <strong id="updatedAt" style="color: var(--text);">—</strong></span>
     </div>
+  </div>
 
     <div class="cards">
       <div class="card eu-accent" data-endpoint="eu_first_timers">
@@ -249,9 +252,18 @@
         </tr>`;
       }).join("");
     }
-
+    const VISITOR_ID = sessionStorage.getItem("hyped_vid") || (() => {
+    const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionStorage.setItem("hyped_vid", id);
+    return id;
+})();
     async function loadStatus() {
       try {
+        const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
+        const res = await fetch(`${WORKER_URL}?ping=${VISITOR_ID}&t=${Date.now()}`);
+        const data = await res.json();
+
+        document.getElementById("onlineVisitors").textContent = data.online_visitors ?? 1;
         const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
         const res = await fetch(WORKER_URL + "?t=" + Date.now());
         const data = await res.json();
