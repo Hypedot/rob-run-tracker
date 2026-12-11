@@ -11,8 +11,13 @@ ENDPOINTS = {
     "EC/NA (Veterans)": {"url": BASE + "?region=na&type=veterans", "region": "EC", "color": 15158332},
 }
 
-# 2. Discord Webhook (from GitHub Secrets) & Split ntfy Topics
+# 2. Discord Webhook (from GitHub Secrets), Role IDs & Split ntfy Topics
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
+DISCORD_ROLES = {
+    "EU": "1580738017792884888",
+    "EC": "1580738314632175738",
+}
+
 NTFY_ALL = "https://ntfy.sh/robrun4223"
 NTFY_REGIONS = {
     "EU": "https://ntfy.sh/robrun4223-eu",
@@ -38,14 +43,16 @@ def send_alerts(label, region_code, color, srv):
     occupancy = occ_map.get(srv.get("occupancy"), "Unknown")
     start_ms = srv.get("startTs")
 
-    # Calculate 7-day Federal Raid wipe timestamp for Discord's live countdown
     wipe_text = "7 Days"
     if start_ms:
         wipe_unix = int(start_ms // 1000) + (7 * 24 * 60 * 60)
         wipe_text = f"<t:{wipe_unix}:R>"
 
-    # 1. Rich Discord Embed
+    # 1. Discord Role Ping + Rich Embed
     if DISCORD_WEBHOOK:
+        role_id = DISCORD_ROLES.get(region_code, "")
+        ping_text = f"<@&{role_id}>" if role_id and role_id.isdigit() else ""
+
         embed = {
             "title": f"🚨 New ROB RUN Server Open — {srv_name}",
             "color": color,
@@ -58,7 +65,11 @@ def send_alerts(label, region_code, color, srv):
             "footer": {"text": "ROB RUN Live Server Tracker"},
         }
         try:
-            requests.post(DISCORD_WEBHOOK, json={"embeds": [embed]}, timeout=10)
+            requests.post(
+                DISCORD_WEBHOOK,
+                json={"content": ping_text, "embeds": [embed]},
+                timeout=10,
+            )
         except Exception as e:
             print(f"Discord error: {e}")
 
