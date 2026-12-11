@@ -2,7 +2,7 @@
   "counts": {
     "ec_first_timers": 123,
     "ec_veterans": 63,
-    "eu_first_timers": 366,
+    "eu_first_timers": 365,
     "eu_veterans": 80
   },
   "endpoints": {
@@ -525,8 +525,8 @@
         {
           "id": 6886,
           "name": "Iron Mesa",
-          "occupancy": 0,
-          "occupancy_label": "empty",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797598635
         },
         {
@@ -544,7 +544,7 @@
           "wipe_ts": 1797540732
         }
       ],
-      "total": 366
+      "total": 365
     },
     "eu_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796993954
+  "updated_at": 1796994196
 }
