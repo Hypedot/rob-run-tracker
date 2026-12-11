@@ -1,3 +1,4 @@
+python
 import os
 import json
 import time
@@ -24,9 +25,10 @@ NTFY_REGIONS = {
     "EU": "https://ntfy.sh/robrun4223-eu",
     "EC": "https://ntfy.sh/robrun4223-ec",
 }
+NTFY_ADMIN = os.environ.get("NTFY_ADMIN")  # Private watchdog topic from GitHub Secrets
 
 STATE_FILE = "seen.json"
-UPDATE_WINDOW_SECONDS = 150  # 5-minute auto-update window
+UPDATE_WINDOW_SECONDS = 150  # ~2-minute auto-update window
 OCC_MAP = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
 
 
@@ -44,6 +46,20 @@ def load_seen():
 def save_seen(seen_dict):
     with open(STATE_FILE, "w") as f:
         json.dump(seen_dict, f, indent=2)
+
+
+def send_admin_push(title, message, priority="high"):
+    if not NTFY_ADMIN:
+        return
+    try:
+        requests.post(
+            NTFY_ADMIN,
+            data=message.encode("utf-8"),
+            headers={"Title": title, "Priority": priority},
+            timeout=10,
+        )
+    except Exception as e:
+        print(f"Admin ntfy error: {e}")
 
 
 def build_embed(label, color, srv, is_updated=False):
@@ -126,12 +142,22 @@ def update_discord_alert(message_id, label, region_code, color, srv):
 
 
 seen_servers = load_seen()
-first_run = len(seen_servers) == 0
+meta = seen_servers.setdefault("_meta", {"fail_streak": 0, "alerted": False})
+
+# Ignore "_meta" when checking if this is the very first run
+server_keys = [k for k in seen_servers.keys() if k != "_meta"]
+first_run = len(server_keys) == 0
 now = int(time.time())
+
+successful_fetches = 0
+last_error = ""
 
 for label, info in ENDPOINTS.items():
     try:
-        res = requests.get(info["url"], headers={"User-Agent": "Mozilla/5.0"}, timeout=10).json()
+        resp = requests.get(info["url"], headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        resp.raise_for_status()
+        res = resp.json()
+        successful_fetches += 1
         open_servers = res.get("servers", [])
 
         for srv in open_servers:
@@ -156,7 +182,7 @@ for label, info in ENDPOINTS.items():
                 first_seen = entry.get("first_seen", 0)
                 last_occ = entry.get("last_occ")
 
-                # Edit Discord embed in place if within 5-minute window and occupancy changed
+                # Edit Discord embed in place if within 2-minute window and occupancy changed
                 if msg_id and (now - first_seen) <= UPDATE_WINDOW_SECONDS:
                     if current_occ != last_occ:
                         print(f"UPDATING POP: {unique_key} ({last_occ} -> {current_occ})")
@@ -164,7 +190,29 @@ for label, info in ENDPOINTS.items():
                         entry["last_occ"] = current_occ
 
     except Exception as e:
+        last_error = str(e)
         print(f"Error fetching {label}: {e}")
+
+# 3-Strike Watchdog Logic
+if successful_fetches == 0:
+    meta["fail_streak"] = meta.get("fail_streak", 0) + 1
+    print(f"All endpoints failed. Strike {meta['fail_streak']}/3")
+    if meta["fail_streak"] >= 3 and not meta.get("alerted", False):
+        send_admin_push(
+            "⚠️ ROB RUN Tracker Down (3 Strikes)",
+            f"MetaForge API failed 3 minutes in a row.\nLast error: {last_error}",
+            priority="urgent",
+        )
+        meta["alerted"] = True
+else:
+    if meta.get("alerted", False):
+        send_admin_push(
+            "✅ ROB RUN Tracker Recovered",
+            "MetaForge API is back online and scanning normally.",
+            priority="default",
+        )
+    meta["fail_streak"] = 0
+    meta["alerted"] = False
 
 save_seen(seen_servers)
 print("Scan complete!")
