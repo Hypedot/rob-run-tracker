@@ -514,3 +514,678 @@
   </script>
 </body>
 </html>
+
+Bugs fixed in the JS
+
+Two timers: the old file had two setIntervals that both called loadStatus(). That doubled the fetches and the ?ping= visitor pings every 30 seconds. There is now one timer and a guard against overlapping requests.
+Progress bar: it uses the Web Animations API instead of a forced reflow (void bar.offsetWidth).
+DOM updates: the best-servers block no longer re-renders on every search keystroke or filter click. The table and best cards only touch the DOM when their markup changed.
+Inline handlers: onclick is replaced by event delegation, and server names are HTML-escaped before going into innerHTML.
+
+Things I kept identical even though they look accidental (say if you want them changed):
+
+Extra padding: .best-header and .best-grid have 14px 16px of padding. It comes from the old [class*="best"] > div { padding … !important } rule. To remove it, delete padding: 14px 16px from those two rules.
+Maintenance tint: .status-banner.maint never tinted the banner yellow, because the glass !important rules overrode it. Only the dot changes colour, so I dropped the dead rule. I can re-enable the yellow tint if you want it.
+Grid seam: the background grid is 42px but animates 38px, so it has a small seam once every 14 seconds. Changing 38px to 42px in gridMove fixes it.
+
+Two changes from the old behaviour
+
+Font links: the <link>s pointed at https://googleapis.com and https://gstatic.com, so Orbitron, Inter and JetBrains Mono were never loading. I pointed them at fonts.googleapis.com and fonts.gstatic.com. If your repo already has the correct URLs and my copy was mangled, keep yours and ignore this.
+ID font: the old .server-id and .copy-btn selectors matched nothing, so IDs never used JetBrains Mono. .copy-id now does, as your spec asked.
+
+Smaller details
+
+The bestServerSection div now uses the hidden attribute instead of inline display:none.
+The shimmer and radar sweeps animate transform instead of left, which looks the same but avoids layout work.
+I left the rest of the HTML as it was.
+
+No secrets or seen.json logic are involved, so tracker.py and track.yml need no changes.
+
+You're awesome. on more thing and I'll wait patiently.
+Refactor and upgrade index.html in my rob-run-tracker repo into a clean, short, high-animation 2027 tactical esports UI while preserving all existing DOM IDs (#bestServerGrid, #manualBanner, #count-*), visitor ?ping=, and the 30s auto-refresh loop.
+
+Code Cleanup: Merge duplicate CSS (body, .best-grid, .best-item, .cards, .card, .status-banner, .table-wrap), remove unused classes and redundant !importants, keep compact .cards (1.45rem Orbitron), single-line .best-item text (blue EU / red EC glow), and responsive mobile stacking (4 -> 2 -> 1 cols).
+Maximum 60fps CSS Animations: Drifting cyber grid + breathing emerald/cyan spotlights, pulsing neon borders & 3D hover lift on .best-item, radar sweep on .status-banner, shimmer sweep on Discord button, pulsing live dot, smooth number roll-up/row flash on 30s refresh, and top #refreshProgressBar.
+Top Tracker Features: Add 🆕 Fresh (< 2h) and ⏳ Wiping Soon (< 6h) filter pills, 4-segment occupancy signal bars (no hardcoded player cap), live 17:00 UTC next server drop countdown, 1-click ID copy floating glass toast, and a Web Audio 🔔 Ping toggle for new servers.
+
+Output the complete, ready-to-paste index.html in one response.
+
+Replace the whole of docs/index.html with the file below. I haven't opened it in a browser, so give it one visual pass. tracker.py and track.yml don't need changes, and no secrets are involved.
+
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
+  <title>Hyped — ROB RUN Live Server Tracker</title>
+  <style>
+    :root {
+      --surface: #131823; --surface-hover: #1a2130; --border: #232c3d;
+      --text: #e6edf3; --muted: #8b949e;
+      --green: #22c55e; --yellow: #eab308; --red: #ef4444; --accent: #6366f1; --emerald: #10b981;
+      --glass: rgba(14, 19, 29, 0.72); --glass-border: rgba(255, 255, 255, 0.08);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    .muted { color: var(--muted); }
+
+    /* ---------- Background: GPU-only (transform / opacity) ---------- */
+    body {
+      font: 400 16px/1.5 'Inter', system-ui, -apple-system, sans-serif;
+      background: #06080d; color: #f1f5f9; padding: 24px 16px 48px; overflow-x: hidden;
+    }
+    body::before, body::after { content: ""; position: fixed; z-index: -1; pointer-events: none; }
+    body::before {
+      inset: -42px; background-size: 42px 42px;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      animation: drift 14s linear infinite;
+    }
+    body::after {
+      inset: 0;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.18), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(56, 189, 248, 0.15), transparent 40%);
+      animation: breathe 9s ease-in-out infinite;
+    }
+    @keyframes drift { to { transform: translate3d(42px, 42px, 0); } }
+    @keyframes breathe { 50% { opacity: 0.55; transform: scale(1.06); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    /* Shared frosted glass */
+    .card, .status-banner, .table-wrap, .best-item, .toast {
+      background: var(--glass); border: 1px solid var(--glass-border);
+      box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    }
+
+    /* ---------- Header ---------- */
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      display: flex; align-items: center; gap: 10px;
+      font: 800 1.65rem 'Orbitron', sans-serif; letter-spacing: 0.05em; text-transform: uppercase;
+      text-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
+    }
+    .tag {
+      padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    .brand p { margin-top: 4px; color: var(--muted); font-size: 0.92rem; }
+    .btn-discord {
+      position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; border: 1px solid #5865f2; background: #5865f2; color: #fff;
+      font-size: 0.88rem; font-weight: 600; text-decoration: none;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .btn-discord:hover { background: #4752c4; transform: translateY(-2px); box-shadow: 0 8px 26px rgba(88, 101, 242, 0.55); }
+    .btn-discord::after {
+      content: ""; position: absolute; inset: 0 auto 0 0; width: 60%; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      animation: shine 3.8s infinite;
+    }
+    @keyframes shine {
+      0%, 60% { transform: translateX(-100%) skewX(-24deg); }
+      100%    { transform: translateX(200%) skewX(-24deg); }
+    }
+
+    /* ---------- Status banners ---------- */
+    .status-banner {
+      position: relative; overflow: hidden; display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; border-radius: 16px; font-size: 0.9rem;
+    }
+    .status-banner.maint { --dot: var(--yellow); border-color: rgba(234, 179, 8, 0.5); background: rgba(234, 179, 8, 0.08); }
+    .status-banner::after {
+      content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+      animation: radar 4.5s ease-in-out infinite;
+    }
+    @keyframes radar {
+      from { transform: translateX(-110%) skewX(-20deg); }
+      to   { transform: translateX(320%) skewX(-20deg); }
+    }
+    .status-meta { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); }
+    .status-meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .status-dot {
+      position: relative; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%;
+      background: var(--dot, var(--green)); box-shadow: 0 0 8px var(--dot, var(--green));
+    }
+    .status-dot::after {
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      background: var(--dot, var(--green)); animation: ping 1.8s ease-out infinite;
+    }
+    @keyframes ping { to { transform: scale(3.2); opacity: 0; } }
+
+    .manual-banner {
+      display: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 18px; padding: 13px 16px; border: 1px solid transparent; border-radius: 10px; font-size: 0.92rem;
+    }
+    .manual-banner.updating, .manual-banner.offline { display: flex; }
+    .manual-banner.updating { background: rgba(234, 179, 8, 0.12); border-color: rgba(234, 179, 8, 0.55); color: #fde047; }
+    .manual-banner.offline  { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.6);  color: #fca5a5; }
+
+    /* ---------- Best servers ---------- */
+    .best-section { margin-bottom: 22px; }
+    .best-header { margin-bottom: 10px; color: #4ade80; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+    .best-grid, .cards { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .best-grid { gap: 12px; }
+    .best-item {
+      --c: 56, 189, 248; position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+      padding: 14px 16px; border-radius: 14px; background: rgba(14, 19, 29, 0.76);
+      transition: transform 0.25s var(--ease);
+    }
+    .best-item.ec { --c: 239, 68, 68; }
+    /* Neon border lives on a pseudo-element so the pulse only animates opacity */
+    .best-item::before {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+      border: 1px solid rgba(var(--c), 0.75);
+      box-shadow: 0 0 22px -4px rgba(var(--c), 0.5), inset 0 0 14px -6px rgba(var(--c), 0.4);
+      opacity: 0.45; animation: neon 3s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.75s);
+    }
+    .best-item:hover { transform: perspective(800px) translateY(-4px) rotateX(3deg) scale(1.015); }
+    .best-item:hover::before { animation: none; opacity: 1; }
+    @keyframes neon { 50% { opacity: 1; } }
+    .best-item-top, .best-item-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; white-space: nowrap; }
+    .best-item-top .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.72rem; }
+    .best-item-top .copy-id { flex: none; }
+    .best-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; font-weight: 800; }
+    .best-item-bottom { margin-top: 6px; color: var(--muted); font-size: 0.72rem; }
+    .best-item-bottom .wipe { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .best-item-bottom strong { color: var(--text); }
+
+    /* ---------- Stat cards ---------- */
+    .cards { gap: 10px; margin-bottom: 14px; }
+    .card {
+      --c: 56, 189, 248; position: relative; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+      animation: rise 0.5s ease backwards; transition: transform 0.2s var(--ease), border-color 0.2s ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .ec-accent { --c: 245, 158, 11; }
+    .eu-accent, .ec-accent { border-color: rgba(var(--c), 0.25); }
+    .card::after {
+      content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0;
+      box-shadow: 0 0 22px -6px rgba(var(--c), 0.5), inset 0 1px 0 rgba(var(--c), 0.35);
+      animation: neon 4s ease-in-out infinite;
+    }
+    .ec-accent::after { animation-delay: 2s; }
+    .card .label { margin-bottom: 3px; color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+    .card .count { margin-top: 4px; font: 700 1.45rem/1.15 'Orbitron', sans-serif; font-variant-numeric: tabular-nums; }
+
+    /* ---------- Controls ---------- */
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill {
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font: 600 0.85rem 'Inter', sans-serif; cursor: pointer;
+      transition: transform 0.18s var(--ease), box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    .pill:hover { color: var(--text); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22); }
+    .pill:active { transform: scale(0.96); }
+    .pill.active { background: rgba(16, 185, 129, 0.18); border-color: var(--emerald); color: #6ee7b7; box-shadow: 0 0 18px rgba(16, 185, 129, 0.3); }
+    .search-box { margin-left: auto; min-width: 240px; flex: 1; max-width: 340px; }
+    .search-box input {
+      width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 0.9rem; outline: none;
+    }
+
+    /* ---------- Table ---------- */
+    .table-wrap { overflow-x: auto; border-radius: 16px; background: rgba(14, 19, 29, 0.74); box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; background: rgba(0, 0, 0, 0.15); }
+    tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background-color 0.16s ease; }
+    tbody tr:hover { background: rgba(16, 185, 129, 0.06); }
+    tr.flash { animation: flash 1.8s ease-out; }
+    @keyframes flash { from { background: rgba(16, 185, 129, 0.4); } }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+    .badge-eu { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+    .badge-ec { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .copy-id {
+      padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.05);
+      color: var(--text); font: 0.84rem 'JetBrains Mono', monospace; cursor: pointer;
+      transition: transform 0.18s var(--ease), border-color 0.18s ease;
+    }
+    .copy-id:hover { border-color: var(--accent); transform: translateY(-1.5px); }
+    .copy-id:active { transform: scale(0.96); }
+    .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
+    footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+
+    /* ---------- Occupancy signal bars (0 = empty, 1 = low/medium, 2 = high) ---------- */
+    .occ { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .sig { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+    .sig i { width: 3px; border-radius: 1px; background: rgba(255, 255, 255, 0.16); transition: background 0.3s ease; }
+    .sig i:nth-child(1) { height: 4px; } .sig i:nth-child(2) { height: 6px; }
+    .sig i:nth-child(3) { height: 9px; } .sig i:nth-child(4) { height: 12px; }
+    .o-0 { --sc: var(--green); } .o-1 { --sc: var(--yellow); } .o-2 { --sc: var(--red); }
+    .o-0 i:nth-child(-n+1), .o-1 i:nth-child(-n+2), .o-2 i { background: var(--sc); box-shadow: 0 0 6px var(--sc); }
+
+    /* ---------- Toast + refresh bar ---------- */
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; z-index: 10000; padding: 10px 18px; border-radius: 999px;
+      font-size: 0.88rem; font-weight: 600; pointer-events: none; opacity: 0;
+      transform: translate(-50%, 20px); transition: opacity 0.25s ease, transform 0.35s var(--ease);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #refreshProgressBar {
+      position: fixed; top: 0; left: 0; width: 100%; height: 2.5px; z-index: 9999; pointer-events: none;
+      background: linear-gradient(90deg, #10b981, #38bdf8); box-shadow: 0 0 10px rgba(16, 185, 129, 0.7); transform-origin: left;
+    }
+
+    /* ---------- Responsive: 4 -> 2 -> 1 ---------- */
+    @media (max-width: 1040px) { .best-grid, .cards { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) {
+      .best-grid, .cards { grid-template-columns: 1fr; }
+      .search-box { max-width: 100%; margin-left: 0; min-width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div id="refreshProgressBar"></div>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>HYPED <span class="tag">ROB RUN Live Tracker</span></h1>
+        <p>Real-time EU &amp; EC/NA open server monitor, occupancy &amp; Federal Raid timers</p>
+      </div>
+      <a class="btn-discord" href="https://discord.gg" target="_blank" rel="noopener">Join Hyped Discord</a>
+    </header>
+
+    <div id="statusBanner" class="status-banner">
+      <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
+      <div class="status-meta">
+        <span>⏱ Next drop <strong id="nextDrop">--:--:--</strong> <span style="opacity:.7">(17:00 UTC)</span></span>
+        <span>👀 <strong id="onlineVisitors">1</strong> online</span>
+        <span>Last data change: <strong id="updatedAt">—</strong></span>
+      </div>
+    </div>
+
+    <div id="manualBanner" class="manual-banner">
+      <div><strong id="manualTitle"></strong> <span id="manualNote"></span></div>
+      <div style="font-size: 0.82rem; opacity: 0.85;">Updated <span id="manualTime">—</span></div>
+    </div>
+
+    <div id="bestServerSection" class="best-section" hidden>
+      <div class="best-header">⚡ Best Servers to Join Right Now (Lowest Pop &amp; Freshest Wipe)</div>
+      <div id="bestServerGrid" class="best-grid"></div>
+    </div>
+
+    <div class="cards">
+      <div class="card eu-accent" data-endpoint="eu_first_timers">
+        <div class="label">EU (First-Timers)</div>
+        <div class="count" id="count-eu_first_timers">—</div>
+      </div>
+      <div class="card eu-accent" data-endpoint="eu_veterans">
+        <div class="label">EU (Veterans)</div>
+        <div class="count" id="count-eu_veterans">—</div>
+      </div>
+      <div class="card ec-accent" data-endpoint="ec_first_timers">
+        <div class="label">EC/NA (First-Timers)</div>
+        <div class="count" id="count-ec_first_timers">—</div>
+      </div>
+      <div class="card ec-accent" data-endpoint="ec_veterans">
+        <div class="label">EC/NA (Veterans)</div>
+        <div class="count" id="count-ec_veterans">—</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="filter-group" id="endpointFilters">
+        <button class="pill active" data-filter="all">All Servers</button>
+        <button class="pill" data-filter="eu_first_timers">EU First-Timers</button>
+        <button class="pill" data-filter="eu_veterans">EU Veterans</button>
+        <button class="pill" data-filter="ec_first_timers">EC First-Timers</button>
+        <button class="pill" data-filter="ec_veterans">EC Veterans</button>
+      </div>
+      <div class="filter-group" id="occFilters">
+        <button class="pill active" data-occ="all">Any Pop</button>
+        <button class="pill" data-occ="low">Empty / Low Only</button>
+      </div>
+      <div class="filter-group" id="timeFilters">
+        <button class="pill" data-time="fresh">🆕 Fresh (&lt; 2h)</button>
+        <button class="pill" data-time="soon">⏳ Wiping Soon (&lt; 6h)</button>
+      </div>
+      <div class="filter-group">
+        <button class="pill" id="pingToggle" aria-pressed="false">🔔 Ping: Off</button>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search server name or ID..." />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Server Name</th>
+            <th>Region &amp; Mode</th>
+            <th>Server ID</th>
+            <th>Occupancy</th>
+            <th>Federal Raid (Wipe)</th>
+          </tr>
+        </thead>
+        <tbody id="serverTableBody">
+          <tr><td colspan="5" class="empty-state">Fetching live servers...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh (robrun4223)
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
+    const REFRESH_MS = 30000;
+    const DAY = 86400, WIPE_LEN = 7 * DAY, FRESH_S = 2 * 3600, SOON_S = 6 * 3600, DROP_UTC_HOUR = 17;
+    const ENDPOINTS = {
+      eu_first_timers: { label: "EU (First-Timers)",    cls: "badge-eu", side: "eu" },
+      eu_veterans:     { label: "EU (Veterans)",        cls: "badge-eu", side: "eu" },
+      ec_first_timers: { label: "EC/NA (First-Timers)", cls: "badge-ec", side: "ec" },
+      ec_veterans:     { label: "EC/NA (Veterans)",     cls: "badge-ec", side: "ec" }
+    };
+    const OCC = ["Empty", "Low / Medium", "High"];
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const nowSec = () => Math.floor(Date.now() / 1000);
+    const key = s => `${s.endpoint}:${s.id}`;
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const store = {
+      get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+      set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }
+    };
+    // Only touch the DOM when the markup actually changed
+    const setHtml = (el, html) => { if (el._html !== html) { el.innerHTML = html; el._html = html; } };
+
+    const occHtml = o =>
+      `<span class="occ o-${o ?? "x"}"><span class="sig"><i></i><i></i><i></i><i></i></span>${OCC[o] ?? "Unknown"}</span>`;
+
+    function rel(ts, short) {
+      if (!ts) return "Unknown";
+      const d = ts - nowSec(), a = Math.abs(d);
+      const t = a < 60 ? `${a}s`
+        : a < 3600 ? `${a / 60 | 0}m`
+        : a < DAY ? `${a / 3600 | 0}h ${a % 3600 / 60 | 0}m`
+        : `${a / DAY | 0}d ${a % DAY / 3600 | 0}h`;
+      return short ? (d >= 0 ? t : "ended") : `${t} ${d >= 0 ? "from now" : "ago"}`;
+    }
+
+    const VISITOR_ID = (() => {
+      const make = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try {
+        let id = sessionStorage.getItem("hyped_vid");
+        if (!id) sessionStorage.setItem("hyped_vid", id = make());
+        return id;
+      } catch { return make(); }
+    })();
+
+    const state = { endpoint: "all", occ: "all", time: "", q: "" };
+    let servers = [], seen = null, flashKeys = new Set(), loading = false;
+
+    /* ---------- Toast ---------- */
+    let toastTimer;
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    /* ---------- Web Audio ping ---------- */
+    let ctx = null, pingOn = store.get("hyped_ping") === "1";
+    function audio() {
+      try {
+        ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === "suspended") ctx.resume();
+        return ctx;
+      } catch { return null; }
+    }
+    function beep() {
+      const c = audio();
+      if (!c) return;
+      const t = c.currentTime;
+      [880, 1320].forEach((f, i) => {
+        const o = c.createOscillator(), g = c.createGain(), s = t + i * 0.14;
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(0.18, s + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
+        o.connect(g).connect(c.destination);
+        o.start(s);
+        o.stop(s + 0.2);
+      });
+    }
+    function paintPing() {
+      const b = $("pingToggle");
+      b.textContent = `🔔 Ping: ${pingOn ? "On" : "Off"}`;
+      b.classList.toggle("active", pingOn);
+      b.setAttribute("aria-pressed", pingOn);
+    }
+    paintPing();
+    // Browsers only allow audio after a user gesture; unlock it on the first interaction
+    addEventListener("pointerdown", () => { if (pingOn) audio(); }, { once: true });
+
+    /* ---------- Count roll-up ---------- */
+    function roll(el, to) {
+      cancelAnimationFrame(el._raf);
+      const from = el._v ?? 0, t0 = performance.now();
+      if (reduceMotion || from === to) { el._v = to; el.textContent = to; return; }
+      const step = t => {
+        const p = Math.min((t - t0) / 700, 1);
+        el._v = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+        el.textContent = el._v;
+        if (p < 1) el._raf = requestAnimationFrame(step);
+      };
+      el._raf = requestAnimationFrame(step);
+    }
+
+    /* ---------- Next drop countdown (display only) ---------- */
+    function tickDrop() {
+      if (document.hidden) return;
+      const n = new Date();
+      let t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), DROP_UTC_HOUR);
+      if (t <= n) t += DAY * 1000;
+      const s = Math.floor((t - n) / 1000), p = v => String(v).padStart(2, "0");
+      $("nextDrop").textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
+    }
+
+    /* ---------- Rendering ---------- */
+    function renderBest() {
+      $("bestServerSection").hidden = !servers.length;
+      if (!servers.length) return;
+
+      const now = nowSec();
+      // 0 fresh empty, 1 fresh low/med, 2 empty, 3 low/med, 4 high ("fresh" = under 24h since wipe start)
+      const score = s => {
+        const fresh = s.wipe_ts && s.wipe_ts - now > 6 * DAY;
+        return s.occupancy === 0 ? (fresh ? 0 : 2) : s.occupancy === 1 ? (fresh ? 1 : 3) : 4;
+      };
+      const better = (a, b) => score(a) - score(b) || (b.wipe_ts || 0) - (a.wipe_ts || 0);
+
+      setHtml($("bestServerGrid"), Object.entries(ENDPOINTS).map(([ep, m], i) => {
+        const pool = servers.filter(s => s.endpoint === ep);
+        if (!pool.length) {
+          return `<div class="best-item ${m.side}" style="--i:${i}">
+            <div class="best-item-top"><span class="badge ${m.cls}">${m.label}</span></div>
+            <div class="best-item-name muted">No open servers</div>
+            <div class="best-item-bottom"><span>—</span><span>—</span></div>
+          </div>`;
+        }
+        const b = pool.reduce((best, s) => (better(s, best) < 0 ? s : best));
+        return `<div class="best-item ${m.side}" style="--i:${i}">
+          <div class="best-item-top">
+            <span class="badge ${m.cls}">${m.label}</span>
+            <button class="copy-id" data-copy="${b.id}">ID: ${b.id}</button>
+          </div>
+          <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
+          <div class="best-item-bottom">
+            ${occHtml(b.occupancy)}
+            <span class="wipe">Wipe: <strong>${rel(b.wipe_ts, true)}</strong></span>
+          </div>
+        </div>`;
+      }).join(""));
+    }
+
+    function renderTable() {
+      const now = nowSec();
+      const timeOk = s => {
+        if (!state.time) return true;
+        if (!s.wipe_ts) return false;
+        const left = s.wipe_ts - now;
+        return state.time === "fresh" ? WIPE_LEN - left < FRESH_S : left > 0 && left < SOON_S;
+      };
+      const rows = servers.filter(s =>
+        (state.endpoint === "all" || s.endpoint === state.endpoint) &&
+        !(state.occ === "low" && s.occupancy > 1) &&
+        timeOk(s) &&
+        (!state.q || s.search.includes(state.q) || String(s.id).includes(state.q))
+      );
+      setHtml($("serverTableBody"), rows.length ? rows.map(s => {
+        const m = ENDPOINTS[s.endpoint] || { label: s.endpoint, cls: "badge-eu" };
+        return `<tr${flashKeys.has(key(s)) ? ' class="flash"' : ""}>
+          <td><strong>${esc(s.name || "Unknown")}</strong></td>
+          <td><span class="badge ${m.cls}">${m.label}</span></td>
+          <td><button class="copy-id" data-copy="${s.id}">${s.id}</button></td>
+          <td>${occHtml(s.occupancy)}</td>
+          <td>${rel(s.wipe_ts)}</td>
+        </tr>`;
+      }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
+    }
+
+    /* ---------- Data loading ---------- */
+    async function loadStatus() {
+      if (loading) return;
+      loading = true;
+      try {
+        const res = await fetch(`${WORKER_URL}?ping=${VISITOR_ID}&t=${Date.now()}`);
+        const data = await res.json();
+
+        $("onlineVisitors").textContent = data.online_visitors ?? 1;
+
+        const maint = data.maintenance;
+        $("statusBanner").classList.toggle("maint", !!maint?.active);
+        $("maintText").textContent = maint?.active
+          ? "Maintenance Active" + (maint.notice ? `: ${maint.notice}` : "")
+          : "Game Servers Online & Operational";
+
+        const m = data.tracker_manual;
+        const manualOn = m && (m.state === "updating" || m.state === "offline");
+        $("manualBanner").className = "manual-banner" + (manualOn ? ` ${m.state}` : "");
+        if (manualOn) {
+          $("manualTitle").textContent = m.state === "updating" ? "🛠️ Tracker Updating:" : "🔴 Tracker Offline:";
+          $("manualNote").textContent = m.note || "";
+          $("manualTime").textContent = rel(m.updated_at);
+        }
+
+        $("updatedAt").textContent = rel(data.updated_at);
+        for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
+
+        servers = Object.entries(data.endpoints || {})
+          .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: (s.name || "").toLowerCase() })))
+          .sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
+
+        // Detect servers that weren't in the previous refresh (skipped on the very first load)
+        const added = seen ? servers.filter(s => !seen.has(key(s))) : [];
+        seen = new Set(servers.map(key));
+        flashKeys = new Set(added.map(key));
+
+        renderBest();
+        renderTable();
+        flashKeys = new Set();
+
+        // Only genuinely new servers (under 2h old) toast/ping, so data glitches don't spam alerts
+        const now = nowSec();
+        const fresh = added.filter(s => s.wipe_ts && now - (s.wipe_ts - WIPE_LEN) < FRESH_S);
+        if (fresh.length) {
+          const names = fresh.slice(0, 2).map(s => s.name || `ID-${s.id}`).join(", ");
+          toast(`🆕 ${fresh.length} new server${fresh.length > 1 ? "s" : ""}: ${names}${fresh.length > 2 ? "…" : ""}`);
+          if (pingOn) beep();
+        }
+      } catch {
+        $("maintText").textContent = "Unable to load status.json";
+      } finally {
+        loading = false;
+      }
+    }
+
+    /* ---------- Events (delegated) ---------- */
+    const onPills = (id, apply) => $(id).addEventListener("click", e => {
+      const btn = e.target.closest(".pill");
+      if (!btn) return;
+      apply(btn, e.currentTarget);
+      renderTable();
+    });
+    const radio = (btn, group) => {
+      group.querySelector(".active")?.classList.remove("active");
+      btn.classList.add("active");
+    };
+    onPills("endpointFilters", (b, g) => { radio(b, g); state.endpoint = b.dataset.filter; });
+    onPills("occFilters",      (b, g) => { radio(b, g); state.occ = b.dataset.occ; });
+    onPills("timeFilters",     (b, g) => {
+      const on = !b.classList.contains("active");   // clicking the active pill clears the filter
+      g.querySelector(".active")?.classList.remove("active");
+      b.classList.toggle("active", on);
+      state.time = on ? b.dataset.time : "";
+    });
+
+    document.querySelector(".cards").addEventListener("click", e => {
+      const card = e.target.closest(".card[data-endpoint]");
+      if (card) document.querySelector(`#endpointFilters .pill[data-filter="${card.dataset.endpoint}"]`)?.click();
+    });
+
+    $("searchInput").addEventListener("input", e => {
+      state.q = e.target.value.trim().toLowerCase();
+      renderTable();
+    });
+
+    $("pingToggle").addEventListener("click", () => {
+      pingOn = !pingOn;
+      store.set("hyped_ping", pingOn ? "1" : "0");
+      paintPing();
+      if (pingOn) beep();
+      toast(pingOn ? "🔔 Ping alerts on" : "🔕 Ping alerts off");
+    });
+
+    document.addEventListener("click", e => {
+      const btn = e.target.closest("[data-copy]");
+      if (!btn) return;
+      const id = btn.dataset.copy;
+      const ok = () => toast(`📋 Copied server ID ${id}`);
+      const fail = () => toast("Copy failed — select the ID manually");
+      navigator.clipboard ? navigator.clipboard.writeText(id).then(ok, fail) : fail();
+    });
+
+    /* ---------- Single refresh timer + progress bar ---------- */
+    const bar = $("refreshProgressBar");
+    let barAnim;
+    function tick() {
+      barAnim?.cancel();
+      barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+                            { duration: REFRESH_MS, easing: "linear", fill: "forwards" });
+      loadStatus();
+    }
+    tick();
+    setInterval(tick, REFRESH_MS);
+    tickDrop();
+    setInterval(tickDrop, 1000);   // display-only clock; it never fetches
+  })();
+  </script>
+</body>
+</html>
