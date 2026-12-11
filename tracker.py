@@ -6,10 +6,10 @@ import requests
 # 1. MetaForge API URLs
 BASE = "https://metaforge.app" + "/api/rob-run/servers"
 ENDPOINTS = {
-    "EU (First-Timers)": {"url": BASE + "?region=eu&type=first-timers", "region": "EU", "color": 3447003},
-    "EU (Veterans)": {"url": BASE + "?region=eu&type=veterans", "region": "EU", "color": 3447003},
-    "EC/NA (First-Timers)": {"url": BASE + "?region=na&type=first-timers", "region": "EC", "color": 15158332},
-    "EC/NA (Veterans)": {"url": BASE + "?region=na&type=veterans", "region": "EC", "color": 15158332},
+    "EU (First-Timers)": {"url": BASE + "?region=eu&type=first-timers", "region": "EU", "color": 3447003, "key": "eu_first_timers"},
+    "EU (Veterans)": {"url": BASE + "?region=eu&type=veterans", "region": "EU", "color": 3447003, "key": "eu_veterans"},
+    "EC/NA (First-Timers)": {"url": BASE + "?region=na&type=first-timers", "region": "EC", "color": 15158332, "key": "ec_first_timers"},
+    "EC/NA (Veterans)": {"url": BASE + "?region=na&type=veterans", "region": "EC", "color": 15158332, "key": "ec_veterans"},
 }
 
 # 2. Discord Webhooks (from GitHub Secrets), General + Specific Role IDs & Split ntfy Topics
@@ -36,8 +36,12 @@ NTFY_REGIONS = {
 NTFY_ADMIN = os.environ.get("NTFY_ADMIN")  # Private watchdog topic from GitHub Secrets
 
 STATE_FILE = "seen.json"
+PUBLIC_DIR = "docs"  # GitHub Pages source folder
+PUBLIC_STATUS_FILE = os.path.join(PUBLIC_DIR, "status.json")
+STATUS_SCHEMA_VERSION = 1
 UPDATE_WINDOW_SECONDS = 150  # ~2-minute auto-update window
 OCC_MAP = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
+OCC_PUBLIC = {0: "empty", 1: "low_medium", 2: "high"}
 
 
 def load_seen():
@@ -272,6 +276,97 @@ def update_discord_alert(message_id, label, region_code, color, srv):
         print(f"Discord patch error: {e}")
 
 
+# ---------------------------------------------------------------------------
+# Public status.json export (published via GitHub Pages from /docs)
+# ---------------------------------------------------------------------------
+
+def build_public_server(srv):
+    """Clean, stable, public-safe representation of one server (no emojis, no internal fields)."""
+    start_ms = srv.get("startTs")
+    wipe_ts = int(start_ms // 1000) + (7 * 24 * 60 * 60) if start_ms else None
+    occ = srv.get("occupancy")
+    return {
+        "id": srv.get("id"),
+        "name": srv.get("name"),
+        "occupancy": occ,
+        "occupancy_label": OCC_PUBLIC.get(occ, "unknown"),
+        "wipe_ts": wipe_ts,
+    }
+
+
+def load_previous_status():
+    if os.path.exists(PUBLIC_STATUS_FILE):
+        try:
+            with open(PUBLIC_STATUS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except Exception as e:
+            print(f"Could not read previous status.json: {e}")
+    return {}
+
+
+def strip_volatile(payload):
+    """Copy of the payload without the fields that must not trigger a commit by themselves."""
+    return {k: v for k, v in payload.items() if k != "updated_at"}
+
+
+def write_public_status(endpoint_data, maintenance_info, now_ts):
+    """
+    Writes docs/status.json ONLY if the real data changed.
+    - 'updated_at' reflects the last real change (not the last check), so an unchanged
+      scan leaves the file untouched and Git sees no diff -> no commit.
+    - Endpoints that failed this run keep their previous data instead of being wiped to empty.
+    """
+    previous = load_previous_status()
+    prev_endpoints = previous.get("endpoints", {}) if isinstance(previous.get("endpoints"), dict) else {}
+
+    endpoints_out = {}
+    for info in ENDPOINTS.values():
+        key = info["key"]
+        if key in endpoint_data:
+            endpoints_out[key] = endpoint_data[key]
+        elif key in prev_endpoints:
+            endpoints_out[key] = prev_endpoints[key]  # fetch failed -> keep last known good data
+        else:
+            endpoints_out[key] = {"total": 0, "servers": []}
+
+    if maintenance_info is not None:
+        maintenance_out = {
+            "active": bool(maintenance_info.get("active", False)),
+            "notice": maintenance_info.get("notice"),
+        }
+    else:
+        maintenance_out = previous.get("maintenance", {"active": False, "notice": None})
+
+    payload = {
+        "schema_version": STATUS_SCHEMA_VERSION,
+        "maintenance": maintenance_out,
+        "counts": {key: data.get("total", 0) for key, data in endpoints_out.items()},
+        "endpoints": endpoints_out,
+    }
+
+    if strip_volatile(previous) == payload:
+        print("status.json unchanged - skipping write")
+        return False
+
+    payload["updated_at"] = now_ts
+
+    os.makedirs(PUBLIC_DIR, exist_ok=True)
+    # Speeds up Pages builds and prevents Jekyll from touching anything
+    nojekyll = os.path.join(PUBLIC_DIR, ".nojekyll")
+    if not os.path.exists(nojekyll):
+        open(nojekyll, "w").close()
+
+    tmp_path = PUBLIC_STATUS_FILE + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp_path, PUBLIC_STATUS_FILE)
+    print("status.json updated")
+    return True
+
+
 seen_servers = load_seen()
 meta = seen_servers.setdefault("_meta", {"fail_streak": 0, "alerted": False})
 
@@ -284,6 +379,7 @@ successful_fetches = 0
 last_error = ""
 maintenance_info = None
 server_counts = {"eu_ft": 0, "eu_vet": 0, "ec_ft": 0, "ec_vet": 0}
+public_endpoint_data = {}
 
 for label, info in ENDPOINTS.items():
     try:
@@ -305,6 +401,15 @@ for label, info in ENDPOINTS.items():
             server_counts["ec_ft"] = total_open
         elif label == "EC/NA (Veterans)":
             server_counts["ec_vet"] = total_open
+
+        # Public export data (sorted for a stable, diff-friendly order)
+        public_endpoint_data[info["key"]] = {
+            "total": total_open,
+            "servers": sorted(
+                (build_public_server(s) for s in open_servers),
+                key=lambda s: str(s.get("id")),
+            ),
+        }
 
         for srv in open_servers:
             srv_id = srv.get("id")
@@ -372,6 +477,13 @@ else:
         )
     meta["fail_streak"] = 0
     meta["alerted"] = False
+
+# Public status.json export (only when at least one endpoint succeeded)
+if successful_fetches > 0:
+    try:
+        write_public_status(public_endpoint_data, maintenance_info, now)
+    except Exception as e:
+        print(f"status.json export error: {e}")
 
 update_status_board(meta, successful_fetches, maintenance_info, server_counts, now)
 save_seen(seen_servers)
