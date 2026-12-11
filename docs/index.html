@@ -332,28 +332,6 @@
       section.style.display = "block";
     }
 
-      const best = [...pool].sort((a, b) => {
-        const occA = a.occupancy ?? 99;
-        const occB = b.occupancy ?? 99;
-        if (occA !== occB) return occA - occB;
-        return (b.wipe_ts || 0) - (a.wipe_ts || 0);
-      })[0];
-
-      const meta = ENDPOINT_META[best.endpoint] || { label: best.endpoint, cls: "badge-eu" };
-      document.getElementById("bestName").textContent = best.name || `ID-${best.id}`;
-      const badgeEl = document.getElementById("bestBadge");
-      badgeEl.textContent = meta.label;
-      badgeEl.className = `badge ${meta.cls}`;
-      document.getElementById("bestOcc").textContent = formatOcc(best.occupancy);
-      document.getElementById("bestWipe").textContent = formatRelative(best.wipe_ts);
-
-      const copyBtn = document.getElementById("bestCopyBtn");
-      copyBtn.textContent = `ID: ${best.id}`;
-      copyBtn.onclick = () => copyId(copyBtn, best.id);
-
-      card.classList.add("visible");
-    }
-
     function renderTable() {
       renderBestServer();
       const tbody = document.getElementById("serverTableBody");
