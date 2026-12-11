@@ -67,8 +67,8 @@
         {
           "id": 3964,
           "name": "Wild Mesa",
-          "occupancy": 0,
-          "occupancy_label": "empty",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797600749
         },
         {
@@ -399,8 +399,8 @@
         {
           "id": 2629,
           "name": "Rocky Heights",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797586327
         },
         {
@@ -432,6 +432,13 @@
           "wipe_ts": 1797576161
         },
         {
+          "id": 3818,
+          "name": "Dusty Ridge",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797538612
+        },
+        {
           "id": 4387,
           "name": "Silver Falls",
           "occupancy": 2,
@@ -448,8 +455,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797594900
         },
         {
@@ -462,8 +469,8 @@
         {
           "id": 4993,
           "name": "Grand Laguna",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797590622
         },
         {
@@ -472,13 +479,6 @@
           "occupancy": 2,
           "occupancy_label": "high",
           "wipe_ts": 1797540945
-        },
-        {
-          "id": 5334,
-          "name": "Hidden Mirador",
-          "occupancy": 0,
-          "occupancy_label": "empty",
-          "wipe_ts": 1797600835
         },
         {
           "id": 5633,
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796996175
+  "updated_at": 1796996539
 }
