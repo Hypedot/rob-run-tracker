@@ -4,7 +4,7 @@ import time
 import requests
 
 # 1. MetaForge API URLs
-BASE = "https://metaforge.app/api/rob-run/servers"
+BASE = "https://metaforge.app"
 ENDPOINTS = {
     "EU (First-Timers)": {"url": BASE + "?region=eu&type=first-timers", "region": "EU", "color": 3447003},
     "EU (Veterans)": {"url": BASE + "?region=eu&type=veterans", "region": "EU", "color": 3447003},
@@ -12,8 +12,14 @@ ENDPOINTS = {
     "EC/NA (Veterans)": {"url": BASE + "?region=na&type=veterans", "region": "EC", "color": 15158332},
 }
 
-# 2. Discord Webhook (from GitHub Secrets), Role IDs & Split ntfy Topics
+# 2. Discord Webhook (from GitHub Secrets), General + Specific Role IDs & Split ntfy Topics
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
+
+DISCORD_REGION_ROLES = {
+    "EU": "1580905936258859050",
+    "EC": "1580906060665983107",
+}
+
 DISCORD_ROLES = {
     "EU (First-Timers)": "1580738017792884888",
     "EU (Veterans)": "1580903803765391400",
@@ -32,7 +38,6 @@ STATE_FILE = "seen.json"
 UPDATE_WINDOW_SECONDS = 150  # ~2-minute auto-update window
 OCC_MAP = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
 
-
 def load_seen():
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE, "r") as f:
@@ -43,11 +48,9 @@ def load_seen():
             return data
     return {}
 
-
 def save_seen(seen_dict):
     with open(STATE_FILE, "w") as f:
         json.dump(seen_dict, f, indent=2)
-
 
 def send_admin_push(title, message, priority="high"):
     if not NTFY_ADMIN:
@@ -66,6 +69,17 @@ def send_admin_push(title, message, priority="high"):
     except Exception as e:
         print(f"Admin ntfy error: {e}")
 
+def get_ping_text(label, region_code):
+    mentions = []
+    region_role = DISCORD_REGION_ROLES.get(region_code, "")
+    specific_role = DISCORD_ROLES.get(label, "")
+
+    if region_role and region_role.isdigit():
+        mentions.append(f"<@&{region_role}>")
+    if specific_role and specific_role.isdigit() and specific_role != region_role:
+        mentions.append(f"<@&{specific_role}>")
+
+    return " ".join(mentions)
 
 def build_embed(label, color, srv, is_updated=False):
     srv_id = srv.get("id")
@@ -92,16 +106,14 @@ def build_embed(label, color, srv, is_updated=False):
         "footer": {"text": footer_text},
     }
 
-
 def send_alerts(label, region_code, color, srv):
     srv_id = srv.get("id")
     srv_name = srv.get("name", f"ID-{srv_id}")
     message_id = None
 
-    # 1. Discord Role Ping + Rich Embed (?wait=true returns message ID)
+    # 1. Discord Role Ping (General + Specific) + Rich Embed (?wait=true returns message ID)
     if DISCORD_WEBHOOK:
-        role_id = DISCORD_ROLES.get(label, "")
-        ping_text = f"<@&{role_id}>" if role_id and role_id.isdigit() else ""
+        ping_text = get_ping_text(label, region_code)
         embed = build_embed(label, color, srv, is_updated=False)
 
         try:
@@ -128,12 +140,10 @@ def send_alerts(label, region_code, color, srv):
 
     return message_id
 
-
 def update_discord_alert(message_id, label, region_code, color, srv):
     if not DISCORD_WEBHOOK or not message_id:
         return
-    role_id = DISCORD_ROLES.get(label, "")
-    ping_text = f"<@&{role_id}>" if role_id and role_id.isdigit() else ""
+    ping_text = get_ping_text(label, region_code)
     embed = build_embed(label, color, srv, is_updated=True)
 
     try:
@@ -144,7 +154,6 @@ def update_discord_alert(message_id, label, region_code, color, srv):
         )
     except Exception as e:
         print(f"Discord patch error: {e}")
-
 
 seen_servers = load_seen()
 meta = seen_servers.setdefault("_meta", {"fail_streak": 0, "alerted": False})
