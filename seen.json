@@ -375,8 +375,8 @@
     "migrated": true
   },
   "_meta": {
-    "fail_streak": 2,
-    "alerted": false
+    "fail_streak": 3,
+    "alerted": true
   },
   "EC/NA (First-Timers)-1488": {
     "first_seen": 1796983036,
