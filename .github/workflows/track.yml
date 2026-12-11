@@ -27,6 +27,7 @@ jobs:
       - name: Run tracker
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          STATUS_WEBHOOK: ${{ secrets.STATUS_WEBHOOK }}
           NTFY_ADMIN: ${{ secrets.NTFY_ADMIN }}
           TEST_WATCHDOG: ${{ github.event.inputs.test_watchdog }}
         run: python tracker.py
