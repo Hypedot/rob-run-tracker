@@ -2,7 +2,7 @@
   "counts": {
     "ec_first_timers": 123,
     "ec_veterans": 63,
-    "eu_first_timers": 364,
+    "eu_first_timers": 365,
     "eu_veterans": 80
   },
   "endpoints": {
@@ -378,8 +378,8 @@
         {
           "id": 1371,
           "name": "Shady Valley",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797592474
         },
         {
@@ -446,13 +446,6 @@
           "wipe_ts": 1797538612
         },
         {
-          "id": 4372,
-          "name": "Nuevo Rocas",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797536492
-        },
-        {
           "id": 4387,
           "name": "Silver Falls",
           "occupancy": 2,
@@ -469,8 +462,8 @@
         {
           "id": 4844,
           "name": "Hidden Tierra",
-          "occupancy": 2,
-          "occupancy_label": "high",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
           "wipe_ts": 1797594900
         },
         {
@@ -493,6 +486,13 @@
           "occupancy": 2,
           "occupancy_label": "high",
           "wipe_ts": 1797540945
+        },
+        {
+          "id": 5633,
+          "name": "Broken Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797598099
         },
         {
           "id": 5850,
@@ -544,7 +544,7 @@
           "wipe_ts": 1797540732
         }
       ],
-      "total": 364
+      "total": 365
     },
     "eu_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796992939
+  "updated_at": 1796993538
 }
