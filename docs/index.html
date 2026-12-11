@@ -306,10 +306,19 @@
           </div>`;
         }
 
+        const nowSec = Math.floor(Date.now() / 1000);
         const best = [...pool].sort((a, b) => {
-          const occA = a.occupancy ?? 99;
-          const occB = b.occupancy ?? 99;
-          if (occA !== occB) return occA - occB;
+          // Score: 0 = Fresh Empty (<24h), 1 = Fresh Low/Med (<24h), 2 = Any Empty, 3 = Any Low/Med, 4 = High
+          const score = s => {
+            const isFresh = s.wipe_ts && (s.wipe_ts - nowSec) > 6 * 86400; // < 24h since wipe started
+            if (s.occupancy === 0 && isFresh) return 0;
+            if (s.occupancy === 1 && isFresh) return 1;
+            if (s.occupancy === 0) return 2;
+            if (s.occupancy === 1) return 3;
+            return 4;
+          };
+          const diff = score(a) - score(b);
+          if (diff !== 0) return diff;
           return (b.wipe_ts || 0) - (a.wipe_ts || 0);
         })[0];
 
