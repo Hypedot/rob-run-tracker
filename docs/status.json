@@ -1,0 +1,736 @@
+{
+  "counts": {
+    "ec_first_timers": 124,
+    "ec_veterans": 63,
+    "eu_first_timers": 364,
+    "eu_veterans": 81
+  },
+  "endpoints": {
+    "ec_first_timers": {
+      "servers": [
+        {
+          "id": 1111,
+          "name": "Burning Plains",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797473325
+        },
+        {
+          "id": 1488,
+          "name": "Burning Canyon",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797587486
+        },
+        {
+          "id": 1990,
+          "name": "Grand Cerro",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797478136
+        },
+        {
+          "id": 3036,
+          "name": "Crimson Mirador",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797557234
+        },
+        {
+          "id": 3239,
+          "name": "Alta Rios",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797519097
+        },
+        {
+          "id": 3337,
+          "name": "Lone Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797467444
+        },
+        {
+          "id": 3425,
+          "name": "Hidden Creek",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797555600
+        },
+        {
+          "id": 3465,
+          "name": "Broken Canyon",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797563640
+        },
+        {
+          "id": 3826,
+          "name": "Golden Loma",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797566745
+        },
+        {
+          "id": 4703,
+          "name": "Grand Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797532979
+        },
+        {
+          "id": 4796,
+          "name": "San Sol",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797548218
+        },
+        {
+          "id": 4917,
+          "name": "Nuevo Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797498008
+        },
+        {
+          "id": 4974,
+          "name": "Shadow Rio",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797570000
+        },
+        {
+          "id": 5032,
+          "name": "Burning Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797525265
+        },
+        {
+          "id": 5222,
+          "name": "Frosty Bahia",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797542517
+        },
+        {
+          "id": 5250,
+          "name": "Desert Creek",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797469200
+        },
+        {
+          "id": 5327,
+          "name": "Crimson Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797475622
+        },
+        {
+          "id": 5377,
+          "name": "Sunny Mesa",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797560633
+        },
+        {
+          "id": 5380,
+          "name": "Coastal Falls",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797577496
+        },
+        {
+          "id": 5418,
+          "name": "Lone Cerro",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797546233
+        },
+        {
+          "id": 5644,
+          "name": "Crimson Falls",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797552269
+        },
+        {
+          "id": 5973,
+          "name": "Crimson Laguna",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797482938
+        },
+        {
+          "id": 5974,
+          "name": "Shadow Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797489207
+        },
+        {
+          "id": 6181,
+          "name": "Santa Bahia",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797535902
+        },
+        {
+          "id": 6988,
+          "name": "Grand Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797510865
+        }
+      ],
+      "total": 124
+    },
+    "ec_veterans": {
+      "servers": [
+        {
+          "id": 1109,
+          "name": "Grand Creek",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797559947
+        },
+        {
+          "id": 1972,
+          "name": "Grand Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797372637
+        },
+        {
+          "id": 2034,
+          "name": "Santa Pueblo",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797473766
+        },
+        {
+          "id": 2154,
+          "name": "Shady Heights",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797541396
+        },
+        {
+          "id": 2213,
+          "name": "Sunny Creek",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797420879
+        },
+        {
+          "id": 2923,
+          "name": "Wild Bahia",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797394102
+        },
+        {
+          "id": 2981,
+          "name": "Nuevo Canyon",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797449680
+        },
+        {
+          "id": 3086,
+          "name": "Golden Springs",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797384971
+        },
+        {
+          "id": 3551,
+          "name": "Coastal Creek",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797483795
+        },
+        {
+          "id": 3687,
+          "name": "Wild Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797553919
+        },
+        {
+          "id": 3923,
+          "name": "Desert Valley",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797566413
+        },
+        {
+          "id": 3958,
+          "name": "Crimson Valley",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797555600
+        },
+        {
+          "id": 4360,
+          "name": "Burning Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797544979
+        },
+        {
+          "id": 4941,
+          "name": "Santa Falls",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797512596
+        },
+        {
+          "id": 4985,
+          "name": "Shadow Springs",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797460532
+        },
+        {
+          "id": 5018,
+          "name": "Santa Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797375380
+        },
+        {
+          "id": 5350,
+          "name": "Iron Canyon",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797382800
+        },
+        {
+          "id": 5792,
+          "name": "Lone Cerro",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797576272
+        },
+        {
+          "id": 6044,
+          "name": "Nuevo Campos",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797464704
+        },
+        {
+          "id": 6045,
+          "name": "Sunny Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797526996
+        },
+        {
+          "id": 6107,
+          "name": "Coastal Monte",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797435279
+        },
+        {
+          "id": 6158,
+          "name": "Alta Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797469200
+        },
+        {
+          "id": 6367,
+          "name": "Dusty Bahia",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797406479
+        },
+        {
+          "id": 6716,
+          "name": "Stormy Falls",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797590673
+        },
+        {
+          "id": 6905,
+          "name": "Los Plains",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797498196
+        }
+      ],
+      "total": 63
+    },
+    "eu_first_timers": {
+      "servers": [
+        {
+          "id": 1141,
+          "name": "Lone Valley",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797562856
+        },
+        {
+          "id": 1371,
+          "name": "Shady Valley",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797592474
+        },
+        {
+          "id": 1728,
+          "name": "Pine Loma",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797581597
+        },
+        {
+          "id": 2017,
+          "name": "Stormy Laguna",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797555224
+        },
+        {
+          "id": 2629,
+          "name": "Rocky Heights",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797586327
+        },
+        {
+          "id": 2882,
+          "name": "Rocky Cerro",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797572276
+        },
+        {
+          "id": 3110,
+          "name": "Alta Valley",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797589274
+        },
+        {
+          "id": 3252,
+          "name": "Alta Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797544784
+        },
+        {
+          "id": 3370,
+          "name": "Shadow Loma",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797576161
+        },
+        {
+          "id": 3585,
+          "name": "Santa Laguna",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797536725
+        },
+        {
+          "id": 3818,
+          "name": "Dusty Ridge",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797538612
+        },
+        {
+          "id": 3831,
+          "name": "Dusty Mirador",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797534990
+        },
+        {
+          "id": 4372,
+          "name": "Nuevo Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797536492
+        },
+        {
+          "id": 4387,
+          "name": "Silver Falls",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797595216
+        },
+        {
+          "id": 4388,
+          "name": "Rocky Ridge",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797557876
+        },
+        {
+          "id": 4844,
+          "name": "Hidden Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797594900
+        },
+        {
+          "id": 4949,
+          "name": "Dusty Plains",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797551609
+        },
+        {
+          "id": 4993,
+          "name": "Grand Laguna",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797590622
+        },
+        {
+          "id": 5050,
+          "name": "Grand Rios",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797540945
+        },
+        {
+          "id": 5998,
+          "name": "Golden Peak",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797547328
+        },
+        {
+          "id": 6196,
+          "name": "Rocky Mesa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797538745
+        },
+        {
+          "id": 6333,
+          "name": "Shadow Sol",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797542381
+        },
+        {
+          "id": 6506,
+          "name": "Rocky Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797584384
+        },
+        {
+          "id": 7009,
+          "name": "Nuevo Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797544037
+        },
+        {
+          "id": 7037,
+          "name": "Broken Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797540732
+        }
+      ],
+      "total": 364
+    },
+    "eu_veterans": {
+      "servers": [
+        {
+          "id": 1109,
+          "name": "Frosty Monte",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797526800
+        },
+        {
+          "id": 1529,
+          "name": "Grand Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797440400
+        },
+        {
+          "id": 2101,
+          "name": "Iron Heights",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797431451
+        },
+        {
+          "id": 2772,
+          "name": "Stormy Canyon",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797467562
+        },
+        {
+          "id": 3236,
+          "name": "Stormy Plains",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797543273
+        },
+        {
+          "id": 3327,
+          "name": "Wild Campos",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797448787
+        },
+        {
+          "id": 3471,
+          "name": "Golden Plains",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797481963
+        },
+        {
+          "id": 3826,
+          "name": "Santa Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797527971
+        },
+        {
+          "id": 3958,
+          "name": "Hidden Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797523648
+        },
+        {
+          "id": 4047,
+          "name": "Sunny Bahia",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797586474
+        },
+        {
+          "id": 4345,
+          "name": "Iron Costa",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797458458
+        },
+        {
+          "id": 4419,
+          "name": "Stormy Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797540697
+        },
+        {
+          "id": 4701,
+          "name": "Los Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797449919
+        },
+        {
+          "id": 4796,
+          "name": "Shadow Tierra",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797522182
+        },
+        {
+          "id": 5032,
+          "name": "Broken Mirador",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797513935
+        },
+        {
+          "id": 5157,
+          "name": "Broken Valley",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797533149
+        },
+        {
+          "id": 5613,
+          "name": "Shadow Rios",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797433847
+        },
+        {
+          "id": 5685,
+          "name": "Desert Laguna",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797440756
+        },
+        {
+          "id": 5729,
+          "name": "Shadow Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797535061
+        },
+        {
+          "id": 5944,
+          "name": "Pine Rocas",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797419438
+        },
+        {
+          "id": 6158,
+          "name": "Shady Sol",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797496363
+        },
+        {
+          "id": 6405,
+          "name": "Burning Pueblo",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797557673
+        },
+        {
+          "id": 6564,
+          "name": "San Loma",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797572074
+        },
+        {
+          "id": 6578,
+          "name": "Lone Plains",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797405037
+        },
+        {
+          "id": 6905,
+          "name": "Shady Rio",
+          "occupancy": 1,
+          "occupancy_label": "low_medium",
+          "wipe_ts": 1797510763
+        }
+      ],
+      "total": 81
+    }
+  },
+  "maintenance": {
+    "active": false,
+    "notice": null
+  },
+  "schema_version": 1,
+  "updated_at": 1796991736
+}
