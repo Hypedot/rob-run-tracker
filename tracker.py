@@ -15,8 +15,8 @@ ENDPOINTS = {
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
 NTFY_ALL = "https://ntfy.sh/robrun4223"
 NTFY_REGIONS = {
-    "EU": "https://ntfy.sh",
-    "EC": "https://ntfy.sh",
+    "EU": "https://ntfy.sh/robrun4223-eu",
+    "EC": "https://ntfy.sh/robrun4223-ec",
 }
 
 STATE_FILE = "seen.json"
