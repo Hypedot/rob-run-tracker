@@ -466,45 +466,60 @@ tbody tr:hover {
   padding: 14px 16px !important;
 }
 
-/* === CLEAN SINGLE-BOX BEST SERVER CARDS (BLUE EU / RED EC) === */
+/* === EXACT STYLING FOR .best-item CARDS (BLUE EU / RED EC) === */
 
-/* 1. Reset any accidental inner box styling */
-.best-card > div,
-.rec-card > div,
-[class*="best"] > div > div {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-}
-
-/* 2. Style ONLY the outer card cleanly */
-.best-card,
-.rec-card {
-  border-left-width: 1px !important;
-  padding: 14px 16px !important;
+/* 1. Restore Frosted Glass Cards on .best-item */
+.best-item {
+  background: rgba(14, 19, 29, 0.76) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: 14px !important;
+  padding: 14px 16px !important;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s ease,
+              border-color 0.25s ease !important;
 }
 
-/* Keep Blue glow on EU cards & Red glow on EC/NA cards */
-.best-card.eu-accent,
-.rec-card.eu-accent {
-  border-color: rgba(56, 189, 248, 0.45) !important;
-  box-shadow: 0 10px 28px -8px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(56, 189, 248, 0.25) !important;
+/* 2. Clean Uniform Blue Glow for EU & Red Glow for EC/NA */
+.best-item.eu {
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  box-shadow: 0 10px 28px -8px rgba(56, 189, 248, 0.22),
+              inset 0 1px 0 rgba(56, 189, 248, 0.28) !important;
 }
 
-.best-card.ec-accent,
-.rec-card.ec-accent {
-  border-color: rgba(239, 68, 68, 0.45) !important;
-  box-shadow: 0 10px 28px -8px rgba(239, 68, 68, 0.22), inset 0 1px 0 rgba(239, 68, 68, 0.25) !important;
+.best-item.eu:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: rgba(56, 189, 248, 0.75) !important;
+  box-shadow: 0 16px 36px -6px rgba(56, 189, 248, 0.34),
+              inset 0 1px 0 rgba(56, 189, 248, 0.45) !important;
 }
 
-/* 3. Keep bottom row spaced nicely without squishing "Low / Medium" into "Wipe:" */
-.best-card span,
-.rec-card span {
-  white-space: nowrap;
+.best-item.ec {
+  border-color: rgba(239, 68, 68, 0.42) !important;
+  box-shadow: 0 10px 28px -8px rgba(239, 68, 68, 0.22),
+              inset 0 1px 0 rgba(239, 68, 68, 0.28) !important;
+}
+
+.best-item.ec:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: rgba(239, 68, 68, 0.75) !important;
+  box-shadow: 0 16px 36px -6px rgba(239, 68, 68, 0.34),
+              inset 0 1px 0 rgba(239, 68, 68, 0.45) !important;
+}
+
+/* 3. Clean Spacing & Single-Line Alignment in .best-item-bottom */
+.best-item-bottom {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 10px !important;
+  font-size: 0.78rem !important;
+  margin-top: 10px !important;
+}
+
+.best-item-bottom > * {
+  white-space: nowrap !important;
 }
   </style>
 </head>
