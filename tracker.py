@@ -14,6 +14,7 @@ ENDPOINTS = {
 
 # 2. Discord Webhook (from GitHub Secrets), General + Specific Role IDs & Split ntfy Topics
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK")
+STATUS_WEBHOOK = os.environ.get("STATUS_WEBHOOK")
 
 DISCORD_REGION_ROLES = {
     "EU": "1580905936258859050",
