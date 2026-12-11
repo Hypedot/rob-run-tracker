@@ -2,7 +2,7 @@
   "counts": {
     "ec_first_timers": 124,
     "ec_veterans": 63,
-    "eu_first_timers": 364,
+    "eu_first_timers": 365,
     "eu_veterans": 81
   },
   "endpoints": {
@@ -432,6 +432,13 @@
           "wipe_ts": 1797576161
         },
         {
+          "id": 4376,
+          "name": "Broken Rocas",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797602533
+        },
+        {
           "id": 4387,
           "name": "Silver Falls",
           "occupancy": 2,
@@ -462,8 +469,8 @@
         {
           "id": 4993,
           "name": "Grand Laguna",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
+          "occupancy": 2,
+          "occupancy_label": "high",
           "wipe_ts": 1797590622
         },
         {
@@ -502,18 +509,18 @@
           "wipe_ts": 1797547328
         },
         {
-          "id": 6196,
-          "name": "Rocky Mesa",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797538745
-        },
-        {
           "id": 6333,
           "name": "Shadow Sol",
           "occupancy": 1,
           "occupancy_label": "low_medium",
           "wipe_ts": 1797542381
+        },
+        {
+          "id": 6415,
+          "name": "Dusty Rocas",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797601315
         },
         {
           "id": 6506,
@@ -535,16 +542,9 @@
           "occupancy": 1,
           "occupancy_label": "low_medium",
           "wipe_ts": 1797544037
-        },
-        {
-          "id": 7037,
-          "name": "Broken Mirador",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797540732
         }
       ],
-      "total": 364
+      "total": 365
     },
     "eu_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796997801
+  "updated_at": 1796997856
 }
