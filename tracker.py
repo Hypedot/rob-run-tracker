@@ -4,7 +4,7 @@ import time
 import requests
 
 # 1. MetaForge API URLs
-BASE = "https://metaforge.app"
+BASE = "https://metaforge.app" + "/api/rob-run/servers"
 ENDPOINTS = {
     "EU (First-Timers)": {"url": BASE + "?region=eu&type=first-timers", "region": "EU", "color": 3447003},
     "EU (Veterans)": {"url": BASE + "?region=eu&type=veterans", "region": "EU", "color": 3447003},
@@ -38,6 +38,7 @@ STATE_FILE = "seen.json"
 UPDATE_WINDOW_SECONDS = 150  # ~2-minute auto-update window
 OCC_MAP = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
 
+
 def load_seen():
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE, "r") as f:
@@ -48,9 +49,11 @@ def load_seen():
             return data
     return {}
 
+
 def save_seen(seen_dict):
     with open(STATE_FILE, "w") as f:
         json.dump(seen_dict, f, indent=2)
+
 
 def send_admin_push(title, message, priority="high"):
     if not NTFY_ADMIN:
@@ -69,6 +72,7 @@ def send_admin_push(title, message, priority="high"):
     except Exception as e:
         print(f"Admin ntfy error: {e}")
 
+
 def get_ping_text(label, region_code):
     mentions = []
     region_role = DISCORD_REGION_ROLES.get(region_code, "")
@@ -80,6 +84,54 @@ def get_ping_text(label, region_code):
         mentions.append(f"<@&{specific_role}>")
 
     return " ".join(mentions)
+
+
+def send_maintenance_alert(is_active, notice=None):
+    eu_all = DISCORD_REGION_ROLES.get("EU", "")
+    ec_all = DISCORD_REGION_ROLES.get("EC", "")
+    ping_parts = [f"<@&{r}>" for r in (eu_all, ec_all) if r and r.isdigit()]
+    ping_text = " ".join(ping_parts)
+
+    if is_active:
+        title = "🛠️ ROB RUN Maintenance / Update Started"
+        desc = notice if notice else "ROB RUN servers are currently offline for maintenance or a game update."
+        color = 16753920  # Orange
+        push_title = "ROB RUN Maintenance Started"
+        push_body = f"Maintenance is active! {desc}".encode("utf-8")
+    else:
+        title = "✅ ROB RUN Servers Are Back Online!"
+        desc = "Maintenance has ended and servers are back online."
+        color = 3066993  # Green
+        push_title = "ROB RUN Servers Back Online!"
+        push_body = b"Maintenance is over! Servers are back online."
+
+    if DISCORD_WEBHOOK:
+        embed = {
+            "title": title,
+            "description": desc,
+            "color": color,
+            "footer": {"text": "ROB RUN Live Server Tracker"},
+        }
+        try:
+            requests.post(
+                DISCORD_WEBHOOK,
+                json={"content": ping_text, "embeds": [embed]},
+                timeout=10,
+            )
+        except Exception as e:
+            print(f"Discord maintenance alert error: {e}")
+
+    if NTFY_ALL:
+        try:
+            requests.post(
+                NTFY_ALL,
+                data=push_body,
+                headers={"Title": push_title, "Priority": "high"},
+                timeout=10,
+            )
+        except Exception as e:
+            print(f"ntfy maintenance alert error: {e}")
+
 
 def build_embed(label, color, srv, is_updated=False):
     srv_id = srv.get("id")
@@ -105,6 +157,7 @@ def build_embed(label, color, srv, is_updated=False):
         ],
         "footer": {"text": footer_text},
     }
+
 
 def send_alerts(label, region_code, color, srv):
     srv_id = srv.get("id")
@@ -140,6 +193,7 @@ def send_alerts(label, region_code, color, srv):
 
     return message_id
 
+
 def update_discord_alert(message_id, label, region_code, color, srv):
     if not DISCORD_WEBHOOK or not message_id:
         return
@@ -155,6 +209,7 @@ def update_discord_alert(message_id, label, region_code, color, srv):
     except Exception as e:
         print(f"Discord patch error: {e}")
 
+
 seen_servers = load_seen()
 meta = seen_servers.setdefault("_meta", {"fail_streak": 0, "alerted": False})
 
@@ -165,6 +220,7 @@ now = int(time.time())
 
 successful_fetches = 0
 last_error = ""
+maintenance_info = None
 
 for label, info in ENDPOINTS.items():
     try:
@@ -172,6 +228,10 @@ for label, info in ENDPOINTS.items():
         resp.raise_for_status()
         res = resp.json()
         successful_fetches += 1
+
+        if maintenance_info is None and isinstance(res.get("maintenance"), dict):
+            maintenance_info = res["maintenance"]
+
         open_servers = res.get("servers", [])
 
         for srv in open_servers:
@@ -206,6 +266,29 @@ for label, info in ENDPOINTS.items():
     except Exception as e:
         last_error = str(e)
         print(f"Error fetching {label}: {e}")
+
+# Maintenance / Game Update Detection
+if maintenance_info is not None:
+    is_maint = bool(maintenance_info.get("active", False))
+    was_maint = bool(meta.get("maintenance_active", False))
+
+    if is_maint and not was_maint:
+        print("MAINTENANCE STARTED!")
+        send_maintenance_alert(True, maintenance_info.get("notice"))
+    elif not is_maint and was_maint:
+    # Maintenance / Game Update Detection
+if maintenance_info is not None:
+    is_maint = bool(maintenance_info.get("active", False))
+    was_maint = bool(meta.get("maintenance_active", False))
+
+    if is_maint and not was_maint:
+        print("MAINTENANCE STARTED!")
+        send_maintenance_alert(True, maintenance_info.get("notice"))
+    elif not is_maint and was_maint:
+        print("MAINTENANCE ENDED!")
+        send_maintenance_alert(False)
+
+    meta["maintenance_active"] = is_maint
 
 # 3-Strike Watchdog Logic
 if successful_fetches == 0:
