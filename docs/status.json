@@ -1,6 +1,6 @@
 {
   "counts": {
-    "ec_first_timers": 123,
+    "ec_first_timers": 124,
     "ec_veterans": 63,
     "eu_first_timers": 364,
     "eu_veterans": 80
@@ -44,13 +44,6 @@
           "wipe_ts": 1797519097
         },
         {
-          "id": 3337,
-          "name": "Lone Mirador",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797467444
-        },
-        {
           "id": 3425,
           "name": "Hidden Creek",
           "occupancy": 1,
@@ -70,6 +63,13 @@
           "occupancy": 1,
           "occupancy_label": "low_medium",
           "wipe_ts": 1797566745
+        },
+        {
+          "id": 3964,
+          "name": "Wild Mesa",
+          "occupancy": 0,
+          "occupancy_label": "empty",
+          "wipe_ts": 1797600749
         },
         {
           "id": 4703,
@@ -184,7 +184,7 @@
           "wipe_ts": 1797510865
         }
       ],
-      "total": 123
+      "total": 124
     },
     "ec_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796995875
+  "updated_at": 1796996012
 }
