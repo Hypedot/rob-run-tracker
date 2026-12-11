@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: rob-run-tracker
+  cancel-in-progress: false
+
 jobs:
   check-servers:
     runs-on: ubuntu-latest
@@ -31,5 +35,4 @@ jobs:
           git config user.name "Tracker Bot"
           git config user.email "bot@github.com"
           git add seen.json
-          git diff --staged --quiet || git commit -m "Update seen servers"
-          git push
+          git diff --staged --quiet || (git commit -m "Update seen servers" && git pull --rebase && git push)
