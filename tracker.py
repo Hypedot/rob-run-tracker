@@ -34,7 +34,8 @@ def save_seen(seen_set):
 def send_alerts(label, region_code, color, srv):
     srv_id = srv.get("id")
     srv_name = srv.get("name", f"ID-{srv_id}")
-    occupancy = srv.get("occupancy", "?")
+    occ_map = {0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High"}
+    occupancy = occ_map.get(srv.get("occupancy"), "Unknown")
     start_ms = srv.get("startTs")
 
     # Calculate 7-day Federal Raid wipe timestamp for Discord's live countdown
