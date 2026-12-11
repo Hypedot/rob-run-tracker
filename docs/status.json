@@ -2,7 +2,7 @@
   "counts": {
     "ec_first_timers": 123,
     "ec_veterans": 63,
-    "eu_first_timers": 365,
+    "eu_first_timers": 364,
     "eu_veterans": 80
   },
   "endpoints": {
@@ -432,6 +432,13 @@
           "wipe_ts": 1797576161
         },
         {
+          "id": 3585,
+          "name": "Santa Laguna",
+          "occupancy": 2,
+          "occupancy_label": "high",
+          "wipe_ts": 1797536725
+        },
+        {
           "id": 3818,
           "name": "Dusty Ridge",
           "occupancy": 1,
@@ -523,13 +530,6 @@
           "wipe_ts": 1797584384
         },
         {
-          "id": 6886,
-          "name": "Iron Mesa",
-          "occupancy": 1,
-          "occupancy_label": "low_medium",
-          "wipe_ts": 1797598635
-        },
-        {
           "id": 7009,
           "name": "Nuevo Tierra",
           "occupancy": 1,
@@ -544,7 +544,7 @@
           "wipe_ts": 1797540732
         }
       ],
-      "total": 365
+      "total": 364
     },
     "eu_veterans": {
       "servers": [
@@ -732,5 +732,5 @@
     "notice": null
   },
   "schema_version": 1,
-  "updated_at": 1796994196
+  "updated_at": 1796995274
 }
