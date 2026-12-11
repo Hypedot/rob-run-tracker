@@ -31,9 +31,10 @@ jobs:
           NTFY_ADMIN: ${{ secrets.NTFY_ADMIN }}
           TEST_WATCHDOG: ${{ github.event.inputs.test_watchdog }}
         run: python tracker.py
-      - name: Save seen servers
+      - name: Save seen servers and public status
         run: |
           git config user.name "Tracker Bot"
           git config user.email "bot@github.com"
           git add seen.json
-          git diff --staged --quiet || (git commit -m "Update seen servers" && git pull --rebase && git push)
+          if [ -d docs ]; then git add docs; fi
+          git diff --staged --quiet || (git commit -m "Update seen servers and status" && git pull --rebase && git push)
