@@ -49,14 +49,18 @@ def save_seen(seen_dict):
 
 def send_admin_push(title, message, priority="high"):
     if not NTFY_ADMIN:
+        print("ERROR: NTFY_ADMIN secret is empty or missing!")
         return
     try:
-        requests.post(
+        # Strip emojis from HTTP Title header to prevent latin-1 encoding errors
+        safe_title = title.encode("ascii", "ignore").decode("ascii").strip()
+        resp = requests.post(
             NTFY_ADMIN,
             data=message.encode("utf-8"),
-            headers={"Title": title, "Priority": priority},
+            headers={"Title": safe_title, "Priority": priority},
             timeout=10,
         )
+        print(f"Admin push status: {resp.status_code}")
     except Exception as e:
         print(f"Admin ntfy error: {e}")
 
@@ -215,7 +219,8 @@ else:
 
 save_seen(seen_servers)
 
-if os.environ.get("TEST_WATCHDOG") == "true":
-    send_admin_push("🧪 Watchdog Test", "Your private NTFY_ADMIN alert is working!", priority="high")
+if str(os.environ.get("TEST_WATCHDOG", "")).strip().lower() == "true":
+    print("Running watchdog test...")
+    send_admin_push("Watchdog Test", "Your private NTFY_ADMIN alert is working!", priority="high")
 
 print("Scan complete!")
