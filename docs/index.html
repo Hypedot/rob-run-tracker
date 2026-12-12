@@ -281,7 +281,10 @@
       <div class="best-header">⚡ Best Servers to Join Right Now (Lowest Pop &amp; Freshest Wipe)</div>
       <div id="bestServerGrid" class="best-grid"></div>
     </div>
-
+    <div id="dropWatchBanner" class="manual-banner updating" style="display:none; border-color: rgba(249, 115, 22, 0.65); background: rgba(249, 115, 22, 0.14); color: #fdba74;">
+      <div><strong>⏳ SERVER DROP INCOMING:</strong> <span id="dropWatchText"></span></div>
+      <div style="font-size: 0.82rem; opacity: 0.85;">Last 5 servers at High Capacity</div>
+    </div>    
     <div class="cards">
       <div class="card eu-accent" data-endpoint="eu_first_timers">
         <div class="label">EU (First-Timers)</div>
@@ -555,7 +558,11 @@
           $("manualNote").textContent = m.note || "";
           $("manualTime").textContent = rel(m.updated_at);
         }
-
+        const dw = data.drop_watch || [];
+        $("dropWatchBanner").style.display = dw.length ? "flex" : "none";
+        if (dw.length) {
+          $("dropWatchText").textContent = `${dw.join(", ")} — LIKELY to drop a new server in the next 10 min!`;
+        }       
         $("updatedAt").textContent = rel(data.updated_at);
         for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
 
