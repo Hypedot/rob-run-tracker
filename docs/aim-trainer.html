@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hyped — ROB RUN Aim Trainer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #0f1117; color: #e6edf3; overflow: hidden; user-select: none; }
+
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 54px;
+    background: #161b22; border-bottom: 1px solid #30363d;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; z-index: 20;
+  }
+  .brand { font-weight: 800; font-size: 16px; color: #58a6ff; letter-spacing: 0.5px; }
+  .brand span { color: #e6edf3; }
+  .nav-controls { display: flex; gap: 10px; align-items: center; }
+  select, button, input {
+    background: #21262d; color: #e6edf3; border: 1px solid #30363d;
+    padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer;
+  }
+  button:hover, select:hover { border-color: #58a6ff; }
+  button.primary { background: #238636; border-color: #2ea043; font-weight: 600; }
+  button.primary:hover { background: #2ea043; }
+  a.back-btn {
+    text-decoration: none; color: #8b949e; font-size: 13px;
+    border: 1px solid #30363d; padding: 6px 12px; border-radius: 6px;
+  }
+  a.back-btn:hover { color: #fff; border-color: #8b949e; }
+
+  #hud {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 24px; background: rgba(22, 27, 34, 0.85);
+    padding: 8px 20px; border-radius: 8px; border: 1px solid #30363d;
+    z-index: 10; pointer-events: none;
+  }
+  .stat { text-align: center; }
+  .stat-label { font-size: 11px; color: #8b949e; text-transform: uppercase; }
+  .stat-val { font-size: 18px; font-weight: 700; color: #58a6ff; }
+
+  #weapon-hud {
+    position: fixed; bottom: 20px; right: 24px;
+    background: rgba(22, 27, 34, 0.9); border: 1px solid #30363d;
+    padding: 12px 18px; border-radius: 8px; text-align: right;
+    z-index: 10; pointer-events: none;
+  }
+  #ammo-display { font-size: 24px; font-weight: 800; color: #f0f6fc; }
+  #stance-display { font-size: 12px; color: #3fb950; margin-top: 2px; font-weight: 600; }
+
+  #overlay {
+    position: fixed; inset: 0; top: 54px;
+    background: rgba(13, 17, 23, 0.88); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; z-index: 15;
+  }
+  .panel {
+    background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+    padding: 28px; width: 440px; max-width: 92vw;
+  }
+  .panel h2 { margin-bottom: 6px; font-size: 20px; }
+  .panel p { color: #8b949e; font-size: 13px; margin-bottom: 18px; line-height: 1.4; }
+  .setting-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px; font-size: 14px;
+  }
+  .setting-row input[type="number"] { width: 90px; text-align: right; cursor: text; }
+  .controls-hint {
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 12px; font-size: 12px; color: #8b949e; margin: 16px 0; line-height: 1.6;
+  }
+  .controls-hint b { color: #e6edf3; }
+  #start-btn { width: 100%; padding: 12px; font-size: 15px; }
+
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">HYPED <span>// ROB RUN AIM TRAINER</span></div>
+  <div class="nav-controls">
+    <select id="mode-select">
+      <option value="recoil">Mode: Recoil Wall & Target</option>
+      <option value="grid">Mode: Flick Gridshot</option>
+      <option value="strafe">Mode: PvP Strafe Tracking</option>
+    </select>
+    <select id="weapon-select">
+      <option value="kl545">Weapon: KL-545 (AK)</option>
+      <option value="pistol">Weapon: Pistol</option>
+    </select>
+    <a href="/" class="back-btn">← Back to Server Tracker</a>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="stat"><div class="stat-label">Hits</div><div class="stat-val" id="hud-hits">0</div></div>
+  <div class="stat"><div class="stat-label">Accuracy</div><div class="stat-val" id="hud-acc">100%</div></div>
+  <div class="stat"><div class="stat-label">Mode</div><div class="stat-val" id="hud-mode">Recoil</div></div>
+</div>
+
+<div id="weapon-hud">
+  <div id="ammo-display">30 / 30</div>
+  <div id="stance-display">HIPFIRE (1.0x)</div>
+</div>
+
+<div id="overlay">
+  <div class="panel">
+    <h2>ROB RUN Sensitivity & Recoil Trainer</h2>
+    <p>Match your in-game sensitivity and practice weapon recoil patterns before jumping into a fresh wipe.</p>
+
+    <div class="setting-row">
+      <label>Hipfire Sensitivity (e.g. 0.37)</label>
+      <input type="number" id="hip-sens" step="0.01" min="0.01" max="5" value="0.37">
+    </div>
+    <div class="setting-row">
+      <label>ADS / Scope Sensitivity (e.g. 0.21)</label>
+      <input type="number" id="ads-sens" step="0.01" min="0.01" max="5" value="0.21">
+    </div>
+    <div class="setting-row">
+      <label>Aiming Mode</label>
+      <select id="aim-style">
+        <option value="shoulder">Right-Click: 3rd-Person Shoulder ADS</option>
+        <option value="scope">Right-Click: 1st-Person Iron Sights</option>
+      </select>
+    </div>
+
+    <div class="controls-hint">
+      <b>Left Click (Hold):</b> Fire weapon &nbsp;|&nbsp; <b>Right Click (Hold):</b> ADS / Zoom<br>
+      <b>R:</b> Reload &nbsp;|&nbsp; <b>C:</b> Clear bullet holes &nbsp;|&nbsp; <b>ESC:</b> Settings / Menu
+    </div>
+
+    <button id="start-btn" class="primary">Click to Lock Mouse & Start</button>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('start-btn');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Weapon Data calibrated from your ROB RUN recoil clip
+const WEAPONS = {
+  kl545: {
+    name: 'KL-545 (AK)',
+    mag: 30,
+    rpm: 600,
+    auto: true,
+    hipSpread: 11,
+    adsSpread: 3.5,
+    decaySpeed: 18,
+    pattern: Array.from({ length: 30 }, (_, i) => {
+      const vertical = i < 4 ? -16 : (i < 15 ? -13 : -9);
+      const horizontal = i < 3 ? 1.2 : (i < 16 ? 3.2 : (i % 2 === 0 ? 4.5 : -1.5));
+      return [horizontal, vertical];
+    })
+  },
+  pistol: {
+    name: 'Pistol',
+    mag: 12,
+    rpm: 420,
+    auto: false,
+    hipSpread: 7,
+    adsSpread: 2,
+    decaySpeed: 28,
+    pattern: [
+      [0.5, -12], [0.8, -11], [1.0, -9], [0.4, -7],
+      [-0.5, -6], [0.6, -5], [-0.4, -5], [0.5, -4],
+      [-0.3, -4], [0.4, -4], [-0.2, -3], [0.3, -3]
+    ]
+  }
+};
+
+// State
+let state = {
+  locked: false,
+  mode: 'recoil',
+  weaponKey: 'kl545',
+  ammo: 30,
+  reloading: false,
+  firing: false,
+  ads: false,
+  lastShotTime: 0,
+  shotIndex: 0,
+  camX: 0,
+  camY: 0,
+  recoilX: 0,
+  recoilY: 0,
+  hits: 0,
+  shotsFired: 0,
+  decals: [],
+  targets: [],
+  strafeDir: 1
+};
+
+// UI Elements
+const modeSelect = document.getElementById('mode-select');
+const weaponSelect = document.getElementById('weapon-select');
+const hipSensInput = document.getElementById('hip-sens');
+const adsSensInput = document.getElementById('ads-sens');
+const aimStyleSelect = document.getElementById('aim-style');
+
+modeSelect.addEventListener('change', () => {
+  state.mode = modeSelect.value;
+  document.getElementById('hud-mode').textContent =
+    state.mode === 'recoil' ? 'Recoil' : state.mode === 'grid' ? 'Gridshot' : 'Strafe';
+  resetArena();
+});
+
+weaponSelect.addEventListener('change', () => {
+  state.weaponKey = weaponSelect.value;
+  state.ammo = WEAPONS[state.weaponKey].mag;
+  state.shotIndex = 0;
+  updateWeaponHUD();
+});
+
+function updateWeaponHUD() {
+  const w = WEAPONS[state.weaponKey];
+  document.getElementById('ammo-display').textContent =
+    state.reloading ? 'RELOADING...' : `${state.ammo} / ${w.mag}`;
+  const stance = document.getElementById('stance-display');
+  if (!state.ads) {
+    stance.textContent = 'HIPFIRE (1.0x)';
+    stance.style.color = '#8b949e';
+  } else if (aimStyleSelect.value === 'scope') {
+    stance.textContent = '1ST-PERSON ADS (1.45x)';
+    stance.style.color = '#58a6ff';
+  } else {
+    stance.textContent = 'SHOULDER ADS (1.2x)';
+    stance.style.color = '#3fb950';
+  }
+}
+
+function resetArena() {
+  state.decals = [];
+  state.targets = [];
+  state.hits = 0;
+  state.shotsFired = 0;
+  updateStats();
+
+  if (state.mode === 'grid') {
+    for (let i = 0; i < 4; i++) spawnGridTarget();
+  } else if (state.mode === 'strafe') {
+    state.targets.push({ x: 0, y: 0, r: 34, hp: 100 });
+  } else {
+    state.targets.push({ x: 160, y: 0, r: 45, hp: 100 });
+  }
+}
+
+function spawnGridTarget() {
+  state.targets.push({
+    x: (Math.random() - 0.5) * 520,
+    y: (Math.random() - 0.5) * 260,
+    r: 28
+  });
+}
+
+function updateStats() {
+  document.getElementById('hud-hits').textContent = state.hits;
+  const acc = state.shotsFired === 0 ? 100 : Math.round((state.hits / state.shotsFired) * 100);
+  document.getElementById('hud-acc').textContent = `${acc}%`;
+}
+
+// Pointer Lock
+startBtn.addEventListener('click', () => {
+  canvas.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange', () => {
+  state.locked = document.pointerLockElement === canvas;
+  overlay.style.display = state.locked ? 'none' : 'flex';
+  if (!state.locked) {
+    state.firing = false;
+    state.ads = false;
+  }
+});
+
+// Mouse & Keyboard Input
+document.addEventListener('mousemove', (e) => {
+  if (!state.locked) return;
+  const baseSens = state.ads ? parseFloat(adsSensInput.value) : parseFloat(hipSensInput.value);
+  const scale = (baseSens || 0.37) * 2.2;
+  state.camX -= e.movementX * scale;
+  state.camY -= e.movementY * scale;
+  state.camX = Math.max(-700, Math.min(700, state.camX));
+  state.camY = Math.max(-380, Math.min(380, state.camY));
+});
+
+document.addEventListener('mousedown', (e) => {
+  if (!state.locked) return;
+  if (e.button === 0) {
+    state.firing = true;
+    tryShoot();
+  } else if (e.button === 2) {
+    state.ads = true;
+    updateWeaponHUD();
+  }
+});
+
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) {
+    state.firing = false;
+    state.shotIndex = 0;
+  } else if (e.button === 2) {
+    state.ads = false;
+    updateWeaponHUD();
+  }
+});
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'r') reload();
+  if (e.key.toLowerCase() === 'c') state.decals = [];
+});
+
+function reload() {
+  if (state.reloading) return;
+  const w = WEAPONS[state.weaponKey];
+  if (state.ammo === w.mag) return;
+  state.reloading = true;
+  state.firing = false;
+  state.shotIndex = 0;
+  updateWeaponHUD();
+  setTimeout(() => {
+    state.ammo = w.mag;
+    state.reloading = false;
+    updateWeaponHUD();
+  }, 1100);
+}
+
+function tryShoot() {
+  if (!state.locked || state.reloading || state.ammo <= 0) return;
+  const w = WEAPONS[state.weaponKey];
+  const now = performance.now();
+  const interval = 60000 / w.rpm;
+  if (now - state.lastShotTime < interval) return;
+
+  state.lastShotTime = now;
+  state.ammo--;
+  state.shotsFired++;
+  updateWeaponHUD();
+
+  const step = w.pattern[Math.min(state.shotIndex, w.pattern.length - 1)];
+  const adsMult = state.ads ? 0.85 : 1.0;
+  state.recoilX += step[0] * adsMult;
+  state.recoilY += step[1] * adsMult;
+  state.shotIndex++;
+
+  const spread = state.ads ? w.adsSpread : w.hipSpread;
+  const hitX = -state.camX + state.recoilX + (Math.random() - 0.5) * spread;
+  const hitY = -state.camY + state.recoilY + (Math.random() - 0.5) * spread;
+
+  state.decals.push({ x: hitX, y: hitY, time: now });
+  if (state.decals.length > 180) state.decals.shift();
+
+  for (let i = state.targets.length - 1; i >= 0; i--) {
+    const t = state.targets[i];
+    const dist = Math.hypot(hitX - t.x, hitY - t.y);
+    if (dist <= t.r) {
+      state.hits++;
+      if (state.mode === 'grid') {
+        state.targets.splice(i, 1);
+        spawnGridTarget();
+      }
+      break;
+    }
+  }
+  updateStats();
+
+  if (state.ammo === 0) reload();
+}
+
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+
+  const w = WEAPONS[state.weaponKey];
+  if (state.firing && w.auto) tryShoot();
+
+  if (!state.firing) {
+    state.recoilX *= Math.max(0, 1 - w.decaySpeed * dt);
+    state.recoilY *= Math.max(0, 1 - w.decaySpeed * dt);
+  }
+
+  if (state.mode === 'strafe' && state.targets.length > 0) {
+    const t = state.targets[0];
+    t.x += state.strafeDir * 210 * dt;
+    if (t.x > 260) { t.x = 260; state.strafeDir = -1; }
+    if (t.x < -260) { t.x = -260; state.strafeDir = 1; }
+    if (Math.random() < 0.015) state.strafeDir *= -1;
+  }
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+function render() {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const zoom = !state.ads ? 1.0 : (aimStyleSelect.value === 'scope' ? 1.45 : 1.2);
+
+  ctx.fillStyle = '#131720';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(zoom, zoom);
+  ctx.translate(state.camX, state.camY);
+
+  ctx.strokeStyle = '#1f2633';
+  ctx.lineWidth = 1;
+  for (let x = -800; x <= 800; x += 50) {
+    ctx.beginPath(); ctx.moveTo(x, -500); ctx.lineTo(x, 500); ctx.stroke();
+  }
+  for (let y = -500; y <= 500; y += 50) {
+    ctx.beginPath(); ctx.moveTo(-800, y); ctx.lineTo(800, y); ctx.stroke();
+  }
+
+  if (state.mode === 'recoil') {
+    ctx.strokeStyle = '#58a6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('Spray Wall Anchor (Aim Here)', -72, 28);
+  }
+
+  for (const t of state.targets) {
+    ctx.fillStyle = '#da3633';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#f85149';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.r * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const d of state.decals) {
+    ctx.fillStyle = '#f0883e';
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  const crossX = cx + state.recoilX * zoom;
+  const crossY = cy + state.recoilY * zoom;
+  const gap = state.ads ? 4 : 9;
+  const len = 8;
+
+  ctx.strokeStyle = '#3fb950';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(crossX - gap - len, crossY); ctx.lineTo(crossX - gap, crossY);
+  ctx.moveTo(crossX + gap, crossY); ctx.lineTo(crossX + gap + len, crossY);
+  ctx.moveTo(crossX, crossY - gap - len); ctx.lineTo(crossX, crossY - gap);
+  ctx.moveTo(crossX, crossY + gap); ctx.lineTo(crossX, crossY + gap + len);
+  ctx.stroke();
+}
+
+resetArena();
+updateWeaponHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
