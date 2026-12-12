@@ -14,8 +14,19 @@
     display: flex; align-items: center; justify-content: space-between;
     padding: 0 20px; z-index: 20;
   }
-  .brand { font-weight: 800; font-size: 16px; color: #58a6ff; letter-spacing: 0.5px; }
+   <div class="brand">HYPED <span>// ROB RUN AIM TRAINER</span><span class="alpha-badge">ALPHA v0.1</span></div>
   .brand span { color: #e6edf3; }
+  .alpha-badge {
+    background: rgba(234, 179, 8, 0.16); color: #facc15;
+    border: 1px solid rgba(234, 179, 8, 0.45);
+    font-size: 11px; font-weight: 800; padding: 2px 8px;
+    border-radius: 999px; margin-left: 8px; letter-spacing: 0.6px;
+  }
+  .alpha-notice {
+    background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.35);
+    color: #fde047; font-size: 12px; padding: 10px 12px;
+    border-radius: 8px; margin-bottom: 16px; line-height: 1.45;
+  }
   .nav-controls { display: flex; gap: 10px; align-items: center; }
   select, button, input {
     background: #21262d; color: #e6edf3; border: 1px solid #30363d;
@@ -108,6 +119,9 @@
   <div class="panel">
     <h2>ROB RUN Sensitivity & Recoil Trainer</h2>
     <p>Match your in-game sensitivity and practice weapon recoil patterns before jumping into a fresh wipe.</p>
+       <div class="alpha-notice">
+      🚧 <strong>ALPHA Version:</strong> Currently in early testing with KL-545 &amp; Pistol patterns. More ROB RUN weapons, exact recoil curves, and sensitivity refinements are coming soon!
+    </div>
 
     <div class="setting-row">
       <label>Hipfire Sensitivity (e.g. 0.37)</label>
