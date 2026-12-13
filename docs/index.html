@@ -223,7 +223,7 @@
     .copy-id:hover { border-color: var(--accent); transform: translateY(-1.5px); }
     .copy-id:active { transform: scale(0.96); }
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
-     { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+    footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
  
     /* ---------- Occupancy signal bars (0 = empty, 1 = low/medium, 2 = high) ---------- */
     .occ { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -247,6 +247,37 @@
     }
  
     /* ---------- Responsive: 4 -> 2 -> 1 ---------- */
+    /* ---------- Drop Radar ---------- */
+    .radar-section { margin-bottom: 22px; }
+    .radar-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .radar-header h2 { color: #c084fc; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+    .radar-header span { color: var(--muted); font-size: 0.72rem; }
+    .radar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .radar-item {
+      --c: 192, 132, 252; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+      padding: 14px 16px; border-radius: 14px; min-width: 0;
+      background: var(--glass); border: 1px solid rgba(var(--c), 0.35);
+      box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    }
+    .radar-item.imminent, .radar-item.overdue { --c: 249, 115, 22; }
+    .radar-item.imminent::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      box-shadow: inset 0 0 0 1px rgba(var(--c), 0.9), 0 0 26px -4px rgba(var(--c), 0.7); animation: neon 1.4s ease-in-out infinite;
+    }
+    .radar-item.quiet, .radar-item.learning { --c: 139, 148, 158; }
+    .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .radar-top .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
+    .radar-chip { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; color: rgb(var(--c)); background: rgba(var(--c), 0.14); border: 1px solid rgba(var(--c), 0.4); }
+    .radar-eta { font: 800 1.7rem/1.1 'Orbitron', 'Inter', sans-serif; color: rgb(var(--c)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .radar-sub { color: var(--muted); font-size: 0.72rem; line-height: 1.45; }
+    .radar-sub strong { color: var(--text); }
+    .radar-bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; margin-top: 4px; }
+    .radar-bars i { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: rgba(var(--c), 0.35); }
+    .radar-bars i.now { background: rgb(var(--c)); box-shadow: 0 0 8px rgba(var(--c), 0.8); }
+    .radar-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.6rem; }
+    @media (max-width: 1040px) { .radar-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .radar-grid { grid-template-columns: 1fr; } }
     @media (max-width: 1040px) { .best-grid, .cards { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 560px) {
       .best-grid, .cards { grid-template-columns: 1fr; }
@@ -265,7 +296,8 @@
       </div>
       <div class="header-actions">
         <a class="btn-trainer" href="./aim-trainer.html">🎯 Aim Trainer <span style="background:rgba(234,179,8,0.2);color:#facc15;border:1px solid rgba(234,179,8,0.45);font-size:0.68rem;padding:1px 6px;border-radius:999px;font-weight:800;">ALPHA</span></a>
-        <a class="btn-discord" href="https://discord.gg" target="_blank" rel="noopener">Join Hyped Discord</a>
+        <!-- ⚠️ SET YOUR REAL INVITE: replace YOUR-INVITE-CODE below (e.g. https://discord.gg/abc123) -->
+        <a class="btn-discord" href="https://discord.gg/YOUR-INVITE-CODE" target="_blank" rel="noopener">Join Hyped Discord</a>
       </div>
     </header>
  
@@ -273,7 +305,6 @@
       <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
       <div class="status-meta">
         <span id="playersWrap" hidden>🎮 Players Online: <strong id="onlinePlayers">—</strong></span>
-        <span>⏱ Next drop <strong id="nextDrop">--:--:--</strong> <span style="opacity:.7">(17:00 UTC)</span></span>
         <span>Last data change: <strong id="updatedAt">—</strong></span>
       </div>
     </div>
@@ -291,6 +322,14 @@
       <div><strong>⏳ SERVER DROP INCOMING:</strong> <span id="dropWatchText"></span></div>
       <div style="font-size: 0.82rem; opacity: 0.85;">Last 5 servers at High Capacity</div>
     </div>    
+    <section id="radarSection" class="radar-section" hidden>
+      <div class="radar-header">
+        <h2>🎯 Drop Radar — Next Server Predictions</h2>
+        <span>Learned from every real drop (last 7 days) · bars = when servers usually drop (your local time)</span>
+      </div>
+      <div id="radarGrid" class="radar-grid"></div>
+    </section>
+ 
     <div class="cards">
       <div class="card eu-accent" data-endpoint="eu_first_timers" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EU (First-Timers)</div>
@@ -362,7 +401,7 @@
   (() => {
     const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
     const REFRESH_MS = 30000;
-    const DAY = 86400, WIPE_LEN = 7 * DAY, FRESH_S = 2 * 3600, SOON_S = 6 * 3600, DROP_UTC_HOUR = 17;
+    const DAY = 86400, WIPE_LEN = 7 * DAY, FRESH_S = 2 * 3600, SOON_S = 6 * 3600;
     const STALE_S = 420;   // data older than 7 minutes triggers the "tracker may be delayed" warning
     const ENDPOINTS = {
       eu_first_timers: { label: "EU (First-Timers)",    cls: "badge-eu", side: "eu" },
@@ -510,15 +549,79 @@
       el._raf = requestAnimationFrame(step);
     }
  
-    /* ---------- 1-second clock: next drop, "Last data change" and all wipe timers (display only) ---------- */
+    /* ---------- Drop Radar ---------- */
+    let radar = null;
+    const RADAR_STATUS = {
+      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet"
+    };
+    const clock = s => {
+      s = Math.max(0, Math.floor(s));
+      const p = v => String(v).padStart(2, "0");
+      return s >= 3600 ? `${s / 3600 | 0}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}` : `${p(s / 60 | 0)}:${p(s % 60)}`;
+    };
+    // Status can change between refreshes (on track -> overdue), so it is derived live from next_eta
+    function liveStatus(r) {
+      if (!r || r.status === "learning" || r.status === "imminent") return r?.status || "learning";
+      const now = nowSec();
+      if (now <= r.next_eta) return "on_track";
+      return now - r.next_eta <= Math.max(2 * r.typical_gap, 900) ? "overdue" : "quiet";
+    }
+    function etaText(r) {
+      const st = liveStatus(r), d = (r.next_eta || 0) - nowSec();
+      if (st === "learning") return "—";
+      if (st === "imminent") return d > 0 ? clock(d) : "ANY SEC";
+      if (st === "on_track") return clock(d);
+      if (st === "overdue") return `+${clock(-d)}`;
+      return "💤";
+    }
+    function renderRadar() {
+      if (!radar) { $("radarSection").hidden = true; return; }
+      $("radarSection").hidden = false;
+      // Rotate the UTC-hour histogram into the visitor's local time
+      const shift = Math.round(-new Date().getTimezoneOffset() / 60);
+      const curHour = new Date().getHours();
+      setHtml($("radarGrid"), Object.entries(ENDPOINTS).map(([k, m]) => {
+        const r = radar[k];
+        if (!r) return "";
+        const st = liveStatus(r);
+        const local = Array.from({ length: 24 }, (_, h) => r.hourly_avg?.[((h - shift) % 24 + 24) % 24] || 0);
+        const max = Math.max(...local, 0.1);
+        const bars = local.map((v, h) =>
+          `<i class="${h === curHour ? "now" : ""}" style="height:${Math.max(6, (v / max) * 100)}%" title="${String(h).padStart(2, "0")}:00 · ~${v} drops/day"></i>`).join("");
+        const sub = st === "learning"
+          ? `Collecting data… <strong>${r.samples}</strong>/3 drops logged`
+          : `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">${rel(r.last_drop)}</strong><br>` +
+            `<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h · ${r.confidence} confidence`;
+        return `<div class="radar-item ${st}" data-radar="${k}">
+          <div class="radar-top"><span class="badge ${m.cls}">${m.label}</span><span class="radar-chip">${RADAR_STATUS[st]}</span></div>
+          <div class="radar-eta" data-eta="${k}">${etaText(r)}</div>
+          <div class="radar-sub">${sub}</div>
+          <div class="radar-bars">${bars}</div>
+          <div class="radar-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        </div>`;
+      }).join(""));
+    }
+    function tickRadar() {
+      if (!radar) return;
+      let statusChanged = false;
+      document.querySelectorAll("[data-eta]").forEach(el => {
+        const r = radar[el.dataset.eta];
+        const txt = etaText(r);
+        if (el.textContent !== txt) el.textContent = txt;
+        if (!el.parentElement.classList.contains(liveStatus(r))) statusChanged = true;
+      });
+      document.querySelectorAll("[data-ago]").forEach(el => {
+        const txt = rel(Number(el.dataset.ago));
+        if (el.textContent !== txt) el.textContent = txt;
+      });
+      if (statusChanged) renderRadar();
+    }
+ 
+    /* ---------- 1-second clock: Drop Radar countdowns, "Last data change" and all wipe timers (display only) ---------- */
     function tickDrop() {
       if (document.hidden) return;
-      const n = new Date();
-      let t = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), DROP_UTC_HOUR);
-      if (t <= n) t += DAY * 1000;
-      const s = Math.floor((t - n) / 1000), p = v => String(v).padStart(2, "0");
-      $("nextDrop").textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
       if (lastUpdatedTs) $("updatedAt").textContent = updatedLabel();
+      tickRadar();
  
       // Live-tick every server uptime timer
       document.querySelectorAll("[data-wipe]").forEach(el => {
@@ -636,6 +739,8 @@
         if (dw.length) {
           $("dropWatchText").textContent = `${dw.join(", ")} — LIKELY to drop a new server in the next 10 min!`;
         }       
+        radar = data.drop_radar && typeof data.drop_radar === "object" ? data.drop_radar : null;
+        renderRadar();
         lastUpdatedTs = updatedTs;
         $("updatedAt").textContent = lastUpdatedTs ? updatedLabel() : "—";
         for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
