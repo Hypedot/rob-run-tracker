@@ -466,7 +466,7 @@
       el._raf = requestAnimationFrame(step);
     }
  
-    /* ---------- Next drop countdown + live "Last data change" (display only) ---------- */
+    /* ---------- 1-second clock: next drop, "Last data change" and all wipe timers (display only) ---------- */
     function tickDrop() {
       if (document.hidden) return;
       const n = new Date();
@@ -475,6 +475,14 @@
       const s = Math.floor((t - n) / 1000), p = v => String(v).padStart(2, "0");
       $("nextDrop").textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
       if (lastUpdatedTs) $("updatedAt").textContent = rel(lastUpdatedTs);
+ 
+      // Live-tick every server wipe timer (best-servers grid uses the short format, the table the long one)
+      document.querySelectorAll("[data-wipe]").forEach(el => {
+        const ts = Number(el.dataset.wipe);
+        if (!ts) return;
+        const txt = rel(ts, el.dataset.short === "1");
+        if (el.textContent !== txt) el.textContent = txt;
+      });
     }
  
     /* ---------- Active stat card highlight ---------- */
@@ -515,7 +523,7 @@
           <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
           <div class="best-item-bottom">
             ${occHtml(b.occupancy)}
-            <span class="wipe">Wipe: <strong>${rel(b.wipe_ts, true)}</strong></span>
+            <span class="wipe">Wipe: <strong data-wipe="${b.wipe_ts || ""}" data-short="1">${rel(b.wipe_ts, true)}</strong></span>
           </div>
         </div>`;
       }).join(""));
@@ -542,7 +550,7 @@
           <td><span class="badge ${m.cls}">${m.label}</span></td>
           <td><button class="copy-id" data-copy="${esc(s.id)}">${esc(s.id)}</button></td>
           <td>${occHtml(s.occupancy)}</td>
-          <td>${rel(s.wipe_ts)}</td>
+          <td data-wipe="${s.wipe_ts || ""}">${rel(s.wipe_ts)}</td>
         </tr>`;
       }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
     }
@@ -644,7 +652,10 @@
       pingOn = !pingOn;
       store.set("hyped_ping", pingOn ? "1" : "0");
       paintPing();
-      if (pingOn) beep();
+      if (pingOn) {
+        unlocked = true;   // keyboard toggles (Enter/Space) never fire pointerdown, so unlock audio here too
+        beep();
+      }
       toast(pingOn ? "🔔 Ping alerts on" : "🔕 Ping alerts off");
     });
  
