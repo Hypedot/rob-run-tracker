@@ -6,41 +6,35 @@ const ENDPOINTS = {
   "EC/NA (First-Timers)": { key: "ec_first_timers", url: `${BASE}?region=na&type=first-timers`, region: "EC", color: 15158332 },
   "EC/NA (Veterans)": { key: "ec_veterans", url: `${BASE}?region=na&type=veterans`, region: "EC", color: 15158332 },
 };
- 
 const DISCORD_REGION_ROLES = {
   EU: "1580905936258859050",
   EC: "1580906060665983107",
 };
- 
 const DISCORD_ROLES = {
   "EU (First-Timers)": "1580738017792884888",
   "EU (Veterans)": "1580903803765391400",
   "EC/NA (First-Timers)": "1580738314632175738",
   "EC/NA (Veterans)": "1580903978432991252",
 };
- 
 const ADMIN_ROLE_IDS = [
   "1581016020573749308",
 ];
- 
 const NTFY_ALL = "https://ntfy.sh" + "/robrun4223";
 const NTFY_REGIONS = {
   EU: "https://ntfy.sh" + "/robrun4223-eu",
   EC: "https://ntfy.sh" + "/robrun4223-ec",
 };
- 
 const UPDATE_WINDOW_SECONDS = 2 * 3600; // live-edit alerts for 2h (occupancy + FULL marking)
-
 // --- DROP RADAR settings ---
 const DROP_HISTORY_SECONDS = 7 * 86400; // learn from the last 7 days
-const DROP_HISTORY_MAX = 800;           // per mode, keeps the KV value small
-const DROP_BURST_SECONDS = 30;          // servers opening within 30s of each other = one "drop"
-const DROP_GAP_MAX = 3 * 3600;          // gaps longer than 3h (night / maintenance) are not learned from
-const DROP_RECENT_GAPS = 15;            // ETA is based on the last 15 gaps, so it adapts to time of day
+const DROP_HISTORY_MAX = 800; // per mode, keeps the KV value small
+const DROP_BURST_SECONDS = 30; // servers opening within 30s of each other = one "drop"
+const DROP_GAP_MAX = 3 * 3600; // gaps longer than 3h (night / maintenance) are not learned from
+const DROP_RECENT_GAPS = 15; // ETA is based on the last 15 gaps, so it adapts to time of day
 const SEEN_TTL_SECONDS = 6 * 3600; // how long a server stays "already alerted"
 const OCC_MAP = { 0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High" };
 const OCC_LABEL = { 0: "empty", 1: "low_medium", 2: "high" };
- 
+const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
 // =====================================================================
 // DROP RADAR: learns from every real server drop and predicts the next one per mode
 // =====================================================================
@@ -53,7 +47,6 @@ function recordDrop(meta, endpointKey, ts) {
   if (list.length > DROP_HISTORY_MAX) list.splice(0, list.length - DROP_HISTORY_MAX);
   return true;
 }
-
 function pruneDrops(meta, now) {
   let changed = false;
   for (const k of Object.keys(meta.drops || {})) {
@@ -62,13 +55,11 @@ function pruneDrops(meta, now) {
   }
   return changed;
 }
-
 function median(arr) {
   const s = [...arr].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
-
 function computeRadar(meta, now, hotLabels = []) {
   const out = {};
   for (const [label, info] of Object.entries(ENDPOINTS)) {
@@ -87,19 +78,16 @@ function computeRadar(meta, now, hotLabels = []) {
     const last = drops.length ? drops[drops.length - 1] : null;
     const gap = recent.length ? Math.round(median(recent)) : null;
     const eta = last && gap ? last + gap : null;
-
     // 24 buckets (UTC hour) of drops over the history -> "busiest hours" chart
     const hourly = new Array(24).fill(0);
     for (const t of drops) hourly[new Date(t * 1000).getUTCHours()]++;
     const days = drops.length ? Math.max(1, (now - drops[0]) / 86400) : 1;
-
     let status;
     if (recent.length < 3) status = "learning";
-    else if (hotLabels.includes(label)) status = "imminent";       // capacity signal + history agree
+    else if (hotLabels.includes(label)) status = "imminent"; // capacity signal + history agree
     else if (now <= eta) status = "on_track";
     else if (now - eta <= Math.max(2 * gap, 900)) status = "overdue";
     else status = "quiet";
-
     out[info.key] = {
       label,
       status,
@@ -115,12 +103,10 @@ function computeRadar(meta, now, hotLabels = []) {
   }
   return out;
 }
-
 function fmtGap(sec) {
   if (!sec) return "?";
   return sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`;
 }
-
 function radarLine(r) {
   if (!r) return "—";
   const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
@@ -128,11 +114,10 @@ function radarLine(r) {
     case "learning": return `📚 Learning… (${r.samples}/3 drops logged)`;
     case "imminent": return `🔥 **Imminent** — capacity maxed, ${r.next_eta > Math.floor(Date.now() / 1000) ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
     case "on_track": return `⏱ Next **<t:${r.next_eta}:R>** · every ~${fmtGap(r.typical_gap)} ${conf}`;
-    case "overdue":  return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
-    default:         return `💤 Quiet — last drop <t:${r.last_drop}:R>`;
+    case "overdue": return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
+    default: return `💤 Quiet — last drop <t:${r.last_drop}:R>`;
   }
 }
-
 function busiestHoursText(r) {
   if (!r?.hourly_avg?.some(v => v > 0)) return null;
   return r.hourly_avg
@@ -142,7 +127,6 @@ function busiestHoursText(r) {
     .map(x => `${String(x.h).padStart(2, "0")}:00`)
     .join(", ") + " UTC";
 }
-
 function buildRadarEmbed(radar, updatedAt) {
   const fields = Object.values(ENDPOINTS).map(info => {
     const r = radar?.[info.key];
@@ -161,49 +145,158 @@ function buildRadarEmbed(radar, updatedAt) {
     ...(updatedAt ? { timestamp: new Date(updatedAt * 1000).toISOString() } : {}),
   };
 }
-
-// --- VISITOR TRACKING (caches.default) ---
-// NOTE: caches.default is scoped per Cloudflare edge data center (colo). Each colo has its own
-// independent copy, so the count only reflects visitors who were served by the same colo that
-// handles the request reading it. Treat the number as an approximation, not a global total.
+// =====================================================================
+// VISITOR TRACKING (GLOBAL, KV-backed)
+// =====================================================================
+// All data lives in ONE KV key (`active_visitors_v1`) as a compact JSON map:
+//   { "_ts": <last global write, ms>, "<16-hex hash of IP+UA>": <last seen, ms>, ... }
 //
-// NOTE 2: trackVisitor() is a read-modify-write on a single cache entry with no locking, so two
-// pings landing at the same moment can overwrite each other and one visitor may be missed until
-// their next ping (every 30s). That is acceptable for a rough live count. Making it exact would
-// need a Durable Object, which is intentionally NOT used here (no new bindings).
-const VISITORS_CACHE_URL = "https://internal.cache";
-const VISITOR_TTL_MS = 65000;
-const VISITOR_MAX_ENTRIES = 5000; // guard: stops the cache entry growing without limit if someone spams random IDs
- 
-async function readActiveVisitors() {
-  const cache = caches.default;
-  const cached = await cache.match(new Request(VISITORS_CACHE_URL));
-  let visitors = {};
-  if (cached) {
-    visitors = await cached.json().catch(() => ({}));
+// KV free-tier write protection (layered):
+//   1. Each isolate buffers visitors in memory (visitorBuffer) and flushes at most once per
+//      VISITOR_SYNC_INTERVAL_MS (2 min), and only if the buffer is non-empty (idle = 0 writes).
+//   2. Before writing, the flush re-reads the key and checks the global `_ts`: if ANY isolate
+//      wrote less than 2 min ago, this isolate skips the write and keeps its buffer for next time.
+//      This is what keeps many isolates / colos from multiplying the write rate.
+//   3. /visitors forces a flush so the admin sees fresh numbers, but never writes more than
+//      once per VISITOR_FORCE_MIN_GAP_MS (KV allows 1 write/sec per key).
+//
+// Known / accepted limitations (rough live counter, not exact analytics):
+//   - Read-merge-write is last-write-wins: two isolates writing at the same instant can drop each
+//     other's newest entries until their next ping (every 30s from the website).
+//   - KV is eventually consistent: a read in another colo can lag by up to ~60s.
+//   - Visitors are identified by IP + User-Agent, so two people behind the same NAT with the same
+//     browser count as one. Only a hash is stored, never the raw IP.
+const VISITORS_KV_KEY = "active_visitors_v1";
+const VISITOR_WINDOW_MS = 180000; // visitor counts as active for 3 min after last ping
+const VISITOR_SYNC_INTERVAL_MS = 120000; // max 1 KV write per 2 min (per isolate AND globally via _ts)
+const VISITOR_FORCE_MIN_GAP_MS = 5000; // /visitors may write sooner, but never more often than this
+const VISITOR_MAX_ENTRIES = 5000; // guard against the map growing without limit
+const VISITOR_KV_TTL_SECONDS = 600; // key self-cleans if nobody visits (must be > the 3 min window)
+const VISITOR_HASH_RE = /^[0-9a-f]{16}$/;
+const visitorBuffer = new Map(); // hash -> last seen (ms), local to this isolate
+let lastVisitorSync = 0; // when this isolate last claimed a sync slot
+let visitorSyncPromise = null; // single-flight guard inside one isolate
+async function hashVisitor(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ua = request.headers.get("User-Agent") || "unknown";
+  const data = new TextEncoder().encode(`${env.VISITOR_SALT || ""}|${ip}|${ua}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest).slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function pruneVisitorBuffer(nowMs) {
+  const minTs = nowMs - VISITOR_WINDOW_MS;
+  for (const [h, ts] of visitorBuffer) {
+    if (ts < minTs) visitorBuffer.delete(h);
   }
-  if (!visitors || typeof visitors !== "object" || Array.isArray(visitors)) visitors = {};
+}
+// Removes expired / malformed entries (keeps "_ts"). Mutates and returns the map.
+function pruneVisitorMap(map, nowMs) {
+  const minTs = nowMs - VISITOR_WINDOW_MS;
+  const maxTs = nowMs + 60000; // tolerate small clock skew, drop absurd future values
+  for (const k of Object.keys(map)) {
+    if (k === "_ts") continue;
+    const v = map[k];
+    if (!VISITOR_HASH_RE.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < minTs || v > maxTs) {
+      delete map[k];
+    }
+  }
+  return map;
+}
+function capVisitorMap(map) {
+  const keys = Object.keys(map).filter(k => k !== "_ts");
+  if (keys.length <= VISITOR_MAX_ENTRIES) return;
+  keys.sort((a, b) => map[a] - map[b]); // oldest first
+  for (const k of keys.slice(0, keys.length - VISITOR_MAX_ENTRIES)) delete map[k];
+}
+function countVisitors(map) {
+  return Object.keys(map).filter(k => k !== "_ts").length;
+}
+// Throws if KV itself fails (callers decide on the fallback). A corrupt value is treated as empty.
+async function readVisitorsKV(env) {
+  const raw = await env.STATE_KV.get(VISITORS_KV_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+// Read KV -> merge this isolate's buffer -> prune -> (maybe) write back.
+// Returns { map, written } where `map` is the merged global view (used for the count).
+async function syncVisitors(env, force) {
+  const snapshot = [...visitorBuffer];
+  const map = await readVisitorsKV(env); // may throw -> buffer is kept untouched
   const nowMs = Date.now();
-  for (const [id, exp] of Object.entries(visitors)) {
-    if (typeof exp !== "number" || exp <= nowMs) delete visitors[id];
+  for (const [h, ts] of snapshot) {
+    if (typeof map[h] !== "number" || map[h] < ts) map[h] = ts;
   }
-  return visitors;
+  let lastGlobal = typeof map._ts === "number" && Number.isFinite(map._ts) ? map._ts : 0;
+  if (lastGlobal > nowMs + 60000) lastGlobal = 0; // bogus future stamp must never block writes
+  pruneVisitorMap(map, nowMs);
+  capVisitorMap(map);
+  const minGap = force ? VISITOR_FORCE_MIN_GAP_MS : VISITOR_SYNC_INTERVAL_MS;
+  let written = false;
+  if (snapshot.length > 0 && nowMs - lastGlobal >= minGap) {
+    map._ts = nowMs;
+    try {
+      await env.STATE_KV.put(VISITORS_KV_KEY, JSON.stringify(map), { expirationTtl: VISITOR_KV_TTL_SECONDS });
+      written = true;
+      // Drop only what we flushed; entries refreshed meanwhile (newer ts) stay for the next flush
+      for (const [h, ts] of snapshot) {
+        if (visitorBuffer.get(h) === ts) visitorBuffer.delete(h);
+      }
+    } catch (err) {
+      console.log("Visitor KV write failed:", err?.message || String(err));
+      // buffer kept, will retry on the next slot
+    }
+  }
+  return { map, written };
 }
- 
-async function trackVisitor(visitorId) {
-  if (!visitorId || !/^[a-zA-Z0-9_-]{6,40}$/.test(visitorId)) return;
-  const visitors = await readActiveVisitors();
-  // Refreshing an existing visitor is always allowed; only brand-new IDs are blocked at the cap
-  if (!(visitorId in visitors) && Object.keys(visitors).length >= VISITOR_MAX_ENTRIES) return;
-  visitors[visitorId] = Date.now() + VISITOR_TTL_MS;
-  await caches.default.put(
-    new Request(VISITORS_CACHE_URL),
-    new Response(JSON.stringify(visitors), {
-      headers: { "Content-Type": "application/json", "Cache-Control": "max-age=70" },
-    })
-  );
+// Single-flight wrapper: never two syncs at once inside one isolate.
+async function runVisitorSync(env, force) {
+  while (visitorSyncPromise) {
+    await visitorSyncPromise.catch(() => {});
+  }
+  const p = syncVisitors(env, force);
+  visitorSyncPromise = p;
+  try {
+    return await p;
+  } finally {
+    if (visitorSyncPromise === p) visitorSyncPromise = null;
+  }
 }
- 
+// Called for every website /status request that carries a valid ?ping= id.
+// Only touches memory; a KV flush is scheduled via ctx.waitUntil at most once per 2 min.
+async function trackVisitor(request, env, ctx, pingId) {
+  if (!pingId || !/^[a-zA-Z0-9_-]{6,40}$/.test(pingId)) return;
+  const nowMs = Date.now();
+  const hash = await hashVisitor(request, env);
+  if (!visitorBuffer.has(hash) && visitorBuffer.size >= VISITOR_MAX_ENTRIES) {
+    pruneVisitorBuffer(nowMs);
+    if (visitorBuffer.size >= VISITOR_MAX_ENTRIES) return; // still full: refreshes are fine, new IDs are not
+  }
+  visitorBuffer.set(hash, nowMs);
+  if (visitorBuffer.size > 0 && nowMs - lastVisitorSync >= VISITOR_SYNC_INTERVAL_MS) {
+    lastVisitorSync = nowMs; // claim the slot before the async work so concurrent requests don't double-flush
+    ctx.waitUntil(
+      runVisitorSync(env, false).catch(err => console.log("Visitor flush failed:", err?.message || String(err)))
+    );
+  }
+}
+// Used by /visitors: force-merge the local buffer, then count the global active visitors.
+// Falls back to this isolate's local count if KV is unreachable.
+async function getGlobalVisitorCount(env) {
+  try {
+    const { map, written } = await runVisitorSync(env, true);
+    if (written) lastVisitorSync = Date.now();
+    return { count: countVisitors(map), degraded: false };
+  } catch (err) {
+    console.log("Visitor KV read failed:", err?.message || String(err));
+    pruneVisitorBuffer(Date.now());
+    return { count: visitorBuffer.size, degraded: true };
+  }
+}
 // Constant-time string comparison for the registration token
 function safeEqual(a, b) {
   const enc = new TextEncoder();
@@ -214,7 +307,6 @@ function safeEqual(a, b) {
   for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
   return diff === 0;
 }
- 
 function getPingText(label, regionCode) {
   const mentions = [];
   const reg = DISCORD_REGION_ROLES[regionCode];
@@ -223,7 +315,6 @@ function getPingText(label, regionCode) {
   if (spec && spec !== reg) mentions.push(`<@&${spec}>`);
   return mentions.join(" ");
 }
- 
 function buildEmbed(label, color, srv, isUpdated = false) {
   const occupancy = OCC_MAP[srv.occupancy] || "Unknown";
   const uptimeText = srv.startTs
@@ -266,7 +357,6 @@ async function sendDropLikelyAlert(env, label, regionCode, color, radarEntry = n
       }),
     }).catch(() => {});
   }
- 
   for (const url of [NTFY_ALL, NTFY_REGIONS[regionCode]]) {
     if (url) {
       await notify(url, {
@@ -279,13 +369,12 @@ async function sendDropLikelyAlert(env, label, regionCode, color, radarEntry = n
 }
 async function sendAdminDiscordAlert(env, { isDown, strikes = 0, failedEndpoints = [] }) {
   if (!env.ADMIN_WEBHOOK) return;
- 
   const payload = isDown
     ? {
         content: `<@1550848225970487339> 🚨 **Tracker Data Fetch Failed!**`,
         embeds: [{
           title: "⚠️ MetaForge API Health Alert",
-          description: `Failed **${strikes}** consecutive runs:\n\n${failedEndpoints.join("\n")}`,
+          description: `Failed **${strikes}** consecutive runs:\n\n${failedEndpoints.join("\n")}`.slice(0, 4000),
           color: 15158332,
           timestamp: new Date().toISOString(),
           footer: { text: "Hyped ROB RUN Tracker • Admin Health Monitor" },
@@ -300,14 +389,12 @@ async function sendAdminDiscordAlert(env, { isDown, strikes = 0, failedEndpoints
           footer: { text: "Hyped ROB RUN Tracker • Admin Health Monitor" },
         }],
       };
- 
   await notify(env.ADMIN_WEBHOOK, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   }).catch(() => {});
 }
- 
 async function sendAlerts(env, label, regionCode, color, srv) {
   let messageId = null;
   if (env.DISCORD_WEBHOOK) {
@@ -326,7 +413,6 @@ async function sendAlerts(env, label, regionCode, color, srv) {
       }
     } catch {}
   }
- 
   const pushText = `[${label}] ${srv.name || `ID-${srv.id}`} (ID: ${srv.id}) is now UP!`;
   for (const url of [NTFY_ALL, NTFY_REGIONS[regionCode]]) {
     if (url) {
@@ -339,7 +425,6 @@ async function sendAlerts(env, label, regionCode, color, srv) {
   }
   return messageId;
 }
- 
 async function updateDiscordAlert(env, messageId, label, regionCode, color, srv) {
   if (!env.DISCORD_WEBHOOK || !messageId) return;
   await notify(`${env.DISCORD_WEBHOOK}/messages/${messageId}`, {
@@ -358,7 +443,6 @@ async function sendMaintenanceAlert(env, isActive, notice) {
     ? (notice || "ROB RUN servers are currently offline for maintenance or a game update.")
     : "Maintenance has ended and servers are back online.";
   const color = isActive ? 16753920 : 3066993;
- 
   if (env.DISCORD_WEBHOOK) {
     await notify(env.DISCORD_WEBHOOK, {
       method: "POST",
@@ -369,14 +453,12 @@ async function sendMaintenanceAlert(env, isActive, notice) {
       }),
     }).catch(() => {});
   }
- 
   await notify(NTFY_ALL, {
     method: "POST",
     body: isActive ? `Maintenance is active! ${desc}` : "Maintenance is over! Servers are back online.",
     headers: { Title: isActive ? "ROB RUN Maintenance Started" : "ROB RUN Servers Back Online!", Priority: "high" },
   }).catch(() => {});
 }
- 
 async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, radar = null) {
   if (!env.STATUS_WEBHOOK) return;
   const isMaint = Boolean(maintInfo?.active);
@@ -385,7 +467,6 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
     : okCount === 0 ? "⚠️ MetaForge API Unreachable" : "🟢 Online & Operational";
   const color = isMaint ? 16753920 : okCount === 0 ? 15158332 : 3066993;
   const trackerStatus = okCount > 0 ? `🟢 Active (${okCount}/4 endpoints OK)` : `🔴 Retrying (Strike ${meta.fail_streak || 1}/3)`;
- 
   const embed = {
     title: "📡 Hyped — ROB RUN Live Status Board",
     color,
@@ -393,8 +474,8 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
       { name: "Tracker Health", value: trackerStatus, inline: true },
       { name: "Game Servers", value: gameStatus, inline: true },
       ...(typeof meta.online_players === "number"
-      ? [{ name: "Players In-Game", value: `🎮 **${meta.online_players.toLocaleString()}**`, inline: true }]
-      : []),
+        ? [{ name: "Players In-Game", value: `🎮 **${meta.online_players.toLocaleString()}**`, inline: true }]
+        : []),
       { name: "Last Checked", value: `<t:${nowTs}:R>`, inline: true },
       { name: "EU Open Servers", value: `First-Timers: **${counts.eu_first_timers}**\nVeterans: **${counts.eu_veterans}**`, inline: true },
       { name: "EC/NA Open Servers", value: `First-Timers: **${counts.ec_first_timers}**\nVeterans: **${counts.ec_veterans}**`, inline: true },
@@ -408,7 +489,6 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
     ],
     footer: { text: "Auto-updates every 60 seconds • Hyped ROB RUN Tracker" },
   };
- 
   if (meta.status_message_id) {
     const resp = await notify(`${env.STATUS_WEBHOOK}/messages/${meta.status_message_id}`, {
       method: "PATCH",
@@ -417,15 +497,15 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
     }).catch(() => null);
     if (resp && resp.ok) return;
   }
- 
   const postResp = await notify(`${env.STATUS_WEBHOOK}?wait=true`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ embeds: [embed] }),
   }).catch(() => null);
   if (postResp && postResp.ok) {
-    const data = await postResp.json();
-    meta.status_message_id = data.id;
+    // FIX: a malformed body here used to throw out of runScan before "seen" was saved
+    const data = await postResp.json().catch(() => null);
+    if (data?.id) meta.status_message_id = data.id;
   }
 }
 // The 5 newest servers by start time (the API's own order is not by age).
@@ -433,7 +513,6 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
 function newestFive(servers) {
   return [...(servers || [])].sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).slice(0, 5);
 }
-
 // Cache-busted MetaForge fetch: unique ?t= on every call + no-cache headers + no-store,
 // so no edge cache can serve a stale list during the 15-second polling loop.
 function mfFetch(env, url, timeoutMs) {
@@ -445,27 +524,35 @@ function mfFetch(env, url, timeoutMs) {
     signal: AbortSignal.timeout(timeoutMs),
   });
 }
-
 // Discord / ntfy calls with a hard 5s timeout, so one hung request can't stretch a scan
 // past the overlap guard (fetch has no timeout by default).
 function notify(url, init = {}) {
   return fetch(url, { ...init, signal: AbortSignal.timeout(5000) });
 }
-
 function mfHeaders(env) {
   const h = { "User-Agent": "HypedRobRunTracker/1.0" };
   if (env.METAFORGE_API_KEY) h["X-API-Key"] = env.METAFORGE_API_KEY;
   return h;
-} 
+}
 async function runScan(env, fetchPlayers = false) {
   const rawSeen = await env.STATE_KV.get("seen");
-  const seen = rawSeen ? JSON.parse(rawSeen) : {};
+  // FIX: a corrupt "seen" value used to crash every scan forever (and spam the admin alert).
+  // Now it falls back to an empty state and runs silently (firstRun) instead.
+  let seen = {};
+  if (rawSeen) {
+    try {
+      const parsed = JSON.parse(rawSeen);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) seen = parsed;
+      else console.log("seen was not an object - starting fresh");
+    } catch (err) {
+      console.log("seen JSON corrupt - starting fresh:", err?.message || String(err));
+    }
+  }
   const meta = seen._meta || (seen._meta = { fail_streak: 0, alerted: false });
   // Silent run on first start OR when migrating from the old key format (prevents a burst of re-alerts on deploy)
   const firstRun = !rawSeen || meta.key_version !== 2;
   meta.key_version = 2;
   const now = Math.floor(Date.now() / 1000);
- 
   let okCount = 0;
   const failedEndpoints = [];
   let maintInfo = null;
@@ -473,12 +560,11 @@ async function runScan(env, fetchPlayers = false) {
   const counts = { eu_first_timers: 0, eu_veterans: 0, ec_first_timers: 0, ec_veterans: 0 };
   const endpointsOut = {};
   const activeKeys = new Set();
-  const succeededLabels = new Set();   // endpoints that fully processed this run
-  const nonEmptyLabels = new Set();    // subset of the above that returned servers.length > 0
+  const succeededLabels = new Set(); // endpoints that fully processed this run
+  const nonEmptyLabels = new Set(); // subset of the above that returned servers.length > 0
   const dropWatchActive = [];
   const pendingDropAlerts = [];
   if (!meta.drop_cooldowns) meta.drop_cooldowns = {};
- 
   // Phase 1: fetch all 4 endpoints concurrently (network only, no shared state touched).
   // Each fetch catches its own error so Promise.all never rejects.
   const fetched = await Promise.all(
@@ -494,7 +580,7 @@ async function runScan(env, fetchPlayers = false) {
       }
     })
   );
-   if (fetchPlayers) {
+  if (fetchPlayers) {
     const pResp = await mfFetch(env, PLAYERS_URL, 5000).catch(() => null);
     const pData = pResp?.ok ? await pResp.json().catch(() => null) : null;
     const totalPlayers = pData?.players ?? pData?.count ?? pData?.total ?? (typeof pData === "number" ? pData : null);
@@ -510,14 +596,10 @@ async function runScan(env, fetchPlayers = false) {
       failedEndpoints.push(`• **${label}**: \`${fetchErr.name === "TimeoutError" ? "Timeout (8s)" : fetchErr.message}\``);
       continue;
     }
- 
     try {
-      okCount++;
- 
       if (!maintInfo && res.maintenance) maintInfo = res.maintenance;
       const servers = res.servers;
       counts[info.key] = res.total ?? servers.length;
- 
       endpointsOut[info.key] = {
         total: counts[info.key],
         servers: servers.map(s => ({
@@ -528,7 +610,6 @@ async function runScan(env, fetchPlayers = false) {
           wipe_ts: s.startTs ? Math.floor(s.startTs / 1000) + 7 * 86400 : null,
         })),
       };
- 
       // Check if last 5 servers in this region/mode are High occupancy (occupancy === 2)
       if (servers.length >= 5) {
         // FIX: the API order is not by age -> take the 5 newest by start time
@@ -544,7 +625,6 @@ async function runScan(env, fetchPlayers = false) {
           }
         }
       }
- 
       for (const srv of servers) {
         // FIX: key = endpoint + server id ONLY. startTs is stored in the entry, not in the key,
         // so a flickering/missing startTs can no longer create a "new" server.
@@ -552,12 +632,10 @@ async function runScan(env, fetchPlayers = false) {
         const startSec = srv.startTs ? Math.floor(srv.startTs / 1000) : null;
         activeKeys.add(uKey);
         const isTrulyNew = !startSec || (now - startSec) <= 1800; // Only alert if <= 30 mins old
- 
         // Same id but a genuinely different server (id reused after a wipe) -> treat as new
         if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
           delete seen[uKey];
         }
- 
         if (!seen[uKey]) {
           // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once)
           if (isTrulyNew && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
@@ -576,22 +654,22 @@ async function runScan(env, fetchPlayers = false) {
           }
         }
       }
- 
       // Only mark the endpoint as "fully processed" once everything above finished without throwing
+      // FIX: okCount used to be incremented BEFORE processing, so an endpoint that threw mid-way was
+      // counted as OK (and as failed) at the same time, which could trigger a false maintenance/health result.
+      okCount++;
       succeededLabels.add(label);
       if (servers.length > 0) nonEmptyLabels.add(label);
     } catch (err) {
       failedEndpoints.push(`• **${label}**: \`${err.name === "TimeoutError" ? "Timeout (8s)" : err.message}\``);
     }
   }
- 
   // DROP RADAR: prune old history, compute predictions, then send any pending "drop incoming" alerts
   if (pruneDrops(meta, now)) seenChanged = true;
   const radar = computeRadar(meta, now, dropWatchActive);
   for (const { label, info } of pendingDropAlerts) {
     await sendDropLikelyAlert(env, label, info.region, info.color, radar[info.key]);
   }
- 
   // Maintenance start/end check: only when ALL endpoints responded
   if (okCount === Object.keys(ENDPOINTS).length) {
     const isMaint = Boolean(maintInfo?.active);
@@ -603,7 +681,6 @@ async function runScan(env, fetchPlayers = false) {
       seenChanged = true;
     }
   }
- 
   if (okCount < Object.keys(ENDPOINTS).length) {
     meta.fail_streak = (meta.fail_streak || 0) + 1;
     seenChanged = true;
@@ -625,7 +702,6 @@ async function runScan(env, fetchPlayers = false) {
       seenChanged = true;
     }
   }
- 
   // FIX: the API only returns a 25-server window per endpoint (total can be 300+), so servers
   // constantly slide in and out of view. Deleting a key just because it is missing from this
   // window made the same server look "new" when it slid back in -> duplicate alert.
@@ -633,18 +709,16 @@ async function runScan(env, fetchPlayers = false) {
   for (const k of Object.keys(seen)) {
     if (k === "_meta") continue;
     const e = seen[k];
-    const oldFormat = !k.includes(":");                       // keys from the old `${label}-${id}-${ts}` format
+    const oldFormat = !k.includes(":"); // keys from the old `${label}-${id}-${ts}` format
     const expired = !e || typeof e.first_seen !== "number" || (now - e.first_seen) > SEEN_TTL_SECONDS;
     if (oldFormat || expired) {
       delete seen[k];
       seenChanged = true;
     }
   }
- 
   const prevBoardId = meta.status_message_id;
   await updateStatusBoard(env, meta, okCount, maintInfo, counts, now, radar);
   if (meta.status_message_id !== prevBoardId) seenChanged = true;
- 
   if (okCount > 0) {
     const lastStatusWrite = meta.last_status_write || 0;
     if (seenChanged || (now - lastStatusWrite) >= 300) {
@@ -658,48 +732,91 @@ async function runScan(env, fetchPlayers = false) {
         online_players: meta.online_players ?? null,
         endpoints: endpointsOut,
       };
-      await env.STATE_KV.put("status", JSON.stringify(statusPayload));
-      meta.last_status_write = now;
-      seenChanged = true;
+      // FIX: if this put threw (e.g. KV write limit), "seen" below was never saved even though alerts
+      // had already been sent -> the same servers were re-alerted on the next scan. Now isolated.
+      try {
+        await env.STATE_KV.put("status", JSON.stringify(statusPayload));
+        meta.last_status_write = now;
+        seenChanged = true;
+      } catch (err) {
+        console.log("status KV write failed:", err?.message || String(err));
+      }
     }
   }
- 
   if (seenChanged || !rawSeen) {
-    await env.STATE_KV.put("seen", JSON.stringify(seen));
+    const payload = JSON.stringify(seen);
+    try {
+      await env.STATE_KV.put("seen", payload);
+    } catch (err) {
+      // one retry: losing this write means duplicate alerts on the next scan
+      console.log("seen KV write failed, retrying once:", err?.message || String(err));
+      await new Promise(r => setTimeout(r, 500));
+      await env.STATE_KV.put("seen", payload);
+    }
   }
 }
- 
 // --- SLASH COMMAND & TRACKER STATUS HELPERS ---
 function hexToBytes(hex) {
+  if (typeof hex !== "string" || hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex)) {
+    throw new Error("Invalid hex string");
+  }
   const bytes = new Uint8Array(hex.length / 2);
   for (let i = 0; i < hex.length; i += 2) {
-    bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
+    bytes[i / 2] = parseInt(hex.slice(i, i + 2), 16);
   }
   return bytes;
 }
- 
 async function verifyDiscordRequest(request, publicKey) {
   const signature = request.headers.get("X-Signature-Ed25519");
   const timestamp = request.headers.get("X-Signature-Timestamp");
   const rawBody = await request.text();
-  if (!signature || !timestamp || !publicKey) return { isValid: false };
- 
-  const key = await crypto.subtle.importKey(
-    "raw",
-    hexToBytes(publicKey),
-    { name: "Ed25519" },
-    false,
-    ["verify"]
-  );
-  const isValid = await crypto.subtle.verify(
-    "Ed25519",
-    key,
-    hexToBytes(signature),
-    new TextEncoder().encode(timestamp + rawBody)
-  );
-  return { isValid, body: isValid ? JSON.parse(rawBody) : null };
+  if (!signature || !timestamp || !publicKey) return { isValid: false, body: null };
+  // FIX: a malformed signature / key or non-JSON body used to throw -> unhandled 500 instead of a clean 401
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      hexToBytes(publicKey),
+      { name: "Ed25519" },
+      false,
+      ["verify"]
+    );
+    const isValid = await crypto.subtle.verify(
+      "Ed25519",
+      key,
+      hexToBytes(signature),
+      new TextEncoder().encode(timestamp + rawBody)
+    );
+    if (!isValid) return { isValid: false, body: null };
+    return { isValid: true, body: JSON.parse(rawBody) };
+  } catch (err) {
+    console.log("Discord signature verification error:", err?.message || String(err));
+    return { isValid: false, body: null };
+  }
 }
- 
+// Discord only allows 3s for the first response. For slower commands we answer with a "deferred"
+// ephemeral response right away and edit it once the work is done (followups are valid for 15 min).
+async function editOriginalResponse(env, body, content) {
+  const appId = body.application_id || env.DISCORD_APP_ID;
+  if (!appId || !body.token) return;
+  await notify(`https://discord.com/api/v10/webhooks/${appId}/${body.token}/messages/@original`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: String(content).slice(0, 2000), allowed_mentions: { parse: [] } }),
+  }).catch(err => console.log("editOriginalResponse failed:", err?.message || String(err)));
+}
+function deferEphemeral(ctx, env, body, work) {
+  ctx.waitUntil((async () => {
+    let content;
+    try {
+      content = await work();
+    } catch (err) {
+      console.log("Deferred command failed:", err?.message || String(err));
+      content = "❌ Something went wrong while running this command. Please try again.";
+    }
+    await editOriginalResponse(env, body, content);
+  })());
+  return Response.json({ type: 5, data: { flags: 64 } });
+}
 async function updatePersonalTrackerStatus(env, state, note) {
   const now = Math.floor(Date.now() / 1000);
   const config = {
@@ -719,13 +836,18 @@ async function updatePersonalTrackerStatus(env, state, note) {
       defaultDesc: "The tracker is temporarily offline. Investigating now.",
     },
   }[state];
- 
   const raw = await env.STATE_KV.get("tracker_manual");
-  const saved = raw ? JSON.parse(raw) : {};
+  // FIX: corrupt stored JSON used to make every status command fail permanently
+  let saved = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) saved = parsed;
+    } catch {}
+  }
   saved.state = state;
   saved.note = note || config.defaultDesc;
   saved.updated_at = now;
- 
   const embed = {
     title: config.title,
     description: saved.note,
@@ -733,7 +855,6 @@ async function updatePersonalTrackerStatus(env, state, note) {
     fields: [{ name: "Last Updated", value: `<t:${now}:R>`, inline: true }],
     footer: { text: "Hyped ROB RUN Tracker • Manual Status" },
   };
- 
   if (env.TRACKER_STATUS) {
     let edited = false;
     if (saved.message_id) {
@@ -751,16 +872,14 @@ async function updatePersonalTrackerStatus(env, state, note) {
         body: JSON.stringify({ embeds: [embed] }),
       }).catch(() => null);
       if (post && post.ok) {
-        const data = await post.json();
-        saved.message_id = data.id;
+        const data = await post.json().catch(() => null);
+        if (data?.id) saved.message_id = data.id;
       }
     }
   }
- 
   await env.STATE_KV.put("tracker_manual", JSON.stringify(saved));
   return saved;
 }
- 
 // Manual /testalert diagnostic (runs inside ctx.waitUntil so Discord never times out)
 async function runTestAlert(env) {
   let passed = 0;
@@ -778,7 +897,6 @@ async function runTestAlert(env) {
       }
     })
   );
- 
   const allOk = passed === Object.keys(ENDPOINTS).length;
   if (env.ADMIN_WEBHOOK) {
     await notify(env.ADMIN_WEBHOOK, {
@@ -797,7 +915,9 @@ async function runTestAlert(env) {
     }).catch(() => {});
   }
 }
- 
+// Throttle for the "runScan crashed" admin alert: a persistent crash would otherwise ping every 15s.
+let lastCrashAlertMs = 0;
+const CRASH_ALERT_COOLDOWN_MS = 15 * 60 * 1000;
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
@@ -813,13 +933,16 @@ export default {
           break;
         }
         const t0 = Date.now();
-        await runScan(env, i === 0).catch(err =>
-          sendAdminDiscordAlert(env, {
+        await runScan(env, i === 0).catch(async err => {
+          console.log("runScan crashed:", err?.message || String(err));
+          if (Date.now() - lastCrashAlertMs < CRASH_ALERT_COOLDOWN_MS) return;
+          lastCrashAlertMs = Date.now();
+          await sendAdminDiscordAlert(env, {
             isDown: true,
             strikes: 1,
             failedEndpoints: [`• **runScan crashed**: \`${err?.message || String(err)}\``],
-          })
-        );
+          });
+        });
         if (i < 3) {
           const wait = Math.max(1000, 15000 - (Date.now() - t0));
           await sleep(wait);
@@ -829,7 +952,6 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
- 
     // 1. Slash Command Registration Route (protected by the Authorization header: "Bearer <DISCORD_BOT_TOKEN>" or the raw token)
     if (url.pathname === "/register-commands") {
       const authHeader = request.headers.get("Authorization") || "";
@@ -845,50 +967,57 @@ export default {
         { name: "updating", description: "Set tracker status to Updating App", default_member_permissions: "8", options: [{ name: "note", description: "What are you updating?", type: 3, required: false }] },
         { name: "offline", description: "Set tracker status to Offline", default_member_permissions: "8", options: [{ name: "note", description: "Reason why tracker is offline", type: 3, required: false }] },
         { name: "testalert", description: "Send a test health alert ping to #admin-alerts", default_member_permissions: "8" },
-		{ name: "visitors", description: "Check current live website visitors", default_member_permissions: "8" },
-		{ name: "testdrop", description: "Check live capacity of the last 5 servers in each region", default_member_permissions: "8" },
+        { name: "visitors", description: "Check current live website visitors", default_member_permissions: "8" },
+        { name: "testdrop", description: "Check live capacity of the last 5 servers in each region", default_member_permissions: "8" },
         { name: "nextdrop", description: "🎯 Drop Radar: when will the next server open in each mode?" }, // public, everyone can use
       ];
       const discordApi = ["https://discord.com", "api", "v10", "applications", env.DISCORD_APP_ID, "commands"].join("/");
-      const res = await fetch(discordApi, {
-        method: "PUT",
-        headers: {
-          Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(commands),
-      });
-      return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
+      try {
+        const res = await fetch(discordApi, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(commands),
+          signal: AbortSignal.timeout(10000),
+        });
+        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
+      } catch (err) {
+        return new Response(`Registration request failed: ${err?.message || String(err)}`, { status: 502 });
+      }
     }
- 
     // 2. Discord Slash Command Interactions Endpoint
     if (request.method === "POST" && url.pathname === "/interactions") {
       const { isValid, body } = await verifyDiscordRequest(request, env.DISCORD_PUBLIC_KEY);
-      if (!isValid) return new Response("Invalid signature", { status: 401 });
- 
+      if (!isValid || !body) return new Response("Invalid signature", { status: 401 });
       if (body.type === 1) {
         return Response.json({ type: 1 });
       }
- 
       if (body.type === 2 && body.data?.name === "nextdrop") {
         // Public command (no admin check): shows the Drop Radar from the last scan
         // Recomputed live from the drop history, so ETAs/status are never stale
-        const [seenRaw, statusRaw] = await Promise.all([env.STATE_KV.get("seen"), env.STATE_KV.get("status")]);
-        const meta = seenRaw ? JSON.parse(seenRaw)._meta : null;
-        if (!meta?.drops) {
-          return Response.json({ type: 4, data: { content: "📚 Drop Radar is still warming up — try again in a few minutes.", flags: 64 } });
+        try {
+          const [seenRaw, statusRaw] = await Promise.all([env.STATE_KV.get("seen"), env.STATE_KV.get("status")]);
+          const meta = seenRaw ? JSON.parse(seenRaw)._meta : null;
+          if (!meta?.drops) {
+            return Response.json({ type: 4, data: { content: "📚 Drop Radar is still warming up — try again in a few minutes.", flags: 64 } });
+          }
+          let hot = [];
+          try { hot = statusRaw ? JSON.parse(statusRaw).drop_watch || [] : []; } catch {}
+          const nowTs = Math.floor(Date.now() / 1000);
+          return Response.json({
+            type: 4,
+            data: {
+              embeds: [buildRadarEmbed(computeRadar(meta, nowTs, hot), nowTs)],
+              components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open Live Tracker", url: "https://hyped-rob-run-tracker.pages.dev/" }] }],
+            },
+          });
+        } catch (err) {
+          console.log("/nextdrop failed:", err?.message || String(err));
+          return Response.json({ type: 4, data: { content: "⚠️ Drop Radar is temporarily unavailable — try again in a moment.", flags: 64 } });
         }
-        const hot = statusRaw ? JSON.parse(statusRaw).drop_watch || [] : [];
-        const nowTs = Math.floor(Date.now() / 1000);
-        return Response.json({
-          type: 4,
-          data: {
-            embeds: [buildRadarEmbed(computeRadar(meta, nowTs, hot), nowTs)],
-            components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open Live Tracker", url: "https://hyped-rob-run-tracker.pages.dev/" }] }],
-          },
-        });
       }
- 
       if (body.type === 2) {
         // Admin check first
         const memberRoles = body.member?.roles || [];
@@ -902,23 +1031,28 @@ export default {
             },
           });
         }
- 
         const cmd = body.data.name;
-        const note = body.data.options?.[0]?.value || "";
- 
+        // FIX: cap the note (Discord allows up to 6000 chars, but a reply is limited to 2000 and an embed description to 4096)
+        const note = String(body.data.options?.[0]?.value || "").slice(0, 1000);
         if (["good", "updating", "offline"].includes(cmd)) {
-          ctx.waitUntil(updatePersonalTrackerStatus(env, cmd, note));
+          ctx.waitUntil(
+            updatePersonalTrackerStatus(env, cmd, note).catch(err =>
+              console.log("updatePersonalTrackerStatus failed:", err?.message || String(err))
+            )
+          );
           return Response.json({
             type: 4,
             data: {
               content: `✅ Updated **#tracker-status** to **${cmd.toUpperCase()}**${note ? ` — "${note}"` : ""}`,
               flags: 64,
+              allowed_mentions: { parse: [] },
             },
           });
         }
- 
         if (cmd === "testalert") {
-          ctx.waitUntil(runTestAlert(env));
+          ctx.waitUntil(
+            runTestAlert(env).catch(err => console.log("runTestAlert failed:", err?.message || String(err)))
+          );
           return Response.json({
             type: 4,
             data: {
@@ -927,59 +1061,90 @@ export default {
             },
           });
         }
- 
         if (cmd === "visitors") {
-          const visitors = await readActiveVisitors();
-          const count = Object.keys(visitors).length;
-          return Response.json({
-            type: 4,
-            data: {
-              content: `👀 **${count}** active website visitor${count === 1 ? "" : "s"} right now (last ~65s, as seen by this edge data center).`,
-              flags: 64,
-            },
+          // Deferred: the forced KV read/merge/write can take a moment and Discord only waits 3s
+          return deferEphemeral(ctx, env, body, async () => {
+            const { count, degraded } = await getGlobalVisitorCount(env);
+            const line = `👀 **${count}** active website visitor${count === 1 ? "" : "s"} across all regions (last 3 min).`;
+            return degraded
+              ? `${line}\n⚠️ Global storage is unreachable right now, so this only counts visitors seen by this server instance.`
+              : line;
           });
         }
         if (cmd === "testdrop") {
-          const rows = await Promise.all(
-            Object.entries(ENDPOINTS).map(async ([title, ep]) => {
-              const r = await mfFetch(env, ep.url, 2500).catch(() => null);
-              const data = r?.ok ? await r.json().catch(() => null) : null;
-              const tail = newestFive(data?.servers);
-              const icons = tail.map(s => (s.occupancy === 2 ? "🔴" : s.occupancy === 1 ? "🟡" : "🟢")).join(" ");
-              const likely = tail.length === 5 && tail.every(s => s.occupancy === 2);
-              return `**${title}**: ${tail.length ? icons : "No servers"} ${likely ? "— **DROP LIKELY**" : ""}`;
-            })
-          );
-          return Response.json({
-            type: 4,
-            data: {
-              content: `📊 **Live Last-5 Capacity Check:**\n\n${rows.join("\n")}`,
-              flags: 64,
-            },
+          // Deferred: 4 upstream fetches (2.5s timeout each) + cold start could exceed Discord's 3s limit
+          return deferEphemeral(ctx, env, body, async () => {
+            const rows = await Promise.all(
+              Object.entries(ENDPOINTS).map(async ([title, ep]) => {
+                const r = await mfFetch(env, ep.url, 2500).catch(() => null);
+                const data = r?.ok ? await r.json().catch(() => null) : null;
+                const tail = newestFive(data?.servers);
+                const icons = tail.map(s => (s.occupancy === 2 ? "🔴" : s.occupancy === 1 ? "🟡" : "🟢")).join(" ");
+                const likely = tail.length === 5 && tail.every(s => s.occupancy === 2);
+                return `**${title}**: ${tail.length ? icons : "No servers"} ${likely ? "— **DROP LIKELY**" : ""}`;
+              })
+            );
+            return `📊 **Live Last-5 Capacity Check:**\n\n${rows.join("\n")}`;
           });
         }
+        // FIX: an unknown command name used to fall through to a bare 400 ("application did not respond")
+        return Response.json({
+          type: 4,
+          data: { content: "❓ Unknown command.", flags: 64 },
+        });
       }
- 
       return new Response("Unhandled interaction", { status: 400 });
     }
- 
+    // CORS preflight for the website
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: { ...CORS_HEADERS, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Max-Age": "86400" },
+      });
+    }
     // 3. Website Live API Route (visitor tracking is internal only; the count is NOT in the response)
-    // Runs in the background and is guarded, so a cache hiccup can never slow down or break the API response.
-    ctx.waitUntil(trackVisitor(url.searchParams.get("ping")).catch(() => {}));
- 
-    const statusRaw = await env.STATE_KV.get("status");
-    const payload = statusRaw ? JSON.parse(statusRaw) : { error: "Initializing" };
-    delete payload.online_visitors;
- 
-    const manualRaw = await env.STATE_KV.get("tracker_manual");
-    if (manualRaw) payload.tracker_manual = JSON.parse(manualRaw);
- 
-    return new Response(JSON.stringify(payload), {
-      headers: {
-        "Content-Type": "application/json",
-        "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "no-store",
-      },
-    });
+    // Only an in-memory Map write happens here; the KV flush (max 1 per 2 min) is scheduled with ctx.waitUntil.
+    // Wrapped so a tracking problem can never slow down or break the API response.
+    try {
+      await trackVisitor(request, env, ctx, url.searchParams.get("ping"));
+    } catch (err) {
+      console.log("trackVisitor failed:", err?.message || String(err));
+    }
+    // FIX: a KV error or corrupt JSON here used to return a 500 without CORS headers, which the browser
+    // reports as a confusing CORS error instead of a real one.
+    try {
+      const [statusRaw, manualRaw] = await Promise.all([
+        env.STATE_KV.get("status"),
+        env.STATE_KV.get("tracker_manual"),
+      ]);
+      let payload = { error: "Initializing" };
+      if (statusRaw) {
+        try {
+          const parsed = JSON.parse(statusRaw);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) payload = parsed;
+        } catch {}
+      }
+      delete payload.online_visitors;
+      if (manualRaw) {
+        try { payload.tracker_manual = JSON.parse(manualRaw); } catch {}
+      }
+      return new Response(JSON.stringify(payload), {
+        headers: {
+          "Content-Type": "application/json",
+          ...CORS_HEADERS,
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (err) {
+      console.log("status route failed:", err?.message || String(err));
+      return new Response(JSON.stringify({ error: "Temporarily unavailable" }), {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json",
+          ...CORS_HEADERS,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
   },
 };
