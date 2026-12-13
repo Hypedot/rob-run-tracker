@@ -272,6 +272,7 @@
     <div id="statusBanner" class="status-banner">
       <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
       <div class="status-meta">
+        <span id="playersWrap" hidden>🎮 Players Online: <strong id="onlinePlayers">—</strong></span>
         <span>⏱ Next drop <strong id="nextDrop">--:--:--</strong> <span style="opacity:.7">(17:00 UTC)</span></span>
         <span>Last data change: <strong id="updatedAt">—</strong></span>
       </div>
@@ -638,6 +639,9 @@
         lastUpdatedTs = updatedTs;
         $("updatedAt").textContent = lastUpdatedTs ? updatedLabel() : "—";
         for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
+        const hasPlayers = typeof data.online_players === "number";
+        $("playersWrap").hidden = !hasPlayers;
+        if (hasPlayers) $("onlinePlayers").textContent = data.online_players.toLocaleString();
  
         servers = Object.entries(data.endpoints || {})
           .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: (s.name || "").toLowerCase() })))
