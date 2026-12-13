@@ -496,5 +496,25 @@ resetArena();
 updateWeaponHUD();
 requestAnimationFrame(loop);
 </script>
+     const bar = $("refreshProgressBar");
+    let barAnim, tickTimer;
+    function tick() {
+      clearTimeout(tickTimer);
+      tickTimer = setTimeout(tick, REFRESH_MS);   // always re-arm first, even if this run is skipped below
+      if (document.hidden && !pingOn) return;
+      barAnim?.cancel();
+      barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+                            { duration: REFRESH_MS, easing: "linear", fill: "forwards" });
+      loadStatus();
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+    syncActiveCard();
+    tick();
+    tickDrop();
+    setInterval(tickDrop, 1000);   // display-only clock; it never fetches
+  })();
+  </script>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8f94b38c209c43ddb23abe53ea28db0c"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
 </body>
 </html>
