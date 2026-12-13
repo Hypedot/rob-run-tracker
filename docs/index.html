@@ -9,7 +9,7 @@
   <title>Hyped — ROB RUN Live Server Tracker</title>
   <style>
     :root {
-      --surface: #131823; --surface-hover: #1a2130; --border: #232c3d;
+      --surface: #131823; --border: #232c3d;
       --text: #e6edf3; --muted: #8b949e;
       --green: #22c55e; --yellow: #eab308; --red: #ef4444; --accent: #6366f1; --emerald: #10b981;
       --glass: rgba(14, 19, 29, 0.72); --glass-border: rgba(255, 255, 255, 0.08);
@@ -166,6 +166,8 @@
       animation: rise 0.5s ease backwards; transition: transform 0.2s var(--ease), border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    /* Keyboard focus ring (only shows for keyboard navigation, not mouse clicks) */
+    .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     /* Active (selected) stat card: stronger border + glow in its own accent color */
     .card.active {
       border-color: rgba(var(--c), 0.7);
@@ -263,7 +265,7 @@
       </div>
       <div class="header-actions">
         <a class="btn-trainer" href="./aim-trainer.html">🎯 Aim Trainer <span style="background:rgba(234,179,8,0.2);color:#facc15;border:1px solid rgba(234,179,8,0.45);font-size:0.68rem;padding:1px 6px;border-radius:999px;font-weight:800;">ALPHA</span></a>
-        <a class="btn-discord" href="https://discord.gg/aVPnv9PAvJ" target="_blank" rel="noopener">Join Hyped Discord</a>
+        <a class="btn-discord" href="https://discord.gg" target="_blank" rel="noopener">Join Hyped Discord</a>
       </div>
     </header>
  
@@ -289,19 +291,19 @@
       <div style="font-size: 0.82rem; opacity: 0.85;">Last 5 servers at High Capacity</div>
     </div>    
     <div class="cards">
-      <div class="card eu-accent" data-endpoint="eu_first_timers">
+      <div class="card eu-accent" data-endpoint="eu_first_timers" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EU (First-Timers)</div>
         <div class="count" id="count-eu_first_timers">—</div>
       </div>
-      <div class="card eu-accent" data-endpoint="eu_veterans">
+      <div class="card eu-accent" data-endpoint="eu_veterans" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EU (Veterans)</div>
         <div class="count" id="count-eu_veterans">—</div>
       </div>
-      <div class="card ec-accent" data-endpoint="ec_first_timers">
+      <div class="card ec-accent" data-endpoint="ec_first_timers" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EC/NA (First-Timers)</div>
         <div class="count" id="count-ec_first_timers">—</div>
       </div>
-      <div class="card ec-accent" data-endpoint="ec_veterans">
+      <div class="card ec-accent" data-endpoint="ec_veterans" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EC/NA (Veterans)</div>
         <div class="count" id="count-ec_veterans">—</div>
       </div>
@@ -327,7 +329,7 @@
         <button class="pill" id="pingToggle" aria-pressed="false">🔔 Ping: Off</button>
       </div>
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Search server name or ID..." />
+        <input type="text" id="searchInput" placeholder="Search server name or ID..." aria-label="Search server name or ID" />
       </div>
     </div>
  
@@ -349,7 +351,7 @@
     </div>
  
     <footer>
-      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh (robrun4223)
+      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh
     </footer>
   </div>
  
@@ -360,6 +362,7 @@
     const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
     const REFRESH_MS = 30000;
     const DAY = 86400, WIPE_LEN = 7 * DAY, FRESH_S = 2 * 3600, SOON_S = 6 * 3600, DROP_UTC_HOUR = 17;
+    const STALE_S = 420;   // data older than 7 minutes triggers the "tracker may be delayed" warning
     const ENDPOINTS = {
       eu_first_timers: { label: "EU (First-Timers)",    cls: "badge-eu", side: "eu" },
       eu_veterans:     { label: "EU (Veterans)",        cls: "badge-eu", side: "eu" },
@@ -390,8 +393,12 @@
         : a < 3600 ? `${a / 60 | 0}m`
         : a < DAY ? `${a / 3600 | 0}h ${a % 3600 / 60 | 0}m`
         : `${a / DAY | 0}d ${a % DAY / 3600 | 0}h`;
-      return short ? (d >= 0 ? t : "ended") : `${t} ${d >= 0 ? "from now" : "ago"}`;
+      // "from now" only for timestamps strictly in the future, so "0s" reads "0s ago" rather than "0s from now"
+      return short ? (d >= 0 ? t : "ended") : `${t} ${d > 0 ? "from now" : "ago"}`;
     }
+ 
+    // "Last data change" display: clamp to now so small client/server clock skew never shows "from now"
+    const updatedLabel = () => rel(Math.min(lastUpdatedTs, nowSec()));
  
     const VISITOR_ID = (() => {
       const make = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -408,12 +415,39 @@
  
     /* ---------- Toast ---------- */
     let toastTimer;
-    function toast(msg) {
+    function toast(msg, ms = 1800) {
       const el = $("toast");
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+      toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+    }
+ 
+    /* ---------- Clipboard (async API with textarea + execCommand fallback) ---------- */
+    function legacyCopy(text) {
+      const prev = document.activeElement;
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.setAttribute("aria-hidden", "true");
+      ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch {}
+      ta.remove();
+      try { prev?.focus?.({ preventScroll: true }); } catch {}   // give focus back (keyboard users)
+      return ok;
+    }
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      return legacyCopy(text);
     }
  
     /* ---------- Web Audio ping ---------- */
@@ -474,7 +508,7 @@
       if (t <= n) t += DAY * 1000;
       const s = Math.floor((t - n) / 1000), p = v => String(v).padStart(2, "0");
       $("nextDrop").textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
-      if (lastUpdatedTs) $("updatedAt").textContent = rel(lastUpdatedTs);
+      if (lastUpdatedTs) $("updatedAt").textContent = updatedLabel();
  
       // Live-tick every server wipe timer (best-servers grid uses the short format, the table the long one)
       document.querySelectorAll("[data-wipe]").forEach(el => {
@@ -487,9 +521,11 @@
  
     /* ---------- Active stat card highlight ---------- */
     function syncActiveCard() {
-      document.querySelectorAll(".card[data-endpoint]").forEach(c =>
-        c.classList.toggle("active", state.endpoint !== "all" && c.dataset.endpoint === state.endpoint)
-      );
+      document.querySelectorAll(".card[data-endpoint]").forEach(c => {
+        const on = state.endpoint !== "all" && c.dataset.endpoint === state.endpoint;
+        c.classList.toggle("active", on);
+        c.setAttribute("aria-pressed", on);
+      });
     }
  
     /* ---------- Rendering ---------- */
@@ -565,12 +601,17 @@
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
  
+        // Only trust updated_at if it's a real positive number; a missing/0 value must never trigger the stale warning
+        const updatedTs = Number(data.updated_at) || 0;
+ 
         const maint = data.maintenance;
         $("statusBanner").classList.toggle("maint", !!maint?.active);
         $("maintText").textContent = maint?.active
           ? "Maintenance Active" + (maint.notice ? `: ${maint.notice}` : "")
           : "Game Servers Online & Operational";
-        if (nowSec() - (data.updated_at || 0) > 420 && !maint?.active) $("maintText").textContent = `⚠️ Data last updated ${rel(data.updated_at)} — tracker may be delayed`;
+        if (updatedTs > 0 && nowSec() - updatedTs > STALE_S && !maint?.active) {
+          $("maintText").textContent = `⚠️ Data last updated ${rel(updatedTs)} — tracker may be delayed`;
+        }
  
         const m = data.tracker_manual;
         const manualOn = m && (m.state === "updating" || m.state === "offline");
@@ -585,17 +626,19 @@
         if (dw.length) {
           $("dropWatchText").textContent = `${dw.join(", ")} — LIKELY to drop a new server in the next 10 min!`;
         }       
-        lastUpdatedTs = data.updated_at || 0;
-        $("updatedAt").textContent = rel(lastUpdatedTs);
+        lastUpdatedTs = updatedTs;
+        $("updatedAt").textContent = lastUpdatedTs ? updatedLabel() : "—";
         for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
  
         servers = Object.entries(data.endpoints || {})
           .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: (s.name || "").toLowerCase() })))
           .sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
  
-        // Detect servers that weren't in the previous refresh (skipped on the very first load)
+        // Detect servers that weren't in the previous refresh (skipped on the very first load).
+        // `seen` is then REPLACED with the current list (not accumulated), so it can't grow forever
+        // and a server that disappears and later comes back is treated as new again.
         const added = seen ? servers.filter(s => !seen.has(key(s))) : [];
-        seen ??= new Set(); servers.forEach(s => seen.add(key(s)));
+        seen = new Set(servers.map(key));
         flashKeys = new Set(added.map(key));
  
         renderBest();
@@ -607,8 +650,12 @@
         const fresh = added.filter(s => s.wipe_ts && now - (s.wipe_ts - WIPE_LEN) < FRESH_S);
         if (fresh.length) {
           const names = fresh.slice(0, 2).map(s => s.name || `ID-${s.id}`).join(", ");
-          toast(`🆕 ${fresh.length} new server${fresh.length > 1 ? "s" : ""}: ${names}${fresh.length > 2 ? "…" : ""}`);
-          if (pingOn) unlocked ? beep() : toast("🔇 Click the page once to enable ping sound");
+          let msg = `🆕 ${fresh.length} new server${fresh.length > 1 ? "s" : ""}: ${names}${fresh.length > 2 ? "…" : ""}`;
+          const needsUnlock = pingOn && !unlocked;
+          // One combined toast, so the "enable sound" hint can't overwrite the new-server message
+          if (needsUnlock) msg += " — click page once to enable ping sound";
+          toast(msg, needsUnlock ? 3500 : 1800);
+          if (pingOn && unlocked) beep();
         }
       } catch {
         $("maintText").textContent = "⚠️ Can't reach tracker — showing last known data";
@@ -638,9 +685,21 @@
       state.time = on ? b.dataset.time : "";
     });
  
-    document.querySelector(".cards").addEventListener("click", e => {
+    const cardsEl = document.querySelector(".cards");
+    cardsEl.addEventListener("click", e => {
       const card = e.target.closest(".card[data-endpoint]");
-      if (card) document.querySelector(`#endpointFilters .pill[data-filter="${card.dataset.endpoint}"]`)?.click();
+      if (!card) return;
+      // Clicking the already-active card toggles the filter off (back to "All Servers"); otherwise select it
+      const target = state.endpoint === card.dataset.endpoint ? "all" : card.dataset.endpoint;
+      document.querySelector(`#endpointFilters .pill[data-filter="${target}"]`)?.click();
+    });
+    // Keyboard support: Enter / Space activates a focused card, same as a click
+    cardsEl.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      const card = e.target.closest(".card[data-endpoint]");
+      if (!card) return;
+      e.preventDefault();   // stops Space from scrolling the page
+      card.click();
     });
  
     $("searchInput").addEventListener("input", e => {
@@ -659,19 +718,23 @@
       toast(pingOn ? "🔔 Ping alerts on" : "🔕 Ping alerts off");
     });
  
-    document.addEventListener("click", e => {
+    document.addEventListener("click", async e => {
       const btn = e.target.closest("[data-copy]");
       if (!btn) return;
       const id = btn.dataset.copy;
-      const ok = () => toast(`📋 Copied server ID ${id}`);
-      const fail = () => toast("Copy failed — select the ID manually");
-      navigator.clipboard ? navigator.clipboard.writeText(id).then(ok, fail) : fail();
+      const ok = await copyText(id);
+      toast(ok ? `📋 Copied server ID ${id}` : "Copy failed — select the ID manually");
     });
  
     /* ---------- Single refresh timer + progress bar ---------- */
+    // One setTimeout chain instead of setInterval: every tick() (timed or triggered by tab focus)
+    // cancels the pending timeout and schedules the next one, so the 30s countdown, the progress bar
+    // and the fetch can never drift apart or double-fire.
     const bar = $("refreshProgressBar");
-    let barAnim;
+    let barAnim, tickTimer;
     function tick() {
+      clearTimeout(tickTimer);
+      tickTimer = setTimeout(tick, REFRESH_MS);   // always re-arm first, even if this run is skipped below
       if (document.hidden && !pingOn) return;
       barAnim?.cancel();
       barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
@@ -681,7 +744,6 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
     syncActiveCard();
     tick();
-    setInterval(tick, REFRESH_MS);
     tickDrop();
     setInterval(tickDrop, 1000);   // display-only clock; it never fetches
   })();
