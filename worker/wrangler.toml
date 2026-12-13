@@ -1,0 +1,10 @@
+name = "rob-run-tracker"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "STATE_KV"
+id = "8ebd97ace3254518b8b502fd0851e752"
