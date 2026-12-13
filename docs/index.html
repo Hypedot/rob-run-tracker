@@ -261,7 +261,7 @@
     <header>
       <div class="brand">
         <h1>HYPED <span class="tag">ROB RUN Live Tracker</span></h1>
-        <p>Real-time EU &amp; EC/NA open server monitor, occupancy &amp; Federal Raid timers</p>
+        <p>Real-time EU &amp; EC/NA open server monitor, occupancy &amp; uptime</p>
       </div>
       <div class="header-actions">
         <a class="btn-trainer" href="./aim-trainer.html">🎯 Aim Trainer <span style="background:rgba(234,179,8,0.2);color:#facc15;border:1px solid rgba(234,179,8,0.45);font-size:0.68rem;padding:1px 6px;border-radius:999px;font-weight:800;">ALPHA</span></a>
@@ -341,7 +341,7 @@
             <th>Region &amp; Mode</th>
             <th>Server ID</th>
             <th>Occupancy</th>
-            <th>Federal Raid (Wipe)</th>
+            <th>Server Uptime</th>
           </tr>
         </thead>
         <tbody id="serverTableBody">
@@ -395,6 +395,15 @@
         : `${a / DAY | 0}d ${a % DAY / 3600 | 0}h`;
       // "from now" only for timestamps strictly in the future, so "0s" reads "0s ago" rather than "0s from now"
       return short ? (d >= 0 ? t : "ended") : `${t} ${d > 0 ? "from now" : "ago"}`;
+    }
+
+    function uptime(wipeTs) {
+      if (!wipeTs) return "Unknown";
+      const a = Math.max(0, nowSec() - (wipeTs - WIPE_LEN));
+      return a < 60 ? `${a}s`
+        : a < 3600 ? `${a / 60 | 0}m`
+        : a < DAY ? `${a / 3600 | 0}h ${a % 3600 / 60 | 0}m`
+        : `${a / DAY | 0}d ${a % DAY / 3600 | 0}h`;
     }
  
     // "Last data change" display: clamp to now so small client/server clock skew never shows "from now"
@@ -510,11 +519,11 @@
       $("nextDrop").textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
       if (lastUpdatedTs) $("updatedAt").textContent = updatedLabel();
  
-      // Live-tick every server wipe timer (best-servers grid uses the short format, the table the long one)
+      // Live-tick every server uptime timer
       document.querySelectorAll("[data-wipe]").forEach(el => {
         const ts = Number(el.dataset.wipe);
         if (!ts) return;
-        const txt = rel(ts, el.dataset.short === "1");
+        const txt = uptime(ts);
         if (el.textContent !== txt) el.textContent = txt;
       });
     }
@@ -559,7 +568,7 @@
           <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
           <div class="best-item-bottom">
             ${occHtml(b.occupancy)}
-            <span class="wipe">Wipe: <strong data-wipe="${b.wipe_ts || ""}" data-short="1">${rel(b.wipe_ts, true)}</strong></span>
+            <span class="wipe">Uptime: <strong data-wipe="${b.wipe_ts || ""}">${uptime(b.wipe_ts)}</strong></span>
           </div>
         </div>`;
       }).join(""));
@@ -586,7 +595,7 @@
           <td><span class="badge ${m.cls}">${m.label}</span></td>
           <td><button class="copy-id" data-copy="${esc(s.id)}">${esc(s.id)}</button></td>
           <td>${occHtml(s.occupancy)}</td>
-          <td data-wipe="${s.wipe_ts || ""}">${rel(s.wipe_ts)}</td>
+          <td data-wipe="${s.wipe_ts || ""}">${uptime(s.wipe_ts)}</td>
         </tr>`;
       }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
     }
