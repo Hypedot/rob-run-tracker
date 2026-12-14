@@ -3,10 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyped — ROB RUN Live Server Tracker & Wipe Schedule</title>
+  <meta name="description" content="Track live ROB RUN server occupancy, fresh EU & EC/NA wipes, server drop timers, and Federal Raid schedules in real time." />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
+
+  <!-- Open Graph -->
+  <meta property="og:site_name" content="Hyped" />
+  <meta property="og:title" content="Hyped — ROB RUN Live Server Tracker" />
+  <meta property="og:description" content="Real-time ROB RUN server status, lowest pop servers, and drop predictions for EU & EC/NA." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://hyped-rob-run-tracker.pages.dev/" />
+  <meta property="og:image" content="https://hyped-rob-run-tracker.pages.dev/" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
-  <title>Hyped — ROB RUN Live Server Tracker</title>
+
+  <!-- JSON-LD Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Hyped",
+    "alternateName": ["Hyped ROB RUN Tracker", "ROB RUN Live Server Tracker"],
+    "url": "https://hyped-rob-run-tracker.pages.dev/"
+  }
+  </script>
   <style>
     :root {
       --surface: #131823; --border: #232c3d;
@@ -224,6 +249,12 @@
     .copy-id:active { transform: scale(0.96); }
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
     footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+
+    /* ---------- Static SEO summary (readable by crawlers before JS runs) ---------- */
+    .seo-summary { margin: 22px auto 0; max-width: 760px; padding-top: 18px; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
+    .seo-summary h2 { margin-bottom: 8px; color: var(--text); font-size: 0.86rem; font-weight: 600; letter-spacing: 0.02em; }
+    .seo-summary p + p { margin-top: 8px; }
+    .seo-summary strong { color: var(--text); font-weight: 600; }
  
     /* ---------- Occupancy signal bars (0 = empty, 1 = low/medium, 2 = high) ---------- */
     .occ { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -393,6 +424,24 @@
     <footer>
       Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a>
     </footer>
+
+    <section class="seo-summary" aria-labelledby="seoSummaryTitle">
+      <h2 id="seoSummaryTitle">About the Hyped ROB RUN Live Server Tracker</h2>
+      <p>
+        <strong>Hyped</strong> is a free, real-time <strong>ROB RUN server tracker</strong> that shows live server status,
+        current <strong>player counts</strong>, and server occupancy (empty, low / medium, or high population) so you can jump
+        into the best open server right now.
+      </p>
+      <p>
+        We monitor <strong>EU</strong> and <strong>EC/NA</strong> servers across both <strong>First-Timers</strong> and
+        <strong>Veterans</strong> modes, including each server's ID, uptime, and weekly <strong>wipe</strong> timing, with
+        filters for fresh wipes and servers wiping soon.
+      </p>
+      <p>
+        Our <strong>Drop Radar</strong> learns from every real server drop to give <strong>wipe and drop predictions</strong>,
+        countdown timers, and alerts for when the next server is likely to open, so you never miss a fresh start.
+      </p>
+    </section>
   </div>
  
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
