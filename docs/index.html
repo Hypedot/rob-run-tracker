@@ -16,7 +16,7 @@
   <meta property="og:description" content="Real-time ROB RUN server status, lowest pop servers, and drop predictions for EU & EC/NA." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://hyped-rob-run-tracker.pages.dev/" />
-  <meta property="og:image" content="https://hyped-rob-run-tracker.pages.dev/" />
+  <meta property="og:image" content="https://hyped-rob-run-tracker.pages.dev/favicon.png?v=2"/>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -297,6 +297,8 @@
       box-shadow: inset 0 0 0 1px rgba(var(--c), 0.9), 0 0 26px -4px rgba(var(--c), 0.7); animation: neon 1.4s ease-in-out infinite;
     }
     .radar-item.quiet, .radar-item.learning { --c: 139, 148, 158; }
+    .radar-item.scheduled { --c: 56, 189, 248; }
+    .radar-badge { display: inline-block; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.02em; color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); }
     .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .radar-top .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
     .radar-chip { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; color: rgb(var(--c)); background: rgba(var(--c), 0.14); border: 1px solid rgba(var(--c), 0.4); }
@@ -601,25 +603,33 @@
     /* ---------- Drop Radar ---------- */
     let radar = null;
     const RADAR_STATUS = {
-      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet"
+      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet", scheduled: "Scheduled"
     };
     const clock = s => {
       s = Math.max(0, Math.floor(s));
       const p = v => String(v).padStart(2, "0");
       return s >= 3600 ? `${s / 3600 | 0}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}` : `${p(s / 60 | 0)}:${p(s % 60)}`;
     };
+    const untilText = ts => {
+      const d = Math.max(0, ts - nowSec());
+      if (d < 60) return d > 0 ? `${d}s` : "now";
+      const h = d / 3600 | 0, m = d % 3600 / 60 | 0;
+      return h ? `${h}h ${m}m` : `${m}m`;
+    };
+    const localClock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
     // Status can change between refreshes (on track -> overdue), so it is derived live from next_eta
     function liveStatus(r) {
       if (!r || r.status === "learning" || r.status === "imminent") return r?.status || "learning";
       const now = nowSec();
+      if (r.status === "scheduled") return now <= r.next_eta ? "scheduled" : "overdue";
       if (now <= r.next_eta) return "on_track";
-      return now - r.next_eta <= Math.max(2 * r.typical_gap, 900) ? "overdue" : "quiet";
+      return now - r.next_eta <= Math.max(2 * (r.typical_gap || 0), 900) ? "overdue" : "quiet";
     }
     function etaText(r) {
       const st = liveStatus(r), d = (r.next_eta || 0) - nowSec();
       if (st === "learning") return "—";
       if (st === "imminent") return d > 0 ? clock(d) : "ANY SEC";
-      if (st === "on_track") return clock(d);
+      if (st === "on_track" || st === "scheduled") return clock(d);
       if (st === "overdue") return `+${clock(-d)}`;
       return "💤";
     }
@@ -633,18 +643,23 @@
         const r = radar[k];
         if (!r) return "";
         const st = liveStatus(r);
+        const sched = (r.is_scheduled_drop === true || r.status === "scheduled") && !!r.next_eta;
         const local = Array.from({ length: 24 }, (_, h) => r.hourly_avg?.[((h - shift) % 24 + 24) % 24] || 0);
         const max = Math.max(...local, 0.1);
         const bars = local.map((v, h) =>
           `<i class="${h === curHour ? "now" : ""}" style="height:${Math.max(6, (v / max) * 100)}%" title="${String(h).padStart(2, "0")}:00 · ~${v} drops/day"></i>`).join("");
-        const sub = st === "learning"
-          ? `Collecting data… <strong>${r.samples}</strong>/3 drops logged`
-          : `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">${rel(r.last_drop)}</strong><br>` +
-            `<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h · ${r.confidence} confidence`;
+        const schedLine = sched
+          ? `<span class="radar-badge">📅 Daily Wave · 17:00 London</span><br>` +
+            `in <strong data-until="${r.next_eta}">${untilText(r.next_eta)}</strong> · <strong>${localClock(r.next_eta)} local</strong><br>`
+          : "";
+        const body = st !== "learning" && r.typical_gap && r.last_drop
+          ? `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">${rel(r.last_drop)}</strong><br>` +
+            `<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h · ${r.confidence} confidence`
+          : `Collecting data… <strong>${r.samples}</strong>/2 gaps logged`;
         return `<div class="radar-item ${st}" data-radar="${k}">
           <div class="radar-top"><span class="badge ${m.cls}">${m.label}</span><span class="radar-chip">${RADAR_STATUS[st]}</span></div>
           <div class="radar-eta" data-eta="${k}">${etaText(r)}</div>
-          <div class="radar-sub">${sub}</div>
+          <div class="radar-sub">${schedLine}${body}</div>
           <div class="radar-bars">${bars}</div>
           <div class="radar-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         </div>`;
@@ -661,6 +676,10 @@
       });
       document.querySelectorAll("[data-ago]").forEach(el => {
         const txt = rel(Number(el.dataset.ago));
+        if (el.textContent !== txt) el.textContent = txt;
+      });
+      document.querySelectorAll("[data-until]").forEach(el => {
+        const txt = untilText(Number(el.dataset.until));
         if (el.textContent !== txt) el.textContent = txt;
       });
       if (statusChanged) renderRadar();
