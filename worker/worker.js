@@ -29,7 +29,7 @@ const UPDATE_WINDOW_SECONDS = 2 * 3600; // live-edit alerts for 2h (occupancy + 
 const DROP_HISTORY_SECONDS = 7 * 86400; // learn from the last 7 days
 const DROP_HISTORY_MAX = 800; // per mode, keeps the KV value small
 const DROP_BURST_SECONDS = 30; // servers opening within 30s of each other = one "drop"
-const DROP_GAP_MAX = 3 * 3600; // gaps longer than 3h (night / maintenance) are not learned from
+const DROP_GAP_MAX = 8 * 3600; // CHANGED: gaps longer than 8h (night / maintenance) are not learned from
 const DROP_RECENT_GAPS = 15; // ETA is based on the last 15 gaps, so it adapts to time of day
 const SEEN_TTL_SECONDS = 6 * 3600; // how long a server stays "already alerted"
 const OCC_MAP = { 0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High" };
@@ -83,7 +83,7 @@ function computeRadar(meta, now, hotLabels = []) {
     for (const t of drops) hourly[new Date(t * 1000).getUTCHours()]++;
     const days = drops.length ? Math.max(1, (now - drops[0]) / 86400) : 1;
     let status;
-    if (recent.length < 3) status = "learning";
+    if (recent.length < 2) status = "learning"; // CHANGED: 2 gaps (3 drops) are enough to start predicting
     else if (hotLabels.includes(label)) status = "imminent"; // capacity signal + history agree
     else if (now <= eta) status = "on_track";
     else if (now - eta <= Math.max(2 * gap, 900)) status = "overdue";
@@ -111,7 +111,7 @@ function radarLine(r) {
   if (!r) return "—";
   const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
   switch (r.status) {
-    case "learning": return `📚 Learning… (${r.samples}/3 drops logged)`;
+    case "learning": return `📚 Learning… (${r.samples}/2 gaps logged)`; // CHANGED
     case "imminent": return `🔥 **Imminent** — capacity maxed, ${r.next_eta > Math.floor(Date.now() / 1000) ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
     case "on_track": return `⏱ Next **<t:${r.next_eta}:R>** · every ~${fmtGap(r.typical_gap)} ${conf}`;
     case "overdue": return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
@@ -632,13 +632,15 @@ async function runScan(env, fetchPlayers = false) {
         const startSec = srv.startTs ? Math.floor(srv.startTs / 1000) : null;
         activeKeys.add(uKey);
         const isTrulyNew = !startSec || (now - startSec) <= 1800; // Only alert if <= 30 mins old
+        const isSeedable = startSec && (now - startSec) <= 86400; // CHANGED: servers < 24h old also feed Drop Radar (silently)
         // Same id but a genuinely different server (id reused after a wipe) -> treat as new
         if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
           delete seen[uKey];
         }
         if (!seen[uKey]) {
           // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once)
-          if (isTrulyNew && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
+          // CHANGED: servers up to 24h old are also recorded (silent seeding, alerts below stay <= 30 min)
+          if ((isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
           let msgId = null;
           if (!firstRun && isTrulyNew) {
             msgId = await sendAlerts(env, label, info.region, info.color, srv);
