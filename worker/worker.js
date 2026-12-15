@@ -475,9 +475,13 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
     fields: [
       { name: "Tracker Health", value: trackerStatus, inline: true },
       { name: "Game Servers", value: gameStatus, inline: true },
-      ...(typeof meta.online_players === "number"
-        ? [{ name: "Players In-Game", value: `🎮 **${meta.online_players.toLocaleString()}**`, inline: true }]
-        : []),
+      {
+        name: "Players In-Game",
+        value: typeof meta.online_players === "number" && meta.online_players > 0
+          ? `🎮 **${meta.online_players.toLocaleString()}**`
+          : "🎮 *API Offline*",
+        inline: true,
+      },
       { name: "Last Checked", value: `<t:${nowTs}:R>`, inline: true },
       { name: "EU Open Servers", value: `First-Timers: **${counts.eu_first_timers}**\nVeterans: **${counts.eu_veterans}**`, inline: true },
       { name: "EC/NA Open Servers", value: `First-Timers: **${counts.ec_first_timers}**\nVeterans: **${counts.ec_veterans}**`, inline: true },
