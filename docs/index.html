@@ -817,8 +817,8 @@
         $("updatedAt").textContent = lastUpdatedTs ? updatedLabel() : "—";
         for (const k in ENDPOINTS) roll($("count-" + k), Number(data.counts?.[k]) || 0);
         const hasPlayers = typeof data.online_players === "number" && data.online_players > 0;
-        $("playersWrap").hidden = !hasPlayers;
-        if (hasPlayers) $("onlinePlayers").textContent = data.online_players.toLocaleString();
+        $("playersWrap").hidden = false;
+        $("onlinePlayers").textContent = hasPlayers ? data.online_players.toLocaleString() : "API Offline";
  
         servers = Object.entries(data.endpoints || {})
           .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: `${s.name || ""} ${ENDPOINTS[endpoint]?.label || ""}`.toLowerCase() })))
