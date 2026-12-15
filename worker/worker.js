@@ -19,6 +19,7 @@ const DISCORD_ROLES = {
 const ADMIN_ROLE_IDS = [
   "1581016020573749308",
 ];
+const ADMIN_USER_ID = "1550848225970487339";
 const NTFY_ALL = "https://ntfy.sh" + "/robrun4223";
 const NTFY_REGIONS = {
   EU: "https://ntfy.sh" + "/robrun4223-eu",
@@ -107,12 +108,12 @@ function fmtGap(sec) {
   if (!sec) return "?";
   return sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`;
 }
-function radarLine(r) {
+function radarLine(r, now = Math.floor(Date.now() / 1000)) {
   if (!r) return "—";
   const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
   switch (r.status) {
     case "learning": return `📚 Learning… (${r.samples}/2 gaps logged)`; // CHANGED
-    case "imminent": return `🔥 **Imminent** — capacity maxed, ${r.next_eta > Math.floor(Date.now() / 1000) ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
+    case "imminent": return `🔥 **Imminent** — capacity maxed, ${r.next_eta > now ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
     case "on_track": return `⏱ Next **<t:${r.next_eta}:R>** · every ~${fmtGap(r.typical_gap)} ${conf}`;
     case "overdue": return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
     default: return `💤 Quiet — last drop <t:${r.last_drop}:R>`;
@@ -128,13 +129,14 @@ function busiestHoursText(r) {
     .join(", ") + " UTC";
 }
 function buildRadarEmbed(radar, updatedAt) {
+  const now = updatedAt || Math.floor(Date.now() / 1000);
   const fields = Object.values(ENDPOINTS).map(info => {
     const r = radar?.[info.key];
     const extra = r && r.status !== "learning"
       ? `\nLast drop <t:${r.last_drop}:R> · ${r.drops_1h} in last hour · ${r.drops_24h} in 24h` +
         (busiestHoursText(r) ? `\nBusiest: ${busiestHoursText(r)}` : "")
       : "";
-    return { name: r?.label || info.key, value: radarLine(r) + extra, inline: false };
+    return { name: r?.label || info.key, value: radarLine(r, now) + extra, inline: false };
   });
   return {
     title: "🎯 Drop Radar — Next Server Predictions",
@@ -336,10 +338,10 @@ function buildEmbed(label, color, srv, isUpdated = false) {
     footer: { text: isUpdated ? "ROB RUN Live Server Tracker • Pop updated live" : "ROB RUN Live Server Tracker" },
   };
 }
-async function sendDropLikelyAlert(env, label, regionCode, color, radarEntry = null) {
+async function sendDropLikelyAlert(env, label, regionCode, color, radarEntry = null, now = Math.floor(Date.now() / 1000)) {
   let msg = `Newest 5 **${label}** servers are at **High Capacity** — **LIKELY to drop a new server in the next 10 min!**`;
   if (radarEntry && radarEntry.status !== "learning") {
-    msg += `\n\n🎯 **Drop Radar:** ${radarLine(radarEntry)}`;
+    msg += `\n\n🎯 **Drop Radar:** ${radarLine(radarEntry, now)}`;
   }
   if (env.DISCORD_WEBHOOK) {
     await notify(env.DISCORD_WEBHOOK, {
@@ -357,21 +359,21 @@ async function sendDropLikelyAlert(env, label, regionCode, color, radarEntry = n
       }),
     }).catch(() => {});
   }
-  for (const url of [NTFY_ALL, NTFY_REGIONS[regionCode]]) {
-    if (url) {
-      await notify(url, {
+  await Promise.allSettled(
+    [NTFY_ALL, NTFY_REGIONS[regionCode]].filter(Boolean).map(url =>
+      notify(url, {
         method: "POST",
         body: `[${label}] Last 5 servers High Capacity - LIKELY to drop a new server in the next 10 min!`,
         headers: { Title: `${label} Drop Likely (under 10m)`, Priority: "high" },
-      }).catch(() => {});
-    }
-  }
+      })
+    )
+  );
 }
 async function sendAdminDiscordAlert(env, { isDown, strikes = 0, failedEndpoints = [] }) {
   if (!env.ADMIN_WEBHOOK) return;
   const payload = isDown
     ? {
-        content: `<@1550848225970487339> 🚨 **Tracker Data Fetch Failed!**`,
+        content: `<@${ADMIN_USER_ID}> 🚨 **Tracker Data Fetch Failed!**`,
         embeds: [{
           title: "⚠️ MetaForge API Health Alert",
           description: `Failed **${strikes}** consecutive runs:\n\n${failedEndpoints.join("\n")}`.slice(0, 4000),
@@ -414,15 +416,15 @@ async function sendAlerts(env, label, regionCode, color, srv) {
     } catch {}
   }
   const pushText = `[${label}] ${srv.name || `ID-${srv.id}`} (ID: ${srv.id}) is now UP!`;
-  for (const url of [NTFY_ALL, NTFY_REGIONS[regionCode]]) {
-    if (url) {
-      await notify(url, {
+  await Promise.allSettled(
+    [NTFY_ALL, NTFY_REGIONS[regionCode]].filter(Boolean).map(url =>
+      notify(url, {
         method: "POST",
         body: pushText,
         headers: { Title: `New ${regionCode} Server Open!`, Priority: "high" },
-      }).catch(() => {});
-    }
-  }
+      })
+    )
+  );
   return messageId;
 }
 async function updateDiscordAlert(env, messageId, label, regionCode, color, srv) {
@@ -482,7 +484,7 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
       ...(radar
         ? [{
             name: "🎯 Drop Radar",
-            value: Object.values(ENDPOINTS).map(i => `**${radar[i.key]?.label}:** ${radarLine(radar[i.key])}`).join("\n"),
+            value: Object.values(ENDPOINTS).map(i => `**${radar[i.key]?.label}:** ${radarLine(radar[i.key], nowTs)}`).join("\n"),
             inline: false,
           }]
         : []),
@@ -534,227 +536,228 @@ function mfHeaders(env) {
   if (env.METAFORGE_API_KEY) h["X-API-Key"] = env.METAFORGE_API_KEY;
   return h;
 }
+let isScanning = false; // lock: a second scan in this isolate returns instead of overlapping
 async function runScan(env, fetchPlayers = false) {
-  const rawSeen = await env.STATE_KV.get("seen");
-  // FIX: a corrupt "seen" value used to crash every scan forever (and spam the admin alert).
-  // Now it falls back to an empty state and runs silently (firstRun) instead.
-  let seen = {};
-  if (rawSeen) {
-    try {
-      const parsed = JSON.parse(rawSeen);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) seen = parsed;
-      else console.log("seen was not an object - starting fresh");
-    } catch (err) {
-      console.log("seen JSON corrupt - starting fresh:", err?.message || String(err));
-    }
-  }
-  const meta = seen._meta || (seen._meta = { fail_streak: 0, alerted: false });
-  // Silent run on first start OR when migrating from the old key format (prevents a burst of re-alerts on deploy)
-  const firstRun = !rawSeen || meta.key_version !== 2;
-  meta.key_version = 2;
-  const now = Math.floor(Date.now() / 1000);
-  let okCount = 0;
-  const failedEndpoints = [];
-  let maintInfo = null;
-  let seenChanged = false;
-  const counts = { eu_first_timers: 0, eu_veterans: 0, ec_first_timers: 0, ec_veterans: 0 };
-  const endpointsOut = {};
-  const activeKeys = new Set();
-  const succeededLabels = new Set(); // endpoints that fully processed this run
-  const nonEmptyLabels = new Set(); // subset of the above that returned servers.length > 0
-  const dropWatchActive = [];
-  const pendingDropAlerts = [];
-  if (!meta.drop_cooldowns) meta.drop_cooldowns = {};
-  // Phase 1: fetch all 4 endpoints concurrently (network only, no shared state touched).
-  // Each fetch catches its own error so Promise.all never rejects.
-  const fetched = await Promise.all(
-    Object.entries(ENDPOINTS).map(async ([label, info]) => {
+  if (isScanning) return;
+  isScanning = true;
+  try {
+    const rawSeen = await env.STATE_KV.get("seen");
+    // FIX: a corrupt "seen" value used to crash every scan forever (and spam the admin alert).
+    // Now it falls back to an empty state and runs silently (firstRun) instead.
+    let seen = {};
+    if (rawSeen) {
       try {
-        const resp = await mfFetch(env, info.url, 8000);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const res = await resp.json();
-        if (!Array.isArray(res.servers)) throw new Error("Invalid JSON payload");
-        return { label, info, res };
+        const parsed = JSON.parse(rawSeen);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) seen = parsed;
+        else console.log("seen was not an object - starting fresh");
       } catch (err) {
-        return { label, info, err };
+        console.log("seen JSON corrupt - starting fresh:", err?.message || String(err));
       }
-    })
-  );
-  if (fetchPlayers) {
-    const pResp = await mfFetch(env, PLAYERS_URL, 5000).catch(() => null);
-    const pData = pResp?.ok ? await pResp.json().catch(() => null) : null;
-    const totalPlayers = pData?.players ?? pData?.count ?? pData?.total ?? (typeof pData === "number" ? pData : null);
-    if (typeof totalPlayers === "number" && meta.online_players !== totalPlayers) {
-      meta.online_players = totalPlayers;
-      seenChanged = true;
     }
-  }
-  // Phase 2: process results sequentially, in the original endpoint order,
-  // so shared state (seen, counts, alerts) is mutated without races.
-  for (const { label, info, res, err: fetchErr } of fetched) {
-    if (fetchErr) {
-      failedEndpoints.push(`• **${label}**: \`${fetchErr.name === "TimeoutError" ? "Timeout (8s)" : fetchErr.message}\``);
-      continue;
-    }
-    try {
-      if (!maintInfo && res.maintenance) maintInfo = res.maintenance;
-      const servers = res.servers;
-      counts[info.key] = res.total ?? servers.length;
-      endpointsOut[info.key] = {
-        total: counts[info.key],
-        servers: servers.map(s => ({
-          id: s.id,
-          name: s.name,
-          occupancy: s.occupancy,
-          occupancy_label: OCC_LABEL[s.occupancy] || "unknown",
-          wipe_ts: s.startTs ? Math.floor(s.startTs / 1000) + 7 * 86400 : null,
-        })),
-      };
-      // Check if last 5 servers in this region/mode are High occupancy (occupancy === 2)
-      if (servers.length >= 5) {
-        // FIX: the API order is not by age -> take the 5 newest by start time
-        const lastFive = newestFive(servers);
-        const allHigh = lastFive.every(s => s.occupancy === 2);
-        if (allHigh) {
-          dropWatchActive.push(label);
-          const lastAlert = meta.drop_cooldowns[info.key] || 0;
-          if (now - lastAlert >= 900) { // 15-minute cooldown
-            meta.drop_cooldowns[info.key] = now;
-            seenChanged = true;
-            pendingDropAlerts.push({ label, info }); // sent after the radar is computed (adds ETA)
-          }
+    const meta = seen._meta || (seen._meta = { fail_streak: 0, alerted: false });
+    // Silent run on first start OR when migrating from the old key format (prevents a burst of re-alerts on deploy)
+    const firstRun = !rawSeen || meta.key_version !== 2;
+    meta.key_version = 2;
+    const now = Math.floor(Date.now() / 1000);
+    let okCount = 0;
+    const failedEndpoints = [];
+    let maintInfo = null;
+    let seenChanged = false;
+    const counts = { eu_first_timers: 0, eu_veterans: 0, ec_first_timers: 0, ec_veterans: 0 };
+    const endpointsOut = {};
+    const dropWatchActive = [];
+    const pendingDropAlerts = [];
+    if (!meta.drop_cooldowns) meta.drop_cooldowns = {};
+    // Phase 1: fetch all 4 endpoints concurrently (network only, no shared state touched).
+    // Each fetch catches its own error so Promise.all never rejects.
+    const fetched = await Promise.all(
+      Object.entries(ENDPOINTS).map(async ([label, info]) => {
+        try {
+          const resp = await mfFetch(env, info.url, 8000);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const res = await resp.json();
+          if (!Array.isArray(res.servers)) throw new Error("Invalid JSON payload");
+          return { label, info, res };
+        } catch (err) {
+          return { label, info, err };
         }
-      }
-      for (const srv of servers) {
-        // FIX: key = endpoint + server id ONLY. startTs is stored in the entry, not in the key,
-        // so a flickering/missing startTs can no longer create a "new" server.
-        const uKey = `${info.key}:${srv.id}`;
-        const startSec = srv.startTs ? Math.floor(srv.startTs / 1000) : null;
-        activeKeys.add(uKey);
-        const isTrulyNew = !startSec || (now - startSec) <= 1800; // Only alert if <= 30 mins old
-        const isSeedable = startSec && (now - startSec) <= 86400; // CHANGED: servers < 24h old also feed Drop Radar (silently)
-        // Same id but a genuinely different server (id reused after a wipe) -> treat as new
-        if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
-          delete seen[uKey];
-        }
-        if (!seen[uKey]) {
-          // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once)
-          // CHANGED: servers up to 24h old are also recorded (silent seeding, alerts below stay <= 30 min)
-          if ((isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
-          let msgId = null;
-          if (!firstRun && isTrulyNew) {
-            msgId = await sendAlerts(env, label, info.region, info.color, srv);
-          }
-          seen[uKey] = { first_seen: now, start: startSec, message_id: msgId, last_occ: srv.occupancy };
-          seenChanged = true;
-        } else {
-          const entry = seen[uKey];
-          if (entry.message_id && (now - entry.first_seen) <= UPDATE_WINDOW_SECONDS && srv.occupancy !== entry.last_occ) {
-            await updateDiscordAlert(env, entry.message_id, label, info.region, info.color, srv);
-            entry.last_occ = srv.occupancy;
-            seenChanged = true;
-          }
-        }
-      }
-      // Only mark the endpoint as "fully processed" once everything above finished without throwing
-      // FIX: okCount used to be incremented BEFORE processing, so an endpoint that threw mid-way was
-      // counted as OK (and as failed) at the same time, which could trigger a false maintenance/health result.
-      okCount++;
-      succeededLabels.add(label);
-      if (servers.length > 0) nonEmptyLabels.add(label);
-    } catch (err) {
-      failedEndpoints.push(`• **${label}**: \`${err.name === "TimeoutError" ? "Timeout (8s)" : err.message}\``);
-    }
-  }
-  // DROP RADAR: prune old history, compute predictions, then send any pending "drop incoming" alerts
-  if (pruneDrops(meta, now)) seenChanged = true;
-  const radar = computeRadar(meta, now, dropWatchActive);
-  for (const { label, info } of pendingDropAlerts) {
-    await sendDropLikelyAlert(env, label, info.region, info.color, radar[info.key]);
-  }
-  // Maintenance start/end check: only when ALL endpoints responded
-  if (okCount === Object.keys(ENDPOINTS).length) {
-    const isMaint = Boolean(maintInfo?.active);
-    const wasMaint = Boolean(meta.maintenance_active);
-    if (isMaint && !wasMaint) await sendMaintenanceAlert(env, true, maintInfo?.notice);
-    else if (!isMaint && wasMaint) await sendMaintenanceAlert(env, false);
-    if (meta.maintenance_active !== isMaint) {
-      meta.maintenance_active = isMaint;
-      seenChanged = true;
-    }
-  }
-  if (okCount < Object.keys(ENDPOINTS).length) {
-    meta.fail_streak = (meta.fail_streak || 0) + 1;
-    seenChanged = true;
-    if (meta.fail_streak >= 3 && !meta.alerted) {
-      await sendAdminDiscordAlert(env, {
-        isDown: true,
-        strikes: meta.fail_streak,
-        failedEndpoints,
-      });
-      meta.alerted = true;
-    }
-  } else {
-    if (meta.alerted) {
-      await sendAdminDiscordAlert(env, { isDown: false });
-    }
-    if (meta.fail_streak !== 0 || meta.alerted) {
-      meta.fail_streak = 0;
-      meta.alerted = false;
-      seenChanged = true;
-    }
-  }
-  // FIX: the API only returns a 25-server window per endpoint (total can be 300+), so servers
-  // constantly slide in and out of view. Deleting a key just because it is missing from this
-  // window made the same server look "new" when it slid back in -> duplicate alert.
-  // Now entries expire by AGE only. Alerts only fire for servers <= 30 min old, so 6h is plenty.
-  for (const k of Object.keys(seen)) {
-    if (k === "_meta") continue;
-    const e = seen[k];
-    const oldFormat = !k.includes(":"); // keys from the old `${label}-${id}-${ts}` format
-    const expired = !e || typeof e.first_seen !== "number" || (now - e.first_seen) > SEEN_TTL_SECONDS;
-    if (oldFormat || expired) {
-      delete seen[k];
-      seenChanged = true;
-    }
-  }
-  const prevBoardId = meta.status_message_id;
-  await updateStatusBoard(env, meta, okCount, maintInfo, counts, now, radar);
-  if (meta.status_message_id !== prevBoardId) seenChanged = true;
-  if (okCount > 0) {
-    const lastStatusWrite = meta.last_status_write || 0;
-    if (seenChanged || (now - lastStatusWrite) >= 300) {
-      const statusPayload = {
-        schema_version: 1,
-        updated_at: now,
-        maintenance: { active: Boolean(maintInfo?.active), notice: maintInfo?.notice || null },
-        counts,
-        drop_watch: dropWatchActive,
-        drop_radar: radar,
-        online_players: meta.online_players ?? null,
-        endpoints: endpointsOut,
-      };
-      // FIX: if this put threw (e.g. KV write limit), "seen" below was never saved even though alerts
-      // had already been sent -> the same servers were re-alerted on the next scan. Now isolated.
-      try {
-        await env.STATE_KV.put("status", JSON.stringify(statusPayload));
-        meta.last_status_write = now;
+      })
+    );
+    if (fetchPlayers) {
+      const pResp = await mfFetch(env, PLAYERS_URL, 5000).catch(() => null);
+      const pData = pResp?.ok ? await pResp.json().catch(() => null) : null;
+      const totalPlayers = pData?.players ?? pData?.count ?? pData?.total ?? (typeof pData === "number" ? pData : null);
+      if (typeof totalPlayers === "number" && meta.online_players !== totalPlayers) {
+        meta.online_players = totalPlayers;
         seenChanged = true;
-      } catch (err) {
-        console.log("status KV write failed:", err?.message || String(err));
       }
     }
-  }
-  if (seenChanged || !rawSeen) {
-    const payload = JSON.stringify(seen);
-    try {
-      await env.STATE_KV.put("seen", payload);
-    } catch (err) {
-      // one retry: losing this write means duplicate alerts on the next scan
-      console.log("seen KV write failed, retrying once:", err?.message || String(err));
-      await new Promise(r => setTimeout(r, 500));
-      await env.STATE_KV.put("seen", payload);
+    // Phase 2: process results sequentially, in the original endpoint order,
+    // so shared state (seen, counts, alerts) is mutated without races.
+    for (const { label, info, res, err: fetchErr } of fetched) {
+      if (fetchErr) {
+        failedEndpoints.push(`• **${label}**: \`${fetchErr.name === "TimeoutError" ? "Timeout (8s)" : fetchErr.message}\``);
+        continue;
+      }
+      try {
+        if (!maintInfo && res.maintenance) maintInfo = res.maintenance;
+        const servers = res.servers;
+        counts[info.key] = res.total ?? servers.length;
+        endpointsOut[info.key] = {
+          total: counts[info.key],
+          servers: servers.map(s => ({
+            id: s.id,
+            name: s.name,
+            occupancy: s.occupancy,
+            occupancy_label: OCC_LABEL[s.occupancy] || "unknown",
+            wipe_ts: s.startTs ? Math.floor(s.startTs / 1000) + 7 * 86400 : null,
+          })),
+        };
+        // Check if last 5 servers in this region/mode are High occupancy (occupancy === 2)
+        if (servers.length >= 5) {
+          // FIX: the API order is not by age -> take the 5 newest by start time
+          const lastFive = newestFive(servers);
+          const allHigh = lastFive.every(s => s.occupancy === 2);
+          if (allHigh) {
+            dropWatchActive.push(label);
+            const lastAlert = meta.drop_cooldowns[info.key] || 0;
+            if (now - lastAlert >= 900) { // 15-minute cooldown
+              meta.drop_cooldowns[info.key] = now;
+              seenChanged = true;
+              pendingDropAlerts.push({ label, info }); // sent after the radar is computed (adds ETA)
+            }
+          }
+        }
+        for (const srv of servers) {
+          // FIX: key = endpoint + server id ONLY. startTs is stored in the entry, not in the key,
+          // so a flickering/missing startTs can no longer create a "new" server.
+          const uKey = `${info.key}:${srv.id}`;
+          const startSec = srv.startTs ? Math.floor(srv.startTs / 1000) : null;
+          const isTrulyNew = !startSec || (now - startSec) <= 1800; // Only alert if <= 30 mins old
+          const isSeedable = startSec && (now - startSec) <= 86400; // CHANGED: servers < 24h old also feed Drop Radar (silently)
+          // Same id but a genuinely different server (id reused after a wipe) -> treat as new
+          if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
+            delete seen[uKey];
+          }
+          if (!seen[uKey]) {
+            // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once)
+            // CHANGED: servers up to 24h old are also recorded (silent seeding, alerts below stay <= 30 min)
+            if ((isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
+            let msgId = null;
+            if (!firstRun && isTrulyNew) {
+              msgId = await sendAlerts(env, label, info.region, info.color, srv);
+            }
+            seen[uKey] = { first_seen: now, start: startSec, message_id: msgId, last_occ: srv.occupancy };
+            seenChanged = true;
+          } else {
+            const entry = seen[uKey];
+            if (entry.message_id && (now - entry.first_seen) <= UPDATE_WINDOW_SECONDS && srv.occupancy !== entry.last_occ) {
+              await updateDiscordAlert(env, entry.message_id, label, info.region, info.color, srv);
+              entry.last_occ = srv.occupancy;
+              seenChanged = true;
+            }
+          }
+        }
+        // Only mark the endpoint as "fully processed" once everything above finished without throwing
+        // FIX: okCount used to be incremented BEFORE processing, so an endpoint that threw mid-way was
+        // counted as OK (and as failed) at the same time, which could trigger a false maintenance/health result.
+        okCount++;
+      } catch (err) {
+        failedEndpoints.push(`• **${label}**: \`${err.name === "TimeoutError" ? "Timeout (8s)" : err.message}\``);
+      }
     }
+    // DROP RADAR: prune old history, compute predictions, then send any pending "drop incoming" alerts
+    if (pruneDrops(meta, now)) seenChanged = true;
+    const radar = computeRadar(meta, now, dropWatchActive);
+    for (const { label, info } of pendingDropAlerts) {
+      await sendDropLikelyAlert(env, label, info.region, info.color, radar[info.key], now);
+    }
+    // Maintenance start/end check: only when ALL endpoints responded
+    if (okCount === Object.keys(ENDPOINTS).length) {
+      const isMaint = Boolean(maintInfo?.active);
+      const wasMaint = Boolean(meta.maintenance_active);
+      if (isMaint && !wasMaint) await sendMaintenanceAlert(env, true, maintInfo?.notice);
+      else if (!isMaint && wasMaint) await sendMaintenanceAlert(env, false);
+      if (meta.maintenance_active !== isMaint) {
+        meta.maintenance_active = isMaint;
+        seenChanged = true;
+      }
+    }
+    if (okCount < Object.keys(ENDPOINTS).length) {
+      meta.fail_streak = (meta.fail_streak || 0) + 1;
+      seenChanged = true;
+      if (meta.fail_streak >= 3 && !meta.alerted) {
+        await sendAdminDiscordAlert(env, {
+          isDown: true,
+          strikes: meta.fail_streak,
+          failedEndpoints,
+        });
+        meta.alerted = true;
+      }
+    } else {
+      if (meta.alerted) {
+        await sendAdminDiscordAlert(env, { isDown: false });
+      }
+      if (meta.fail_streak !== 0 || meta.alerted) {
+        meta.fail_streak = 0;
+        meta.alerted = false;
+        seenChanged = true;
+      }
+    }
+    // FIX: the API only returns a 25-server window per endpoint (total can be 300+), so servers
+    // constantly slide in and out of view. Deleting a key just because it is missing from this
+    // window made the same server look "new" when it slid back in -> duplicate alert.
+    // Now entries expire by AGE only. Alerts only fire for servers <= 30 min old, so 6h is plenty.
+    for (const k of Object.keys(seen)) {
+      if (k === "_meta") continue;
+      const e = seen[k];
+      const oldFormat = !k.includes(":"); // keys from the old `${label}-${id}-${ts}` format
+      const expired = !e || typeof e.first_seen !== "number" || (now - e.first_seen) > SEEN_TTL_SECONDS;
+      if (oldFormat || expired) {
+        delete seen[k];
+        seenChanged = true;
+      }
+    }
+    const prevBoardId = meta.status_message_id;
+    await updateStatusBoard(env, meta, okCount, maintInfo, counts, now, radar);
+    if (meta.status_message_id !== prevBoardId) seenChanged = true;
+    if (okCount > 0) {
+      const lastStatusWrite = meta.last_status_write || 0;
+      if (seenChanged || (now - lastStatusWrite) >= 300) {
+        const statusPayload = {
+          schema_version: 1,
+          updated_at: now,
+          maintenance: { active: Boolean(maintInfo?.active), notice: maintInfo?.notice || null },
+          counts,
+          drop_watch: dropWatchActive,
+          drop_radar: radar,
+          online_players: meta.online_players ?? null,
+          endpoints: endpointsOut,
+        };
+        // FIX: if this put threw (e.g. KV write limit), "seen" below was never saved even though alerts
+        // had already been sent -> the same servers were re-alerted on the next scan. Now isolated.
+        try {
+          await env.STATE_KV.put("status", JSON.stringify(statusPayload));
+          meta.last_status_write = now;
+          seenChanged = true;
+        } catch (err) {
+          console.log("status KV write failed:", err?.message || String(err));
+        }
+      }
+    }
+    if (seenChanged || !rawSeen) {
+      const payload = JSON.stringify(seen);
+      try {
+        await env.STATE_KV.put("seen", payload);
+      } catch (err) {
+        // one retry: losing this write means duplicate alerts on the next scan
+        console.log("seen KV write failed, retrying once:", err?.message || String(err));
+        await new Promise(r => setTimeout(r, 500));
+        await env.STATE_KV.put("seen", payload);
+      }
+    }
+  } finally {
+    isScanning = false;
   }
 }
 // --- SLASH COMMAND & TRACKER STATUS HELPERS ---
@@ -905,7 +908,7 @@ async function runTestAlert(env) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        content: allOk ? "" : `<@1550848225970487339> 🚨 **Manual Health Check: FAILED!**`,
+        content: allOk ? "" : `<@${ADMIN_USER_ID}> 🚨 **Manual Health Check: FAILED!**`,
         embeds: [{
           title: allOk ? "✅ Manual Health Check: SUCCEEDED" : "❌ Manual Health Check: FAILED",
           description: `**${passed}/${Object.keys(ENDPOINTS).length} endpoints responded:**\n\n${testResults.join("\n")}`,
@@ -1023,7 +1026,9 @@ export default {
       if (body.type === 2) {
         // Admin check first
         const memberRoles = body.member?.roles || [];
-        const isAdmin = ADMIN_ROLE_IDS.some(roleId => memberRoles.includes(roleId));
+        const perms = BigInt(body.member?.permissions || "0");
+        const isDiscordAdmin = (perms & 8n) === 8n;
+        const isAdmin = isDiscordAdmin || ADMIN_ROLE_IDS.some(roleId => memberRoles.includes(roleId));
         if (!isAdmin) {
           return Response.json({
             type: 4,

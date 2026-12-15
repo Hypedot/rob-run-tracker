@@ -329,7 +329,6 @@
       </div>
       <div class="header-actions">
         <a class="btn-trainer" href="./aim-trainer.html">🎯 Aim Trainer <span style="background:rgba(234,179,8,0.2);color:#facc15;border:1px solid rgba(234,179,8,0.45);font-size:0.68rem;padding:1px 6px;border-radius:999px;font-weight:800;">ALPHA</span></a>
-        <!-- ⚠️ SET YOUR REAL INVITE: replace YOUR-INVITE-CODE below (e.g. https://discord.gg/abc123) -->
         <a class="btn-discord" href="https://discord.gg/8EQ28EBR2U" target="_blank" rel="noopener">Join Hyped Discord</a>
       </div>
     </header>
@@ -512,6 +511,7 @@
     const state = { endpoint: "all", occ: "all", time: "", q: "" };
     let servers = [], seen = null, flashKeys = new Set(), loading = false;
     let lastUpdatedTs = 0;   // data.updated_at from the Worker; drives the live-ticking "Last data change"
+    let lastFetchMs = 0;   // when loadStatus() last started; debounces visibilitychange
  
     /* ---------- Toast ---------- */
     let toastTimer;
@@ -621,7 +621,7 @@
     function liveStatus(r) {
       if (!r || r.status === "learning" || r.status === "imminent") return r?.status || "learning";
       const now = nowSec();
-      if (r.status === "scheduled") return now <= r.next_eta ? "scheduled" : "overdue";
+      if (r.status === "scheduled") return now <= r.next_eta + 15 ? "scheduled" : "overdue";
       if (now <= r.next_eta) return "on_track";
       return now - r.next_eta <= Math.max(2 * (r.typical_gap || 0), 900) ? "overdue" : "quiet";
     }
@@ -650,10 +650,10 @@
           `<i class="${h === curHour ? "now" : ""}" style="height:${Math.max(6, (v / max) * 100)}%" title="${String(h).padStart(2, "0")}:00 · ~${v} drops/day"></i>`).join("");
         const schedLine = sched
           ? `<span class="radar-badge">📅 Daily Wave · 17:00 London</span><br>` +
-            `in <strong data-until="${r.next_eta}">${untilText(r.next_eta)}</strong> · <strong>${localClock(r.next_eta)} local</strong><br>`
+            `in <strong data-until="${r.next_eta}">…</strong> · <strong>${localClock(r.next_eta)} local</strong><br>`
           : "";
         const body = st !== "learning" && r.typical_gap && r.last_drop
-          ? `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">${rel(r.last_drop)}</strong><br>` +
+          ? `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">…</strong><br>` +
             `<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h · ${r.confidence} confidence`
           : `Collecting data… <strong>${r.samples}</strong>/2 gaps logged`;
         return `<div class="radar-item ${st}" data-radar="${k}">
@@ -664,6 +664,7 @@
           <div class="radar-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         </div>`;
       }).join(""));
+      tickDrop();
     }
     function tickRadar() {
       if (!radar) return;
@@ -740,10 +741,11 @@
           <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
           <div class="best-item-bottom">
             ${occHtml(b.occupancy)}
-            <span class="wipe">Uptime: <strong data-wipe="${b.wipe_ts || ""}">${uptime(b.wipe_ts)}</strong></span>
+            <span class="wipe">Uptime: <strong data-wipe="${b.wipe_ts || ""}">${b.wipe_ts ? "…" : "Unknown"}</strong></span>
           </div>
         </div>`;
       }).join(""));
+      tickDrop();
     }
  
     function renderTable() {
@@ -767,15 +769,17 @@
           <td><span class="badge ${m.cls}">${m.label}</span></td>
           <td><button class="copy-id" data-copy="${esc(s.id)}">${esc(s.id)}</button></td>
           <td>${occHtml(s.occupancy)}</td>
-          <td data-wipe="${s.wipe_ts || ""}">${uptime(s.wipe_ts)}</td>
+          <td data-wipe="${s.wipe_ts || ""}">${s.wipe_ts ? "…" : "Unknown"}</td>
         </tr>`;
       }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
+      tickDrop();
     }
  
     /* ---------- Data loading ---------- */
     async function loadStatus() {
       if (loading) return;
       loading = true;
+      lastFetchMs = Date.now();
       try {
         // ?ping=VISITOR_ID stays in the URL so the Worker keeps tracking visitors silently
         const res = await fetch(`${WORKER_URL}?ping=${VISITOR_ID}&t=${Date.now()}`, { signal: AbortSignal.timeout(10000) });
@@ -817,7 +821,7 @@
         if (hasPlayers) $("onlinePlayers").textContent = data.online_players.toLocaleString();
  
         servers = Object.entries(data.endpoints || {})
-          .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: (s.name || "").toLowerCase() })))
+          .flatMap(([endpoint, ep]) => (ep.servers || []).map(s => ({ ...s, endpoint, search: `${s.name || ""} ${ENDPOINTS[endpoint]?.label || ""}`.toLowerCase() })))
           .sort((a, b) => (b.wipe_ts || 0) - (a.wipe_ts || 0));
  
         // Detect servers that weren't in the previous refresh (skipped on the very first load).
@@ -921,13 +925,12 @@
     function tick() {
       clearTimeout(tickTimer);
       tickTimer = setTimeout(tick, REFRESH_MS);   // always re-arm first, even if this run is skipped below
-      if (document.hidden && !pingOn) return;
       barAnim?.cancel();
       barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
                             { duration: REFRESH_MS, easing: "linear", fill: "forwards" });
       loadStatus();
     }
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastFetchMs > 10000) tick(); });
     syncActiveCard();
     tick();
     tickDrop();
