@@ -586,8 +586,9 @@ async function runScan(env, fetchPlayers = false) {
     if (fetchPlayers) {
       const pResp = await mfFetch(env, PLAYERS_URL, 5000).catch(() => null);
       const pData = pResp?.ok ? await pResp.json().catch(() => null) : null;
-      const totalPlayers = pData?.players ?? pData?.count ?? pData?.total ?? (typeof pData === "number" ? pData : null);
-      if (typeof totalPlayers === "number" && meta.online_players !== totalPlayers) {
+      const rawPlayers = pData?.current ?? pData?.online ?? pData?.players ?? pData?.count ?? pData?.total ?? pData?.playerCount ?? (typeof pData === "number" ? pData : null);
+      const totalPlayers = Number(rawPlayers);
+      if (Number.isFinite(totalPlayers) && totalPlayers > 0 && meta.online_players !== totalPlayers) {
         meta.online_players = totalPlayers;
         seenChanged = true;
       }
