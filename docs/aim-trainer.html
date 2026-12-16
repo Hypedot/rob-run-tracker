@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hyped — ROB RUN Aim Trainer</title>
+<title>Hyped Arena — ROB RUN 3D Aim Trainer</title>
 <meta name="description" content="Free 3D ROB RUN aim trainer: spray control with real recoil patterns, flick, strafe tracking and peek-reaction drills, with cm/360 sensitivity matching and personal bests.">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png?v=2" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -158,6 +158,15 @@
   #health.low #hpFill { background: linear-gradient(90deg, #b51818, #ff4d3a); animation: lowhp 0.8s infinite; }
   @keyframes lowhp { 50% { opacity: 0.55; } }
   #cross.ads { opacity: 0; }
+  #markers { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+  .mk { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; opacity: 0; }
+  .mk i { width: 22px; height: 22px; border-radius: 50%; background: #e0222a; border: 2px solid #fff; box-shadow: 0 0 10px rgba(224, 34, 42, 0.7); position: relative; }
+  .mk i::before, .mk i::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fff; transform: translate(-50%, -50%); }
+  .mk i::before { width: 10px; height: 2px; } .mk i::after { width: 2px; height: 10px; }
+  .mk span { font: 600 0.62rem var(--cond); letter-spacing: 0.08em; color: #ff6b6b; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #dirArc { position: fixed; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; z-index: 11; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  #dirArc svg { width: 100%; height: 100%; overflow: visible; }
+  #dirArc path { fill: none; stroke: #e0222a; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(224, 34, 42, 0.9)); }
   .mobile-note { display: none; margin-top: 14px; padding: 12px; border-radius: 6px; background: rgba(var(--hot), 0.12); border: 1px solid rgba(var(--hot), 0.4); }
   @media (max-width: 820px) {
     .drills, .grid, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -173,7 +182,7 @@
 <div id="stage"></div>
 
 <div id="topbar">
-  <div class="brand">HYPED <span>Aim Trainer · 3D</span></div>
+  <div class="brand">HYPED <span>Arena · 3D</span></div>
   <a class="back" href="./index.html">← Server tracker</a>
 </div>
 
@@ -192,6 +201,8 @@
 <div id="feed"></div>
 <div id="combo"></div>
 <div id="hurt"></div>
+<div id="markers"></div>
+<div id="dirArc"><svg viewBox="-100 -100 200 200"><path d="M -42 -84 A 94 94 0 0 1 42 -84" /></svg></div>
 <div id="health" hidden><div class="hp-top"><span>HEALTH</span><b id="hpNum">100</b></div><div class="hp-bar"><div id="hpFill"></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="live" class="off"><div class="l-h"><i></i>LIVE SERVERS</div><div id="liveBody">connecting to the tracker…</div></div>
@@ -200,7 +211,7 @@
 <!-- ===== MENU ===== -->
 <div class="overlay" id="menu">
   <div class="panel">
-    <h1>Looty Bay <em>Range</em></h1>
+    <h1>Looty Bay <em>Arena</em></h1>
     <div id="lvl"></div>
     <p class="lead">Survive waves of bandits in <b>Shootout</b>, or sharpen one skill at a time with the four drills. Every round earns XP toward your rank, and your bests are saved on this device.</p>
 
@@ -225,6 +236,8 @@
       <label class="f"><span>Round length</span><select id="sLen"><option value="30">30 s</option><option value="60" selected>60 s</option><option value="120">120 s</option></select></label>
       <label class="f"><span>New-server alerts</span><select id="sAlerts"><option value="all">All regions</option><option value="eu">EU only</option><option value="na">NA only</option><option value="off">Off</option></select></label>
       <label class="f"><span>Alert for</span><select id="sAlertPop"><option value="any">Any new server</option><option value="empty">Empty servers only</option></select></label>
+      <label class="f"><span>Target size</span><select id="sSize"><option value="normal">Normal</option><option value="large" selected>Large</option><option value="huge">Huge</option></select></label>
+      <label class="f"><span>Enemy markers</span><select id="sMark"><option value="on">On (like in-game)</option><option value="off">Off</option></select></label>
       <label class="f"><span>Crosshair</span><select id="sCross"><option value="#48d678">Green</option><option value="#ffffff">White</option><option value="#ffd23a">Yellow</option><option value="#ff4fa3">Pink</option><option value="#4da3ff">Cyan</option></select></label>
     </div>
 
@@ -266,15 +279,17 @@
   /* ---------- weapons: recoil patterns from the alpha (screen px per shot -> degrees) ---------- */
   const PX = 0.04;   // degrees per alpha pixel (keeps the alpha's feel)
   const WEAPONS = {
-    kl545: { name: "KL-545", mag: 30, rpm: 600, auto: true, hip: 11, ads: 3.5, decay: 18, reload: 1.1, dmg: { body: 34, head: 100 },
+    // damage: pistol 18 body / 27 head measured from in-game footage (headshot = 1.5x); KL-545 uses the same 1.5x rule (estimate)
+    kl545: { name: "KL-545", mag: 30, rpm: 600, auto: true, hip: 11, ads: 3.5, decay: 18, reload: 1.1, bloom: 0.16, dmg: { body: 26, head: 39 },
       pattern: Array.from({ length: 30 }, (_, i) => [i < 3 ? 1.2 : i < 16 ? 3.2 : (i % 2 === 0 ? 4.5 : -1.5), i < 4 ? -16 : i < 15 ? -13 : -9]) },
-    pistol: { name: "Pistol", mag: 12, rpm: 420, auto: false, hip: 7, ads: 2, decay: 28, reload: 0.9, dmg: { body: 25, head: 75 },
-      pattern: [[0.5, -12], [0.8, -11], [1.0, -9], [0.4, -7], [-0.5, -6], [0.6, -5], [-0.4, -5], [0.5, -4], [-0.3, -4], [0.4, -4], [-0.2, -3], [0.3, -3]] },
+    // pistol recoil from the clip: small quick kick that recovers fast; accuracy comes from crosshair spread (bloom) instead
+    pistol: { name: "Pistol", mag: 12, rpm: 420, auto: false, hip: 6, ads: 2, decay: 42, reload: 0.9, bloom: 0.42, dmg: { body: 18, head: 27 },
+      pattern: [[0.4, -6], [-0.5, -5.5], [0.6, -5], [-0.4, -5], [0.5, -4.5], [-0.5, -4.5], [0.4, -4], [-0.4, -4], [0.3, -4], [-0.3, -4], [0.3, -3.5], [-0.3, -3.5]] },
   };
 
   /* ---------- drills ---------- */
   const DRILLS = {
-    shootout: { name: "Shootout", desc: "Waves of armed bandits take cover and shoot back. Move, crouch behind the barricade, survive.", stat: "Wave", tip: "WASD move · C / Ctrl crouch behind the barricade · headshots kill in one hit", hero: true },
+    shootout: { name: "Shootout", desc: "Waves of armed bandits take cover and shoot back. Move, crouch behind the barricade, survive.", stat: "Wave", tip: "WASD move · C / Ctrl crouch behind the barricade · headshots deal 1.5x damage", hero: true },
     spray:  { name: "Spray Control", desc: "Hold fire on the board and pull down against the recoil. Scored on how tight your group stays.", stat: "Group", tip: "Aim at the dot, hold fire, pull your mouse DOWN (and slightly left) as the gun climbs." },
     flick:  { name: "Flick", desc: "Three targets at a time. Snap and shoot each one as fast as you can.", stat: "Avg kill", tip: "Look at the target first, then click. Speed comes from accuracy." },
     track:  { name: "Strafe Track", desc: "An enemy strafes left-right like in a real fight. Keep the crosshair on him.", stat: "On target", tip: "Follow his chest smoothly. Don't chase: anticipate the direction change." },
@@ -284,7 +299,7 @@
   function renderDrills() {
     $("drills").innerHTML = Object.entries(DRILLS).map(([k, d]) => {
       const pb = store.get(`pb:${k}:${$("sWeapon").value}`, null);
-      return `<button class="drill ${k === drill ? "on" : ""} ${d.hero ? "hero" : ""}" data-k="${k}">${d.hero ? '<span class="tag">GAME MODE</span>' : ""}<b>${d.name}</b><small>${d.desc}</small>${pb ? `<div class="pb">Best: ${pb.score.toLocaleString()}</div>` : ""}</button>`;
+      return `<button class="drill ${k === drill ? "on" : ""} ${d.hero ? "hero" : ""}" data-k="${k}">${d.hero ? '<span class="tag">COMPETITIVE</span>' : ""}<b>${d.name}</b><small>${d.desc}</small>${pb ? `<div class="pb">Best: ${pb.score.toLocaleString()}</div>` : ""}</button>`;
     }).join("");
   }
   $("drills").addEventListener("click", e => {
@@ -293,7 +308,7 @@
   });
 
   /* ---------- settings (saved) ---------- */
-  const FIELDS = ["sWeapon", "sHip", "sAds", "sAim", "sDpi", "sScale", "sFov", "sDist", "sLen", "sCross", "sAlerts", "sAlertPop"];
+  const FIELDS = ["sWeapon", "sHip", "sAds", "sAim", "sDpi", "sScale", "sFov", "sDist", "sLen", "sCross", "sAlerts", "sAlertPop", "sSize", "sMark"];
   FIELDS.forEach(id => { const v = store.get("set:" + id, null); if (v != null) $(id).value = v; });
   const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v > 0 ? v : d; };
   // degrees per mouse count: alpha used camX += count * sens * 2.2 px, and 1 px = PX degrees
@@ -758,7 +773,7 @@
 
   /* ================= GAME STATE ================= */
   const S = {
-    playing: false, locked: false, yaw: 0, pitch: 0, rYaw: 0, rPitch: 0, firing: false, ads: false,
+    playing: false, locked: false, yaw: 0, pitch: 0, rYaw: 0, rPitch: 0, firing: false, ads: false, bloom: 0,
     ammo: 30, reloading: false, reloadT: 0, lastShot: 0, shotIndex: 0, sprayHits: [], time: 0, length: 60,
     shots: 0, hits: 0, heads: 0, score: 0, kills: 0, onT: 0, totT: 0, ttk: [], react: [], groups: [],
   };
@@ -766,11 +781,14 @@
   let targets = [];       // { obj, kind, born, hp, ... }
   let enemy = null, peek = null;
   const DIST = () => num("sDist", 20);
+  // target size: orbs grow a lot, people a bit less (so they still look human)
+  const SIZE = () => ({ normal: 1, large: 1.45, huge: 1.9 })[$("sSize").value] || 1.45;
+  const ES = () => 1 + (SIZE() - 1) * 0.7;
 
   function clearTargets() { targets.forEach(t => targetsGroup.remove(t.obj)); targets = []; if (enemy) targetsGroup.remove(enemy.obj); enemy = null; if (peek) targetsGroup.remove(peek.obj); peek = null; targetsGroup.remove(board); }
   function spawnOrb() {
     const d = DIST(), yaw = rand(-32, 32) * DEG, pit = rand(-6, 14) * DEG;
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22 * Math.max(1, d / 20), 20, 14), orbMat); m.userData.kind = "orb";
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22 * Math.max(1, d / 20) * SIZE(), 20, 14), orbMat); m.userData.kind = "orb";
     m.position.set(Math.sin(yaw) * d, 1.62 + Math.tan(pit) * d, -Math.cos(yaw) * d);
     targetsGroup.add(m); targets.push({ obj: m, born: performance.now() });
   }
@@ -780,10 +798,10 @@
     const d = DIST();
     if (drill === "spray") { board.position.set(0, 1.62, -d); board.scale.setScalar(Math.max(1, d / 20)); targetsGroup.add(board); }
     if (drill === "flick") for (let i = 0; i < 3; i++) spawnOrb();
-    if (drill === "track") { const g = makeEnemy(); g.position.set(0, 0, -d); targetsGroup.add(g); enemy = { obj: g, dir: 1, v: 4.2, hp: 100, nextFlip: 0 }; }
+    if (drill === "track") { const g = makeEnemy(); g.scale.setScalar(ES()); g.position.set(0, 0, -d); targetsGroup.add(g); enemy = { obj: g, dir: 1, v: 4.2, hp: 100, nextFlip: 0 }; }
     if (drill === "peek") {
-      const g = makeEnemy(); g.visible = false; targetsGroup.add(g);
-      const cover = crate(0, -d + 0.2, 1.4); cover.scale.set(1.4, 1.35, 1); cover.position.y = 0.95; cover.userData.kind = "cover"; targetsGroup.add(cover);
+      const g = makeEnemy(); g.scale.setScalar(ES()); g.visible = false; targetsGroup.add(g);
+      const cover = crate(0, -d + 0.2, 1.4); cover.scale.set(1.4 * ES(), 1.35 * ES(), 1); cover.position.y = 0.95 * ES(); cover.userData.kind = "cover"; targetsGroup.add(cover);
       peek = { obj: g, cover, state: "wait", t: performance.now() + rand(900, 1800), show: 750, side: 1 };
     }
   }
@@ -843,7 +861,8 @@
     if (now - S.lastShot < 60000 / w.rpm) return;
     S.lastShot = now; S.ammo--; S.shots++;
     // bullet goes where the (recoil-kicked) view points, plus a small random spread
-    const spread = (S.ads ? w.ads : w.hip) * PX * DEG * 0.5;
+    const spread = (S.ads ? w.ads : w.hip) * PX * DEG * 0.5 * (1 + S.bloom * 1.6);
+    S.bloom = Math.min(1.6, S.bloom + (w.bloom || 0.2));
     const dir = new THREE.Vector3(rand(-1, 1) * spread, rand(-1, 1) * spread, -1).normalize().applyQuaternion(camera.quaternion);
     ray.set(camera.getWorldPosition(new THREE.Vector3()), dir);
     const hit = ray.intersectObjects([targetsGroup, backWall, ground, ...scene.children.filter(o => o.geometry && o.geometry.type === "BoxGeometry")], true)[0];
@@ -952,6 +971,38 @@
       d.el.style.opacity = Math.min(1, d.life * 2.5);
     }
   }
+  // ---------- enemy markers (red ⊕ + label, like ROB RUN) ----------
+  const mkPool = Array.from({ length: 8 }, () => { const d = document.createElement("div"); d.className = "mk"; d.innerHTML = "<i></i><span></span>"; $("markers").appendChild(d); return d; });
+  const mkV = new THREE.Vector3(), headV = new THREE.Vector3();
+  function updateMarkers() {
+    const list = [];
+    if (S.playing && $("sMark").value !== "off") {
+      if (SH.on) for (const e of SH.alive) if (e.state !== "hide" || e.rig.position.y > -0.35) list.push([e.g, "BANDIT"]);
+      if (enemy) list.push([enemy.obj, "STRAFER"]);
+      if (peek && peek.obj.visible) list.push([peek.obj, "ENEMY"]);
+    }
+    const w = innerWidth, h = innerHeight;
+    mkPool.forEach((d, i) => {
+      const it = list[i];
+      if (!it) { if (d.style.opacity !== "0") d.style.opacity = 0; return; }
+      it[0].getWorldPosition(headV); const sc = it[0].scale.x;
+      mkV.set(headV.x, headV.y + 2.25 * sc, headV.z).project(camera);
+      if (mkV.z > 1 || Math.abs(mkV.x) > 1.1 || Math.abs(mkV.y) > 1.1) { d.style.opacity = 0; return; }
+      const dist = Math.round(headV.distanceTo(camera.position));
+      d.style.transform = `translate(${(mkV.x * 0.5 + 0.5) * w}px, ${(-mkV.y * 0.5 + 0.5) * h}px) translate(-50%, -100%)`;
+      d.style.opacity = 1;
+      const txt = `${it[1]} · ${dist}M`; const sp = d.lastChild; if (sp.textContent !== txt) sp.textContent = txt;
+    });
+  }
+  // ---------- red arc pointing at whoever shot you ----------
+  let arcT = null;
+  function hitDirection(from) {
+    if (!from) return;
+    const dx = from.x - camera.position.x, dz = from.z - camera.position.z;
+    const rel = Math.atan2(-dx, -dz) - S.yaw;                     // 0 = straight ahead
+    const el = $("dirArc"); el.style.transform = `rotate(${-rel}rad)`; el.style.opacity = 1;
+    clearTimeout(arcT); arcT = setTimeout(() => { el.style.opacity = 0; }, 900);
+  }
   // ---------- kill feed ----------
   function feed(html) {
     const f = $("feed"), el = document.createElement("div"); el.className = "fd"; el.innerHTML = html; f.prepend(el);
@@ -1021,15 +1072,16 @@
   const SH = {
     on: false, wave: 0, toSpawn: 0, alive: [], dead: [], covers: [], hp: 100, lastDmg: 0, breakT: 0, eye: 1.62, crouch: false, spawnT: 0, props: [], killsWave: 0,
     setup() {
-      this.clear(); this.on = true; this.wave = 0; this.hp = 100; this.breakT = 0.8; this.eye = 1.62;
+      this.clear(); this.on = true; this.wave = 0; this.hp = 100; this.breakT = 0.8; this.eye = 1.62; this.es = ES();
       // player barricade (crouch behind it) + barrels
       const bar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.05, 0.5), concreteMat); bar.position.set(0, 0.525, -1.9); bar.userData.kind = "cover";
       targetsGroup.add(bar); this.props.push(bar);
       // enemy cover: crates spread over the yard
-      const spots = [[-8, -11], [-3, -13], [3, -12], [8, -14], [-10, -18], [-1, -19], [6, -20], [11, -23], [-6, -24], [2, -27]];
+      const spots = [[-7, -8], [-2.5, -9.5], [3, -8.5], [7.5, -10], [-9, -12.5], [-1, -13], [5.5, -13.5], [10, -15.5], [-5.5, -16], [2, -17.5]];   // close range, like real ROB RUN fights
       this.covers = spots.map(([x, z], i) => {
-        const c = crate(x, z, 1.25); c.userData.kind = "cover"; targetsGroup.add(c); this.props.push(c);
-        if (i % 3 === 0) { const c2 = crate(x + 1.25, z, 1.25); c2.userData.kind = "cover"; targetsGroup.add(c2); this.props.push(c2); }
+        const cs = 1.25 * this.es;
+        const c = crate(x, z, cs); c.userData.kind = "cover"; targetsGroup.add(c); this.props.push(c);
+        if (i % 3 === 0) { const c2 = crate(x + cs, z, cs); c2.userData.kind = "cover"; targetsGroup.add(c2); this.props.push(c2); }
         return { x, z, used: false };
       });
       camera.position.set(0, 1.62, 0.6);
@@ -1044,16 +1096,16 @@
     },
     nextWave() {
       this.wave++; this.killsWave = 0;
-      this.toSpawn = 3 + this.wave * 2; this.spawnT = 0.1;
+      this.toSpawn = 2 + this.wave * 2; this.spawnT = 0.1;
       flashText(`WAVE ${this.wave}`); sfx("siren");
       feed(`<b>WAVE ${this.wave}</b> · ${this.toSpawn} bandits incoming`);
     },
     spawn() {
       const free = this.covers.filter(c => !c.used); if (!free.length) return;
       const cv = free[(Math.random() * free.length) | 0]; cv.used = true;
-      const b = makeBandit((Math.random() * 3) | 0);
+      const b = makeBandit((Math.random() * 3) | 0); b.g.scale.setScalar(this.es);
       const fromX = rand(-14, 14);
-      b.g.position.set(fromX, 0, -40); targetsGroup.add(b.g);
+      b.g.position.set(fromX, 0, -30); targetsGroup.add(b.g);
       const lvl = this.wave;
       this.alive.push(Object.assign(b, { cover: cv, state: "run", t: 0, hp: 100, side: Math.random() < 0.5 ? -1 : 1, burst: 0, flinch: 0,
         speed: rand(4.6, 5.6) + lvl * 0.12, acc: Math.min(0.62, 0.26 + lvl * 0.035), aimTime: Math.max(0.42, 0.95 - lvl * 0.05) }));
@@ -1062,7 +1114,7 @@
     covered() { return this.crouch && Math.abs(camera.position.x) < 2.9 && camera.position.z > -1.9; },
     hurt(dmg, from) {
       if (S.godTest) return;
-      this.hp -= dmg; this.lastDmg = performance.now();
+      this.hp -= dmg; this.lastDmg = performance.now(); hitDirection(from);
       $("hurt").style.opacity = Math.min(0.85, 0.35 + (100 - this.hp) / 140);
       S.rPitch += rand(0.004, 0.01); S.rYaw += rand(-0.008, 0.008);
       sfx("hurt"); this.hpUI();
@@ -1084,7 +1136,7 @@
         e.state = "dead"; e.t = 0; e.cover.used = false; e.glow.material.opacity = 0;
         this.alive = this.alive.filter(x => x !== e); this.dead.push(e);
         bloodPool(e.g.position.x, e.g.position.z);
-      } else if (e.state === "hide" || e.state === "aim") { e.state = "hide"; e.t = 0; }   // hit: duck back into cover
+      } else if (e.state === "aim" && Math.random() < 0.5) { e.state = "hide"; e.t = 0; }   // hit while aiming: sometimes ducks back
     },
     update(dt, now) {
       if (!this.on) return;
@@ -1117,7 +1169,7 @@
       for (const e of this.alive) {
         e.t += dt;
         e.flinch = Math.max(0, e.flinch - dt * 6); e.rig.rotation.x = -e.flinch * 0.25;
-        const home = new THREE.Vector3(e.cover.x, 0, e.cover.z - 0.85);
+        const home = new THREE.Vector3(e.cover.x, 0, e.cover.z - 0.85 * this.es);
         if (e.state === "run") {
           const d = home.clone().sub(e.g.position); d.y = 0; const dist = d.length();
           if (dist < 0.15) { e.state = "hide"; e.t = 0; }
@@ -1137,7 +1189,7 @@
           }
         }
         if (e.state === "aim" || e.state === "fire") {
-          const peekPos = new THREE.Vector3(e.cover.x + e.side * 1.0, 0, e.cover.z - 0.85);
+          const peekPos = new THREE.Vector3(e.cover.x + e.side * 1.0 * this.es, 0, e.cover.z - 0.85 * this.es);
           e.g.position.lerp(peekPos, Math.min(1, dt * 9)); e.rig.position.y += (0 - e.rig.position.y) * Math.min(1, dt * 12);
           e.glow.material.opacity = e.state === "aim" ? Math.min(0.9, e.t / e.aimTime) * (0.6 + 0.4 * Math.sin(now / 40)) : e.glow.material.opacity * 0.85;
           if (e.state === "aim" && e.t > e.aimTime) { e.state = "fire"; e.t = 0; e.burst = 3; e.nextShot = 0; }
@@ -1221,7 +1273,7 @@
     $("results").hidden = false;
   }
   function verdict(acc) {
-    if (drill === "shootout") { const hs = S.hits ? S.heads / S.hits : 0; return SH.wave <= 2 ? "Stay crouched behind the barricade between peeks; only stand up when you have a target." : hs < 0.25 ? "You survive well. Aim for heads: one headshot kills, body shots need three." : "Great fight. Push for a higher wave; enemies get faster and more accurate each wave."; }
+    if (drill === "shootout") { const hs = S.hits ? S.heads / S.hits : 0; return SH.wave <= 2 ? "Stay crouched behind the barricade between peeks; only stand up when you have a target." : hs < 0.25 ? "You survive well. Aim for heads: they take 1.5x damage, so fights end faster." : "Great fight. Push for a higher wave; enemies get faster and more accurate each wave."; }
     if (drill === "spray") { const g = avg(S.groups); if (g == null) return "Hold the trigger for a full spray (5+ shots) to get a group score."; return g * 100 < 25 ? "Tight spray. Your pull-down matches the pattern well, now try a longer distance." : g * 100 < 50 ? "Decent control. The gun still climbs late in the spray: pull down harder after ~15 shots." : "The spray is getting away from you. Pull down from the very first shots and ease off the last third."; }
     if (drill === "flick") { const t = avg(S.ttk); return acc < 60 ? "You're clicking before you're on target. Slow down a little; accuracy first, speed follows." : t && t > 700 ? "Accurate but slow. Try to snap straight to the target in one motion." : "Fast and accurate flicks. Try the Long distance next."; }
     if (drill === "track") { const p = S.totT ? S.onT / S.totT : 0; return p < 0.4 ? "You lose him on direction changes. Watch his body, not the crosshair, and react to the strafe." : p < 0.65 ? "Good tracking. Aim for the chest and keep it steady during the stop-start." : "Excellent tracking. Switch to Far distance or the Pistol for a challenge."; }
@@ -1339,7 +1391,9 @@
     gunLight.intensity = Math.max(0, gunLight.intensity - dt * 40);
 
     if (S.playing) SH.update(dt, now);
-    updateDmg(dt);
+    updateDmg(dt); updateMarkers();
+    S.bloom = Math.max(0, S.bloom - dt * (drillWeapon().auto ? 2.2 : 3.4));
+    const gap = 5 + S.bloom * 14; if (Math.abs(gap - (S._gap || 0)) > 0.3) { S._gap = gap; $("cross").style.setProperty("--g", `${gap.toFixed(1)}px`); }
     $("cross").classList.toggle("ads", S.ads && $("sWeapon").value === "kl545");
     // drills
     if (S.playing && enemy) {
@@ -1357,7 +1411,7 @@
       const p = peek, d = DIST();
       if (p.state === "wait" && now > p.t) {
         p.side = Math.random() < 0.5 ? -1 : 1;
-        p.obj.position.set(p.side * 1.05, 0, -d - 0.4); p.obj.visible = true; p.obj.lookAt(camera.position.x, 0, camera.position.z);
+        p.obj.position.set(p.side * 1.05 * ES(), 0, -d - 0.4); p.obj.visible = true; p.obj.lookAt(camera.position.x, 0, camera.position.z);
         p.state = "show"; p.shownAt = now; p.t = now + p.show;
       } else if (p.state === "show" && now > p.t) { p.state = "hide"; p.t = now; flashText("Too slow"); }
       else if (p.state === "hide") { p.obj.visible = false; p.state = "wait"; p.t = now + rand(800, 2200); }
