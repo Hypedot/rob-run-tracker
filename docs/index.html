@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Yellowtail&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
   <title>Hyped — ROB RUN Live Server Tracker & Wipe Schedule</title>
   <meta name="description" content="Track live ROB RUN server occupancy, fresh EU & EC/NA wipes, server drop timers, and Federal Raid schedules in real time." />
 
@@ -32,6 +35,11 @@
     "url": "https://hyped-rob-run-tracker.pages.dev/"
   }
   </script>
+  <meta name="theme-color" content="#0c0907">
+  <!-- Install as app (PWA) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ROB RUN Tracker">
   <style>
     :root {
       --surface: #131823; --border: #232c3d;
@@ -116,6 +124,7 @@
       font-size: 0.88rem; font-weight: 600; text-decoration: none;
       transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
+    [hidden] { display: none !important; }   /* hidden attribute always wins over display rules */
     .btn-trainer:hover {
       background: rgba(16, 185, 129, 0.26); color: #fff;
       transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
@@ -249,12 +258,6 @@
     .copy-id:active { transform: scale(0.96); }
     .empty-state { text-align: center; padding: 40px 16px; color: var(--muted); }
     footer { margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem; }
-
-    /* ---------- Static SEO summary (readable by crawlers before JS runs) ---------- */
-    .seo-summary { margin: 22px auto 0; max-width: 760px; padding-top: 18px; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
-    .seo-summary h2 { margin-bottom: 8px; color: var(--text); font-size: 0.86rem; font-weight: 600; letter-spacing: 0.02em; }
-    .seo-summary p + p { margin-top: 8px; }
-    .seo-summary strong { color: var(--text); font-weight: 600; }
  
     /* ---------- Occupancy signal bars (0 = empty, 1 = low/medium, 2 = high) ---------- */
     .occ { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -297,8 +300,12 @@
       box-shadow: inset 0 0 0 1px rgba(var(--c), 0.9), 0 0 26px -4px rgba(var(--c), 0.7); animation: neon 1.4s ease-in-out infinite;
     }
     .radar-item.quiet, .radar-item.learning { --c: 139, 148, 158; }
-    .radar-item.scheduled { --c: 56, 189, 248; }
-    .radar-badge { display: inline-block; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.02em; color: #7dd3fc; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); }
+    .radar-item.late { --c: 234, 179, 8; }
+    .radar-win { font-size: 0.74rem; color: var(--text); font-variant-numeric: tabular-nums; }
+    .radar-win b { color: rgb(var(--c)); }
+    .radar-conf { display: inline-flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--muted); }
+    .radar-conf i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .radar-conf.high i { background: var(--green); } .radar-conf.medium i { background: var(--yellow); } .radar-conf.low i { background: #f97316; }
     .radar-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .radar-top .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
     .radar-chip { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; color: rgb(var(--c)); background: rgba(var(--c), 0.14); border: 1px solid rgba(var(--c), 0.4); }
@@ -309,12 +316,6 @@
     .radar-bars i { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: rgba(var(--c), 0.35); }
     .radar-bars i.now { background: rgb(var(--c)); box-shadow: 0 0 8px rgba(var(--c), 0.8); }
     .radar-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.6rem; }
-    .radar-window { color: var(--text); font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .radar-conf { font-weight: 800; }
-    .radar-conf.high { color: var(--green); }
-    .radar-conf.medium { color: var(--yellow); }
-    .radar-conf.low { color: #fb923c; }
-    .radar-cal { color: var(--text); font-variant-numeric: tabular-nums; }
     @media (max-width: 1040px) { .radar-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 560px) { .radar-grid { grid-template-columns: 1fr; } }
     @media (max-width: 1040px) { .best-grid, .cards { grid-template-columns: repeat(2, 1fr); } }
@@ -323,6 +324,304 @@
       .search-box { max-width: 100%; margin-left: 0; min-width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+
+    /* =====================================================================
+       VISUAL LAYER v5: "HEIST NIGHT" (ROB RUN theme)
+       Desert town after dark · police lights · caution tape · wanted-poster type.
+       All artwork is original SVG/CSS. No ids / data-* / JS hooks changed.
+       ===================================================================== */
+    :root {
+      --ink: #0c0907; --ink-2: #14100c; --panel: rgba(22, 17, 13, 0.82); --panel-2: rgba(30, 23, 17, 0.94);
+      --line: rgba(232, 214, 180, 0.09); --line-2: rgba(232, 214, 180, 0.16);
+      --text: #f2e8d8; --muted: #a8977f; --dim: #6b5d4b;
+      --sig: 255, 138, 42;       /* sunset orange - primary */
+      --amber: 255, 196, 58;     /* caution yellow */
+      --hot: 255, 64, 64;        /* siren red */
+      --cool: 77, 163, 255;      /* siren blue */
+      --cash: 72, 214, 120;      /* cash green */
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+      --display: 'Anton', 'Oswald', Impact, sans-serif;
+      --cond: 'Oswald', 'Inter', sans-serif;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html { scroll-behavior: smooth; }
+    body { background: var(--ink); color: var(--text); padding: 0 16px 56px; overflow-x: hidden; }
+    ::selection { background: rgba(var(--sig), 0.35); }
+
+    /* Background: warm dusk glow + film grain + faint halftone (static = zero CPU) */
+    body::before {
+      inset: 0; animation: none;
+      background-image: radial-gradient(rgba(232,214,180,0.07) 1px, transparent 1.2px);
+      background-size: 6px 6px;
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 70% 0%, #000 10%, transparent 70%);
+              mask-image: radial-gradient(ellipse 80% 60% at 70% 0%, #000 10%, transparent 70%);
+    }
+    body::after {
+      inset: 0; animation: none; opacity: 1;
+      background:
+        radial-gradient(1100px 620px at 70% -10%, rgba(var(--sig), 0.16), transparent 70%),
+        radial-gradient(800px 600px at -15% 40%, rgba(120, 40, 90, 0.10), transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .container { max-width: 1240px; }
+    #refreshProgressBar { background: linear-gradient(90deg, rgb(var(--hot)), rgb(var(--sig)), rgb(var(--amber))) !important; height: 2px !important; box-shadow: 0 0 12px rgba(var(--sig), 0.8); }
+
+    /* Panel: warm gunmetal + hairline + stencil corner marks + cursor flashlight */
+    .radar-item, .best-item, .card, .table-wrap, .status-banner, .hstat {
+      --bc: rgba(var(--c, var(--sig)), 0.6); --bl: 9px;
+      background:
+        radial-gradient(280px circle at var(--mx, -999px) var(--my, -999px), rgba(255, 220, 160, 0.07), transparent 65%),
+        linear-gradient(var(--bc), var(--bc)) top left / var(--bl) 2px no-repeat,
+        linear-gradient(var(--bc), var(--bc)) top left / 2px var(--bl) no-repeat,
+        linear-gradient(var(--bc), var(--bc)) bottom right / var(--bl) 2px no-repeat,
+        linear-gradient(var(--bc), var(--bc)) bottom right / 2px var(--bl) no-repeat,
+        linear-gradient(180deg, rgba(255, 230, 190, 0.035), transparent 40%),
+        var(--panel);
+      border: 1px solid var(--line); border-radius: 6px;
+      box-shadow: 0 1px 0 rgba(255, 235, 200, 0.05) inset, 0 28px 50px -26px rgba(0, 0, 0, 0.95);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+
+    /* ---------- Top bar ---------- */
+    header {
+      position: sticky; top: 0; z-index: 50; margin: 0 calc(50% - 50vw) 0; padding: 12px max(16px, calc(50vw - 620px));
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(rgba(12, 9, 7, 0.94), rgba(12, 9, 7, 0.78));
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    }
+    .brand h1 { font: 400 1.55rem/1 var(--display); letter-spacing: 0.06em; text-shadow: none; gap: 10px; color: var(--text); }
+    .logo-mark { width: 30px; height: 30px; flex: none; }
+    .logo-mark circle { fill: none; stroke: rgba(var(--sig), 0.5); stroke-width: 1.5; }
+    .logo-mark .logo-sweep { fill: rgba(var(--sig), 0.4); transform-origin: 20px 20px; animation: spin 3s linear infinite; }
+    .logo-mark .logo-blip { fill: rgb(var(--hot)); stroke: none; animation: blip 3s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes blip { 0%, 8% { opacity: 1; } 40%, 100% { opacity: 0.15; } }
+    .tag { font: 600 0.66rem var(--cond); letter-spacing: 0.16em; text-transform: uppercase; border-radius: 2px; padding: 3px 8px;
+      background: rgb(var(--amber)); color: #1a1208; border: 0; }
+    .brand p { font: 0.74rem var(--mono); color: var(--muted); margin-top: 4px; }
+    .btn-discord, .btn-trainer { border-radius: 4px; font: 600 0.86rem var(--cond); letter-spacing: 0.06em; text-transform: uppercase; padding: 9px 15px; }
+    .btn-trainer { background: rgba(255, 235, 200, 0.04); border-color: var(--line-2); color: var(--text); }
+    .btn-trainer:hover { background: rgba(var(--sig), 0.12); border-color: rgba(var(--sig), 0.6); box-shadow: 0 10px 30px -10px rgba(var(--sig), 0.6); }
+
+    /* ---------- HERO: dusk sky, desert town silhouette, police lights ---------- */
+    .hero-band {
+      position: relative; margin: 0 calc(50% - 50vw); padding: 0 max(16px, calc(50vw - 620px)); overflow: hidden;
+      background: linear-gradient(180deg, #0c0907 0%, #1d1018 38%, #4a1d1c 66%, #a0441d 86%, #d9772b 100%);
+      border-bottom: 1px solid rgba(var(--sig), 0.35);
+    }
+    .hero-band::before {   /* stars */
+      content: ""; position: absolute; inset: 0 0 45% 0; pointer-events: none; opacity: 0.7;
+      background-image: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 27% 8%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 43% 22%, #fff, transparent), radial-gradient(1px 1px at 58% 6%, #fff, transparent),
+        radial-gradient(1px 1px at 71% 16%, #fff, transparent), radial-gradient(1.5px 1.5px at 86% 9%, #fff, transparent),
+        radial-gradient(1px 1px at 93% 26%, #fff, transparent), radial-gradient(1px 1px at 5% 32%, #fff, transparent),
+        radial-gradient(1px 1px at 36% 34%, #fff, transparent), radial-gradient(1px 1px at 79% 30%, #fff, transparent);
+    }
+    .sirens { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+    .sirens i { position: absolute; bottom: 4%; width: 46vw; height: 46vw; max-width: 640px; max-height: 640px; border-radius: 50%; filter: blur(70px); opacity: 0; }
+    .sirens .r { left: -8%; background: rgb(var(--hot)); animation: sirenA 2.4s ease-in-out infinite; }
+    .sirens .b { right: -8%; background: rgb(var(--cool)); animation: sirenA 2.4s ease-in-out 1.2s infinite; }
+    @keyframes sirenA { 0%, 100% { opacity: 0.06; } 20% { opacity: 0.34; } 45% { opacity: 0.08; } }
+    .skyline { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 46%; min-height: 180px; pointer-events: none; }
+    .skyline .far { fill: #3a1a1a; } .skyline .mid { fill: #22110f; } .skyline .near { fill: #0c0907; }
+    .skyline .win { fill: #ffbf5e; opacity: 0.9; animation: flick 6s steps(1) infinite; }
+    .skyline .win:nth-of-type(3n) { animation-delay: 2s; } .skyline .win:nth-of-type(4n) { animation-delay: 4s; opacity: 0.6; }
+    @keyframes flick { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.35; } }
+
+    .status-banner { position: relative; z-index: 2; margin: 18px 0 0; padding: 10px 16px; font: 500 0.78rem var(--mono); }
+    .status-banner #maintText { font: 600 0.86rem var(--cond); letter-spacing: 0.1em; text-transform: uppercase; }
+    .status-banner::after { background: linear-gradient(90deg, transparent, rgba(var(--sig), 0.10), transparent); }
+    .status-meta { gap: 22px; }
+    .manual-banner { position: relative; z-index: 2; border-radius: 6px !important; font-family: var(--mono); font-size: 0.8rem; }
+
+    .hero {
+      position: relative; z-index: 2; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: center;
+      padding: 40px 0 170px; animation: rise 0.8s var(--ease) both;
+    }
+    .eyebrow { display: inline-flex; align-items: center; gap: 10px; font: 600 0.78rem var(--cond); letter-spacing: 0.24em; text-transform: uppercase; color: rgb(var(--amber)); }
+    .eyebrow-dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--hot)); box-shadow: 0 0 0 0 rgba(var(--hot), 0.7); animation: beacon 1.6s infinite; }
+    @keyframes beacon { 70% { box-shadow: 0 0 0 10px rgba(var(--hot), 0); } 100% { box-shadow: 0 0 0 0 rgba(var(--hot), 0); } }
+    .hero-title {
+      margin: 16px 0 18px; font: 400 clamp(2.8rem, 5.6vw, 4.8rem)/0.92 var(--display); letter-spacing: 0.005em; text-transform: uppercase;
+      color: var(--text); text-shadow: 0 2px 0 rgba(0,0,0,0.4), 0 18px 50px rgba(0, 0, 0, 0.6);
+    }
+    .hero-title em { font-style: normal; color: rgb(var(--sig)); text-shadow: 0 0 46px rgba(var(--sig), 0.45); }
+    .hero-sub { max-width: 520px; color: #d8c8b0; font-size: 1.04rem; line-height: 1.6; }
+    .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 28px; max-width: 580px; }
+    .hstat { display: flex; flex-direction: column; gap: 6px; padding: 14px 14px 12px; min-width: 0; --c: var(--sig); }
+    .hstat-k { font: 600 0.68rem var(--cond); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+    .hstat-v { font: 800 1.6rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hstat-s { font: 0.68rem var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hstat.hot { --c: var(--amber); }
+    .hstat.hot .hstat-v { color: rgb(var(--amber)); text-shadow: 0 0 24px rgba(var(--amber), 0.45); }
+    .term { margin-top: 18px; font: 0.78rem var(--mono); color: #c9b79c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .term-p { color: rgb(var(--sig)); }
+    .term-c { display: inline-block; width: 7px; height: 13px; margin-left: 3px; vertical-align: -2px; background: rgb(var(--sig)); animation: caret 1s steps(1) infinite; }
+    @keyframes caret { 50% { opacity: 0; } }
+
+    /* ---------- Lenny's-style motel neon sign (replaces the board) ---------- */
+    .motel { position: relative; min-width: 0; padding: 26px 26px 20px; border-radius: 10px;
+      background:
+        linear-gradient(rgba(10, 7, 6, 0.55), rgba(10, 7, 6, 0.75)),
+        repeating-linear-gradient(0deg, transparent 0 22px, rgba(0, 0, 0, 0.35) 22px 24px),
+        repeating-linear-gradient(90deg, transparent 0 46px, rgba(0, 0, 0, 0.28) 46px 48px),
+        #2a1712;   /* dark brick wall */
+      border: 1px solid rgba(255, 235, 200, 0.08);
+      box-shadow: 0 40px 90px -24px rgba(0, 0, 0, 0.95), inset 0 0 80px rgba(0, 0, 0, 0.6); }
+    .motel-sign { text-align: center; padding: 6px 0 18px; border-bottom: 1px solid rgba(255, 235, 200, 0.08); }
+    .neon-top { font: 400 clamp(1.4rem, 2.6vw, 1.9rem)/1 var(--display); letter-spacing: 0.32em; padding-left: 0.32em; color: #fff4dc;
+      text-shadow: 0 0 4px #fff, 0 0 12px rgb(var(--amber)), 0 0 28px rgba(var(--amber), 0.8), 0 0 50px rgba(var(--sig), 0.6); }
+    .neon-vac { display: inline-flex; align-items: baseline; gap: 12px; margin-top: 8px; font: 400 clamp(2.6rem, 5vw, 3.6rem)/1.1 'Yellowtail', cursive; }
+    .neon-vac .no, .neon-vac .vac { color: #fff0f6; transition: opacity 0.3s, text-shadow 0.3s; }
+    .neon-vac .vac { text-shadow: 0 0 4px #fff, 0 0 12px #ff4fa3, 0 0 30px #ff4fa3, 0 0 60px rgba(255, 79, 163, 0.7); animation: buzz 7s infinite; }
+    .neon-vac .no { text-shadow: 0 0 4px #fff, 0 0 12px rgb(var(--hot)), 0 0 30px rgb(var(--hot)); }
+    .neon-vac .off { color: rgba(255, 235, 220, 0.14); text-shadow: none; animation: none; }
+    @keyframes buzz { 0%, 18%, 20%, 54%, 56%, 100% { opacity: 1; } 19%, 55% { opacity: 0.35; } }
+    .vac-count { margin-top: 6px; font: 600 0.78rem var(--cond); letter-spacing: 0.18em; text-transform: uppercase; color: #d9c7ab; }
+    .vac-count b { color: #7dffb0; text-shadow: 0 0 10px rgba(125, 255, 176, 0.7); font-weight: 600; }
+    .neon-rows { display: grid; gap: 2px; margin-top: 10px; }
+    .nrow { --k: rgb(var(--sig)); display: grid; grid-template-columns: auto minmax(12px, 1fr) auto; align-items: baseline; gap: 0 10px; padding: 10px 2px; transition: background-color 0.6s; border-radius: 4px; }
+    .nrow.hit { background: rgba(var(--amber), 0.16); }
+    .n-mode { font: 600 0.92rem var(--cond); letter-spacing: 0.08em; text-transform: uppercase; color: #eadbc2; white-space: nowrap; }
+    .n-mode i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--k); box-shadow: 0 0 8px var(--k); vertical-align: 1px; }
+    .n-dots { border-bottom: 2px dotted rgba(255, 235, 200, 0.18); transform: translateY(-5px); }
+    .n-eta { font: 800 1.7rem/1 var(--mono); font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap;
+      text-shadow: 0 0 4px rgba(255, 255, 255, 0.8), 0 0 14px var(--k), 0 0 30px var(--k); }
+    .n-sub { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; font: 0.74rem var(--mono); color: #b9a68a; min-width: 0; }
+    .n-sub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .n-sub b { color: #f2e8d8; font-weight: 600; }
+    .nrow.overdue .n-eta, .nrow.imminent .n-eta { --k: rgb(var(--hot)); animation: buzz 3s infinite; }
+    .nrow.soon .n-eta { --k: rgb(var(--amber)); }
+    .nrow.learning .n-eta, .nrow.quiet .n-eta { color: #8d7c66; text-shadow: none; }
+    .motel-foot { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 235, 200, 0.08); font: 0.7rem var(--mono); color: #a8977f; text-align: center; }
+
+    /* ---------- Police lineup height chart behind the headline ---------- */
+    .hero-copy { position: relative; isolation: isolate; }
+    .lineup { position: absolute; inset: -10px -20px -10px -10px; z-index: -1; pointer-events: none; opacity: 0.9;
+      background: repeating-linear-gradient(180deg, rgba(255, 235, 200, 0.14) 0 1px, transparent 1px 22px), repeating-linear-gradient(180deg, rgba(255, 235, 200, 0.22) 0 2px, transparent 2px 110px);
+      -webkit-mask-image: linear-gradient(90deg, #000, rgba(0,0,0,0.5) 60%, transparent);
+              mask-image: linear-gradient(90deg, #000, rgba(0,0,0,0.5) 60%, transparent); }
+    .lineup span { position: absolute; left: 0; font: 600 0.62rem var(--mono); color: rgba(255, 235, 200, 0.6); transform: translateY(-50%); }
+    .hero-sign { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 3px; background: #f2e8d8; color: #15100a;
+      font: 600 0.72rem var(--mono); letter-spacing: 0.08em; transform: rotate(-1.5deg); box-shadow: 0 8px 20px -6px rgba(0,0,0,0.7); }
+
+    /* ---------- Caution-tape ticker: live latest drops ---------- */
+    .tape-wrap { position: relative; z-index: 3; margin: -34px calc(50% - 50vw) -12px; padding: 12px 0; overflow: hidden; }
+    .tape { margin: 0 -40px; transform: rotate(-1.2deg); overflow: hidden;
+      background: repeating-linear-gradient(-45deg, rgb(var(--amber)) 0 22px, #15100a 22px 44px);
+      padding: 5px 0; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.8); }
+    .tape-inner { background: rgb(var(--amber)); color: #15100a; display: flex; width: max-content; animation: tape 48s linear infinite; }
+    .tape-inner span { padding: 7px 26px; font: 400 1.02rem/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+    .tape-inner span b { font-weight: 400; color: #b3200f; }
+    .tape:hover .tape-inner { animation-play-state: paused; }
+    @keyframes tape { to { transform: translateX(-50%); } }
+
+    /* ---------- Section heads: case files ---------- */
+    .sec-head { display: flex; align-items: center; gap: 16px; margin: 52px 0 16px; }
+    .sec-n { flex: none; font: 600 0.72rem var(--cond); letter-spacing: 0.18em; color: rgb(var(--hot)); padding: 4px 9px; border: 2px solid rgba(var(--hot), 0.75);
+      border-radius: 3px; transform: rotate(-3deg); text-transform: uppercase; }
+    .sec-n::before { content: "Case "; }
+    .sec-t { font: 400 clamp(1.6rem, 3vw, 2.2rem)/1 var(--display); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+    .sec-line { flex: 1; height: 2px; min-width: 20px; background: repeating-linear-gradient(90deg, var(--line-2) 0 10px, transparent 10px 16px); }
+    .sec-meta { font: 0.7rem var(--mono); color: var(--muted); white-space: nowrap; }
+    .radar-section, .best-section { margin-bottom: 0; }
+
+    /* ---------- Drop Radar cards ---------- */
+    .radar-grid { gap: 12px; }
+    .radar-item { --c: var(--sig); padding: 16px 18px 14px; transition: transform 0.35s var(--ease), border-color 0.3s; }
+    .radar-item:hover { transform: translateY(-3px); border-color: rgba(var(--c), 0.4); }
+    .radar-item.late { --c: var(--amber); }
+    .radar-item.scheduled { --c: var(--cool); }
+    .radar-item.imminent, .radar-item.overdue { --c: var(--hot); }
+    .radar-item.imminent { animation: alarm 1.2s ease-in-out infinite; }
+    @keyframes alarm { 50% { box-shadow: 0 0 0 1px rgba(var(--hot), 0.6), 0 0 34px -6px rgba(var(--hot), 0.8), 0 0 60px -20px rgba(var(--cool), 0.8); } }
+    .radar-item.quiet, .radar-item.learning { --c: 168, 151, 127; }
+    .radar-item::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 6px 6px 0 0; background: rgb(var(--c)); opacity: 0.85; }
+    .radar-eta { font: 800 2.2rem/1 var(--mono); letter-spacing: -0.02em; text-shadow: 0 0 28px rgba(var(--c), 0.45); }
+    .radar-chip { border-radius: 2px; font: 600 0.66rem var(--cond); letter-spacing: 0.14em; }
+    .radar-conf, .radar-win { font-family: var(--mono); }
+    .radar-sub { font-size: 0.74rem; color: var(--muted); }
+    .radar-bars { height: 38px; gap: 3px; }
+    .radar-bars i { border-radius: 1px; }
+    .radar-axis { font: 0.6rem var(--mono); }
+    #dropWatchBanner { border-radius: 6px !important; margin-bottom: 12px; }
+
+    /* ---------- Best servers: "targets" ---------- */
+    .best-item { --c: var(--cool); padding: 16px 18px; }
+    .best-item.ec { --c: var(--hot); }
+    .best-item::before { border-radius: 6px; opacity: 0.22; }
+    .best-item:hover { transform: translateY(-4px); }
+    .best-item-name { font: 400 1.5rem/1.05 var(--display); letter-spacing: 0.03em; text-transform: uppercase; }
+
+    /* ---------- Stat cards ---------- */
+    .cards { gap: 12px; margin-bottom: 16px; }
+    .card { --c: var(--cool); padding: 14px 16px; overflow: hidden; }
+    .ec-accent { --c: var(--hot); }
+    .card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: rgb(var(--c)); opacity: 0.4; transition: opacity 0.3s, box-shadow 0.3s; }
+    .card.active::before, .card:hover::before { opacity: 1; box-shadow: 0 0 16px rgb(var(--c)); }
+    .card .label { font: 600 0.68rem var(--cond); letter-spacing: 0.16em; }
+    .card .count { font: 400 2.5rem/1 var(--display); letter-spacing: 0.02em; }
+    .card:hover { border-color: rgba(var(--c), 0.45); }
+
+    /* ---------- Controls ---------- */
+    .pill { border-radius: 4px; font: 500 0.8rem var(--cond); letter-spacing: 0.06em; text-transform: uppercase; background: rgba(255, 235, 200, 0.03); border-color: var(--line-2); padding: 8px 12px; }
+    .pill:hover { box-shadow: none; border-color: rgba(var(--sig), 0.55); transform: none; }
+    .pill.active { background: rgba(var(--sig), 0.16); border-color: rgba(var(--sig), 0.7); color: #ffd2a8; box-shadow: 0 0 20px -6px rgba(var(--sig), 0.7); }
+    .search-box input { border-radius: 4px; font: 0.84rem var(--mono); background: rgba(255, 235, 200, 0.03); border-color: var(--line-2); padding: 9px 12px; color: var(--text); }
+    .search-box input:focus { border-color: rgba(var(--sig), 0.7); box-shadow: 0 0 0 3px rgba(var(--sig), 0.15); }
+
+    /* ---------- Table ---------- */
+    .table-wrap { overflow: auto; max-height: 72vh; }
+    th { position: sticky; top: 0; z-index: 1; font: 600 0.7rem var(--cond); letter-spacing: 0.16em; background: var(--panel-2); color: var(--muted); }
+    th, td { border-bottom-color: var(--line); }
+    tbody tr { transition: background-color .15s; }
+    tbody tr:hover { background: linear-gradient(90deg, rgba(var(--sig), 0.10), transparent 60%); }
+    tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 rgb(var(--sig)); }
+    td strong { font: 600 1rem var(--cond); letter-spacing: 0.03em; text-transform: uppercase; }
+    td[data-wipe] { font: 0.82rem var(--mono); color: #cdbba0; }
+    .badge { border-radius: 3px; font: 600 0.7rem var(--cond); letter-spacing: 0.08em; text-transform: uppercase; }
+    .badge-eu { background: rgba(var(--cool), 0.12); color: #8cc4ff; box-shadow: inset 0 0 0 1px rgba(var(--cool), 0.3); }
+    .badge-ec { background: rgba(var(--hot), 0.12); color: #ff8f8f; box-shadow: inset 0 0 0 1px rgba(var(--hot), 0.3); }
+    .copy-id { border-radius: 3px; font-size: 0.8rem; }
+    .copy-id:hover { border-color: rgba(var(--sig), 0.7); color: rgb(var(--sig)); }
+    tr.flash { animation: flash5 2s var(--ease); }
+    @keyframes flash5 { from { background: rgba(var(--amber), 0.32); box-shadow: inset 3px 0 0 rgb(var(--amber)); } }
+    .toast { border-radius: 6px; font: 0.82rem var(--mono); border-color: rgba(var(--sig), 0.5); }
+    .seo-summary { margin: 56px auto 0; max-width: 760px; text-align: center; color: var(--muted); font-size: 0.84rem; line-height: 1.65; }
+    .seo-summary h2 { margin-bottom: 10px; font: 400 1.3rem var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
+    .seo-summary p + p { margin-top: 8px; }
+    .seo-summary strong { color: var(--text); font-weight: 600; }
+    footer { margin-top: 32px; padding-top: 18px; border-top: 2px dashed var(--line-2); font: 0.72rem var(--mono); color: var(--muted); }
+    footer a { color: rgb(var(--sig)); }
+
+    /* ---------- Scroll reveal ---------- */
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; gap: 26px; padding: 24px 0 150px; }
+      .sec-meta { display: none; }
+    }
+    @media (max-width: 560px) {
+      header { position: static; }
+      .hero-stats { grid-template-columns: 1fr 1fr; }
+      .hero-stats .hstat.hot { grid-column: 1 / -1; }
+      .hstat-v { font-size: 1.35rem; }
+      .n-eta { font-size: 1.45rem; }
+      .motel { padding: 20px 16px 16px; }
+      .n-sub { flex-direction: column; gap: 2px; }
+      .table-wrap { max-height: none; }
+      .tape-inner span { font-size: 0.9rem; padding: 6px 18px; }
+      .sec-line { display: none; }
+      .sec-t { white-space: normal; }
+      .sirens i { width: 90vw; height: 90vw; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; }
+      .tape-inner, .sirens i, .skyline .win, .radar-item.imminent { animation: none !important; }
+      .sirens i { opacity: 0.15; }
+    }
   </style>
 </head>
 <body>
@@ -330,15 +629,38 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>HYPED <span class="tag">ROB RUN Live Tracker</span></h1>
+        <h1><svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle cx="20" cy="20" r="11"/><circle cx="20" cy="20" r="4"/><path class="logo-sweep" d="M20 20 L20 2 A18 18 0 0 1 35.6 11 Z"/><circle class="logo-blip" cx="29" cy="12" r="2.2"/></svg>HYPED <span class="tag">ROB RUN Live Tracker</span></h1>
         <p>Real-time EU &amp; EC/NA open server monitor, occupancy &amp; uptime</p>
       </div>
       <div class="header-actions">
         <a class="btn-trainer" href="./aim-trainer.html">🎯 Aim Trainer <span style="background:rgba(234,179,8,0.2);color:#facc15;border:1px solid rgba(234,179,8,0.45);font-size:0.68rem;padding:1px 6px;border-radius:999px;font-weight:800;">ALPHA</span></a>
+        <button id="installBtn" class="btn-trainer" hidden style="cursor:pointer;font:inherit">📲 Install App</button>
         <a class="btn-discord" href="https://discord.gg/8EQ28EBR2U" target="_blank" rel="noopener">Join Hyped Discord</a>
       </div>
     </header>
  
+    <!-- ===== HERO BAND: dusk sky, police lights, desert town (original art) ===== -->
+    <div class="hero-band">
+      <div class="sirens" aria-hidden="true"><i class="r"></i><i class="b"></i></div>
+      <svg class="skyline" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path class="far" d="M0 200 L90 170 L150 176 L210 138 L300 138 L330 160 L420 150 L470 120 L560 120 L600 150 L700 160 L760 132 L880 132 L930 168 L1010 158 L1060 126 L1150 126 L1190 156 L1290 150 L1340 118 L1440 118 L1440 320 L0 320Z"/>
+        <path class="mid" d="M0 262 L140 262 L140 250 L190 250 L190 222 L262 222 L262 262 L300 262 L300 240 L318 240 L318 186 L310 186 L330 162 L350 186 L342 186 L342 240 L380 240 L380 204 L440 204 L440 262 L500 262 L500 236 L560 236 L560 262 L620 262 L620 214 L700 214 L700 262 L760 262 L760 196 L766 196 L766 150 L814 150 L814 196 L820 196 L820 262 L850 262 L850 212 L910 212 L910 262 L960 262 L960 246 L1000 246 L1000 226 L1090 226 L1090 262 L1140 262 L1140 214 L1250 214 L1250 262 L1310 262 L1310 230 L1370 230 L1370 262 L1440 262 L1440 320 L0 320Z"/>
+        <!-- water tower -->
+        <path class="mid" d="M756 150 L824 150 L816 120 L764 120Z M772 120 L790 100 L808 120Z"/>
+        <!-- saguaros + palms -->
+        <path class="near" d="M70 300 L70 228 Q70 218 78 218 Q86 218 86 228 L86 300Z M58 258 L58 240 Q58 234 64 234 Q70 234 70 240 L70 262Z M86 250 L92 250 L92 236 Q92 230 98 230 Q104 230 104 236 L104 262 L86 262Z"/>
+        <path class="near" d="M1262 300 L1258 214 L1266 214 L1270 300Z M1262 214 Q1230 204 1214 222 Q1240 206 1262 214 Q1250 186 1226 182 Q1258 186 1266 212 Q1282 186 1308 190 Q1284 194 1270 214 Q1300 208 1318 226 Q1292 208 1266 214Z"/>
+        <path class="near" d="M576 300 L574 236 L580 236 L584 300Z M577 236 Q556 228 544 242 Q562 230 577 236 Q570 214 552 210 Q576 214 581 234 Q594 214 612 218 Q594 222 583 236 Q604 232 616 246 Q598 234 578 236Z"/>
+        <!-- power poles -->
+        <path class="near" d="M450 300 L450 196 L454 196 L454 300Z M436 204 L468 204 L468 208 L436 208Z M990 300 L990 190 L994 190 L994 300Z M976 198 L1008 198 L1008 202 L976 202Z"/>
+        <path d="M452 206 Q720 250 992 200" stroke="#0c0907" stroke-width="1.4" fill="none"/>
+        <!-- ground + parked cruiser with light bar -->
+        <path class="near" d="M0 284 Q360 270 720 280 Q1080 290 1440 276 L1440 320 L0 320Z"/>
+        <path class="near" d="M860 282 L872 266 L906 262 L930 250 L976 250 L996 264 L1020 268 L1024 282Z"/>
+        <rect x="944" y="244" width="9" height="5" fill="rgb(255,64,64)"><animate attributeName="opacity" values="1;.2;1" dur="1.2s" repeatCount="indefinite"/></rect>
+        <rect x="954" y="244" width="9" height="5" fill="rgb(77,163,255)"><animate attributeName="opacity" values=".2;1;.2" dur="1.2s" repeatCount="indefinite"/></rect>
+        <rect class="win" x="214" y="232" width="7" height="9"/><rect class="win" x="232" y="232" width="7" height="9"/><rect class="win" x="398" y="214" width="7" height="9"/><rect class="win" x="398" y="234" width="7" height="9"/><rect class="win" x="418" y="214" width="7" height="9"/><rect class="win" x="640" y="226" width="7" height="9"/><rect class="win" x="660" y="226" width="7" height="9"/><rect class="win" x="682" y="226" width="7" height="9"/><rect class="win" x="868" y="222" width="7" height="9"/><rect class="win" x="886" y="222" width="7" height="9"/><rect class="win" x="1052" y="236" width="7" height="9"/><rect class="win" x="1068" y="236" width="7" height="9"/><rect class="win" x="1196" y="226" width="7" height="9"/><rect class="win" x="1214" y="226" width="7" height="9"/><rect class="win" x="1230" y="226" width="7" height="9"/><rect class="win" x="520" y="244" width="7" height="9"/><rect class="win" x="1330" y="240" width="7" height="9"/>
+      </svg>
     <div id="statusBanner" class="status-banner">
       <div><span class="status-dot"></span><strong id="maintText">Loading server status...</strong></div>
       <div class="status-meta">
@@ -352,22 +674,50 @@
       <div style="font-size: 0.82rem; opacity: 0.85;">Updated <span id="manualTime">—</span></div>
     </div>
  
-    <div id="bestServerSection" class="best-section" hidden>
-      <div class="best-header">⚡ Best Servers to Join Right Now (Lowest Pop &amp; Freshest Wipe)</div>
-      <div id="bestServerGrid" class="best-grid"></div>
+    
+    <!-- ===== HERO: headline + next-servers board ===== -->
+    <section class="hero" aria-label="Live overview">
+      <div class="hero-copy">
+        <div class="lineup" aria-hidden="true"><span style="top:8%">6'6</span><span style="top:26%">6'0</span><span style="top:44%">5'6</span><span style="top:62%">5'0</span><span style="top:80%">4'6</span></div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span>Looty Bay · live server intel</div>
+        <h2 class="hero-title">Fresh out of prison?<br>Find a <em>fresh</em> server.</h2>
+        <p class="hero-sub">Every open ROB RUN server across EU &amp; NA, live. Know when the next one drops, grab an empty lobby before the crews move in, and get pinged on Discord or your phone the second it opens.</p>
+        <div class="hero-stats">
+          <div class="hstat"><span class="hstat-k">Open servers</span><span class="hstat-v" id="heroOpen">—</span></div>
+          <div class="hstat"><span class="hstat-k">Players in-game</span><span class="hstat-v" id="heroPlayers">—</span></div>
+          <div class="hstat hot"><span class="hstat-k">Next drop</span><span class="hstat-v" id="heroNext">—</span><span class="hstat-s" id="heroNextMode">calibrating…</span></div>
+        </div>
+        <div class="hero-sign">Mask on. Server picked. Go.</div>
+        <div class="term" aria-live="off"><span class="term-p">&gt;</span> <span id="heroTerm">booting signal…</span><span class="term-c"></span></div>
+      </div>
+      <!-- Motel neon sign: VACANCY when empty servers exist, NO VACANCY when none -->
+      <div class="motel" aria-label="Empty servers and next server drops">
+        <div class="motel-sign">
+          <div class="neon-top">SERVERS</div>
+          <div class="neon-vac" id="vacSign"><span class="no off">NO</span><span class="vac">Vacancy</span></div>
+          <div class="vac-count" id="vacCount">checking rooms…</div>
+        </div>
+        <div id="boardRows" class="neon-rows"></div>
+        <div class="motel-foot">Next server drops · predicted by Drop Radar · <span id="scopeClock">--:--:--</span></div>
+      </div>
+    </section>
     </div>
+    <!-- Caution tape: live ticker of the newest server drops -->
+    <div class="tape-wrap"><div class="tape" aria-label="Latest server drops"><div class="tape-inner" id="tapeInner"><span>Scanning for new servers ★</span></div></div></div>
+    <section id="radarSection" class="radar-section" hidden>
+      <div class="sec-head"><span class="sec-n">01</span><h2 class="sec-t">Next Drops</h2><span class="sec-line"></span><span class="sec-meta">conditional ETA · learns every real drop · 7d memory</span></div>
     <div id="dropWatchBanner" class="manual-banner updating" style="display:none; border-color: rgba(249, 115, 22, 0.65); background: rgba(249, 115, 22, 0.14); color: #fdba74;">
       <div><strong>⏳ SERVER DROP INCOMING:</strong> <span id="dropWatchText"></span></div>
-      <div style="font-size: 0.82rem; opacity: 0.85;">Last 5 servers at High Capacity</div>
-    </div>    
-    <section id="radarSection" class="radar-section" hidden>
-      <div class="radar-header">
-        <h2>🎯 Drop Radar — Next Server Predictions</h2>
-        <span>Learned from every real drop (last 7 days) · bars = when servers usually drop (your local time)</span>
-      </div>
+      <div style="font-size: 0.82rem; opacity: 0.85;">Newest 5 servers at High Capacity</div>
+    </div>
       <div id="radarGrid" class="radar-grid"></div>
     </section>
+    <div id="bestServerSection" class="best-section" hidden>
+      <div class="sec-head"><span class="sec-n">02</span><h2 class="sec-t">Easy Scores Right Now</h2><span class="sec-line"></span><span class="sec-meta">lowest pop · freshest wipe · tap ID to copy</span></div>
+      <div id="bestServerGrid" class="best-grid"></div>
+    </div>
  
+    <div class="sec-head"><span class="sec-n">03</span><h2 class="sec-t">The Lineup</h2><span class="sec-line"></span><span class="sec-meta">auto-refresh 30s · click a card to filter</span></div>
     <div class="cards">
       <div class="card eu-accent" data-endpoint="eu_first_timers" role="button" tabindex="0" aria-pressed="false">
         <div class="label">EU (First-Timers)</div>
@@ -400,8 +750,8 @@
         <button class="pill" data-occ="low">Empty / Low Only</button>
       </div>
       <div class="filter-group" id="timeFilters">
-        <button class="pill" data-time="fresh">🆕 Fresh (&lt; 2h)</button>
-        <button class="pill" data-time="soon">⏳ Wiping Soon (&lt; 6h)</button>
+        <button class="pill" data-time="fresh">🆕 Fresh wipe (&lt; 2h)</button>
+        <button class="pill" data-time="soon">🚔 Federal Raid soon (&lt; 6h)</button>
       </div>
       <div class="filter-group">
         <button class="pill" id="pingToggle" aria-pressed="false">🔔 Ping: Off</button>
@@ -428,10 +778,6 @@
       </table>
     </div>
  
-    <footer>
-      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a>
-    </footer>
-
     <section class="seo-summary" aria-labelledby="seoSummaryTitle">
       <h2 id="seoSummaryTitle">About the Hyped ROB RUN Live Server Tracker</h2>
       <p>
@@ -449,6 +795,11 @@
         countdown timers, and alerts for when the next server is likely to open, so you never miss a fresh start.
       </p>
     </section>
+
+    <footer>
+      Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a><br>
+      Fan-made tool. Not affiliated with or endorsed by Kefir or ROB RUN.
+    </footer>
   </div>
  
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -517,7 +868,6 @@
     const state = { endpoint: "all", occ: "all", time: "", q: "" };
     let servers = [], seen = null, flashKeys = new Set(), loading = false;
     let lastUpdatedTs = 0;   // data.updated_at from the Worker; drives the live-ticking "Last data change"
-    let lastFetchMs = 0;   // when loadStatus() last started; debounces visibilitychange
  
     /* ---------- Toast ---------- */
     let toastTimer;
@@ -606,152 +956,340 @@
       el._raf = requestAnimationFrame(step);
     }
  
-    /* ---------- Drop Radar ---------- */
-    let radar = null;
-    const RADAR_STATUS = {
-      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet"
+    /* ---------- Drop Radar: reads the worker's forecast (raw_eta / raw_lo / raw_hi) and re-derives status every second ---------- */
+    let radar = null, radarSig = "";
+    const WAVE_LABEL = "17:00 UTC";   // DAY is declared above
+    const RADAR_STATUS = { learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet" };
+    const CONF_TEXT = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
+    // Same grace rule as the Worker: statistical forecasts get max(15 min, one typical gap), others 15 min
+    const graceFor = r => (r.source === "stat" ? Math.max(900, r.typical_gap || 0) : 900);
+    const fmtGap = sec => {
+      if (!sec) return "?";
+      const tm = Math.round(sec / 60), h = tm / 60 | 0, m = tm % 60;
+      return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
     };
-    const WAVE_LABEL = "17:00 UTC";
-    const clock = s => {
-      s = Math.max(0, Math.floor(s));
-      const p = v => String(v).padStart(2, "0");
-      return s >= 3600 ? `${s / 3600 | 0}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}` : `${p(s / 60 | 0)}:${p(s % 60)}`;
-    };
+    // The Worker's wave_eta can be a few minutes stale; roll it forward if it has already passed
+    function nextWave(r) {
+      if (!r.wave_eta) return null;
+      let w = r.wave_eta; const now = nowSec();
+      while (w + 1800 < now) w += DAY;
+      return w;
+    }
+    function sourceText(r) {
+      if (r.source === "wave") return `Daily wave (${WAVE_LABEL})`;
+      if (r.source === "grid" && r.schedule?.period) return `Every ${fmtGap(r.schedule.period)} cycle`;
+      if (r.typical_gap) return `Every ~${fmtGap(r.typical_gap)}`;
+      return null;
+    }
+    function liveRadar(r) {
+      const now = nowSec(), eta = r.raw_eta ?? r.next_eta;
+      let status;
+      if (["learning", "imminent", "quiet"].includes(r.status)) status = r.status;
+      else if (!eta) status = "quiet";
+      else {
+        const hi = r.raw_hi ?? eta;
+        status = now <= hi ? "on_track" : now <= hi + graceFor(r) ? "overdue" : "quiet";
+      }
+      const live = status === "on_track" || status === "imminent";
+      return {
+        status, eta,
+        from: live ? (r.raw_lo ?? r.window_lo) : null,
+        to: live ? (r.raw_hi ?? r.window_hi) : null,
+        // never show "high" on a missed forecast: overdue -> low, quiet/learning -> none
+        confidence: status === "learning" || status === "quiet" ? null : status === "overdue" ? "low" : r.confidence,
+      };
+    }
     const untilText = ts => {
       const d = Math.max(0, ts - nowSec());
       if (d < 60) return d > 0 ? `${d}s` : "now";
       const h = d / 3600 | 0, m = d % 3600 / 60 | 0;
       return h ? `${h}h ${m}m` : `${m}m`;
     };
-    const localClock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    // 14400 -> "4h", 2520 -> "42m", 5400 -> "1h 30m"
-    const fmtGap = sec => {
-      if (!sec) return "?";
-      const tm = Math.round(sec / 60), h = tm / 60 | 0, m = tm % 60;
-      return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+    const clock = s => {
+      s = Math.max(0, Math.floor(s));
+      const p = v => String(v).padStart(2, "0");
+      return s >= 3600 ? `${s / 3600 | 0}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}` : `${p(s / 60 | 0)}:${p(s % 60)}`;
     };
-    // Same grace rule as the Worker: statistical forecasts get max(15 min, one typical gap), others 15 min
-    const graceFor = r => (r.source === "stat" ? Math.max(900, r.typical_gap || 0) : 900);
-    // The Worker's wave_eta can be a few minutes stale; roll it forward if it has already passed
-    function nextWave(r) {
-      if (!r.wave_eta) return null;
-      let w = r.wave_eta;
-      const now = nowSec();
-      while (w + 1800 < now) w += DAY;
-      return w;
+    // Window as minutes from now ("in 1–4 min"), since a few-minute window shows the same clock minute twice
+    function winText(st) {
+      const now = nowSec(), a = Math.max(0, Math.floor((st.from - now) / 60)), b = Math.max(1, Math.ceil((st.to - now) / 60));
+      if (!st.from || !st.to) return "";
+      return a === 0 ? `within ${b} min` : `in ${a}–${b} min`;
     }
-    // Status is re-derived every second from the RAW (unclamped) forecast, so a card can never get stuck
-    // between refreshes: on_track -> overdue (past raw_hi) -> quiet (past the grace period).
-    function liveStatus(r) {
-      if (!r) return "learning";
-      if (r.status === "learning" || r.status === "imminent" || r.status === "quiet") return r.status;
-      const eta = r.raw_eta ?? r.next_eta;
-      if (!eta) return "quiet";
-      const hi = r.raw_hi ?? eta, now = nowSec();
-      if (now <= hi) return "on_track";
-      return now <= hi + graceFor(r) ? "overdue" : "quiet";
-    }
-    function etaText(r) {
-      const st = liveStatus(r), now = nowSec();
-      const eta = r.raw_eta ?? r.next_eta;
-      if (st === "learning") return "—";
-      if (st === "quiet") return "💤";
-      if (st === "overdue") return "ANY SEC";
-      if (st === "imminent") return eta && eta > now ? clock(eta - now) : "ANY SEC";
-      return eta && eta > now ? clock(eta - now) : "DUE NOW"; // on_track, inside the window but past the middle
-    }
-    // What produced the ETA (never "Collecting data…")
-    function sourceText(r) {
-      if (r.source === "wave") return `📅 Daily wave (${WAVE_LABEL})`;
-      if (r.source === "grid" && r.schedule?.period) return `📐 Every ${fmtGap(r.schedule.period)} cycle`;
-      if (r.typical_gap) return `Every ~${fmtGap(r.typical_gap)}`;
-      return null;
-    }
-    // Confidence indicator + self-scoring calibration (calibration only once 5+ drops were scored)
-    function confRow(r) {
-      const conf = ["high", "medium", "low"].includes(r.confidence) ? r.confidence : "low";
-      const c = r.calibration;
-      const cal = c && c.n >= 5 && c.mae != null
-        ? ` · <span class="radar-cal">last ${c.n}: ${c.hits} in window, ±${Math.max(1, Math.round(c.mae / 60))}m</span>`
-        : "";
-      return `<span class="radar-conf ${conf}">●</span> ${conf} confidence${cal}`;
-    }
-    function radarBody(r, st) {
-      if (st === "learning") {
-        return `Collecting data… <strong>${Math.min(r.samples || 0, 3)}</strong>/3 gaps logged`;
-      }
-      const eta = r.raw_eta ?? r.next_eta;
-      const lines = [];
-      if (st === "on_track") {
-        // raw window (unclamped), shown in the visitor's local time right under the countdown
-        const lo = r.raw_lo ?? r.window_lo, hi = r.raw_hi ?? r.window_hi;
-        if (lo && hi) lines.push(`<span class="radar-window">🕐 ${localClock(lo)} – ${localClock(hi)}</span>`);
-      } else if (st === "imminent") {
-        lines.push(`🔥 <strong>Capacity maxed</strong> — any moment`);
-      } else if (st === "overdue") {
-        lines.push(`⚠️ Was due <strong>${localClock(eta)}</strong> (<span data-ago="${eta}">…</span>) — any moment`);
-      } else { // quiet
-        const w = nextWave(r);
-        lines.push((r.last_drop ? `Last drop <strong data-ago="${r.last_drop}">…</strong>` : "No recent drops") +
-          (w ? ` · Daily wave in <strong data-until="${w}">…</strong>` : ""));
-      }
-      if (st !== "quiet") {
-        const bits = [sourceText(r), r.last_drop ? `last drop <strong data-ago="${r.last_drop}">…</strong>` : null].filter(Boolean);
-        if (bits.length) lines.push(bits.join(" · "));
-      }
-      if (r.last_drop) lines.push(`<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h`);
-      if (st !== "quiet") lines.push(confRow(r));
-      return lines.join("<br>");
+    function etaText(st) {
+      const d = (st.eta || 0) - nowSec();
+      if (st.status === "learning") return "—";
+      if (st.status === "quiet") return "💤";
+      if (st.status === "overdue") return "ANY MIN";
+      if (st.status === "imminent" && !(d > 0)) return "ANY SEC";
+      return d > 0 ? clock(d) : "DUE NOW";   // on track, inside the window but past the middle
     }
     function renderRadar() {
-      if (!radar) { $("radarSection").hidden = true; return; }
+      if (!radar) { $("radarSection").hidden = true; radarSig = ""; return; }
       $("radarSection").hidden = false;
-      // Rotate the UTC-hour histogram into the visitor's local time
-      const shift = Math.round(-new Date().getTimezoneOffset() / 60);
+      const shift = Math.round(-new Date().getTimezoneOffset() / 60);   // UTC histogram -> local time
       const curHour = new Date().getHours();
+      const sig = [];
       setHtml($("radarGrid"), Object.entries(ENDPOINTS).map(([k, m]) => {
         const r = radar[k];
         if (!r) return "";
-        const st = liveStatus(r);
-        // wave-driven forecasts keep the sky-blue accent
-        const cls = st === "on_track" && r.source === "wave" ? "on_track scheduled" : st;
+        const st = liveRadar(r);
+        sig.push(st.status, st.confidence, st.from, st.to);
         const local = Array.from({ length: 24 }, (_, h) => r.hourly_avg?.[((h - shift) % 24 + 24) % 24] || 0);
         const max = Math.max(...local, 0.1);
         const bars = local.map((v, h) =>
           `<i class="${h === curHour ? "now" : ""}" style="height:${Math.max(6, (v / max) * 100)}%" title="${String(h).padStart(2, "0")}:00 · ~${v} drops/day"></i>`).join("");
-        return `<div class="radar-item ${cls}" data-radar="${k}">
-          <div class="radar-top"><span class="badge ${m.cls}">${m.label}</span><span class="radar-chip">${RADAR_STATUS[st]}</span></div>
-          <div class="radar-eta" data-eta="${k}">${etaText(r)}</div>
-          <div class="radar-sub">${radarBody(r, st)}</div>
+        let body;
+        if (st.status === "learning") {
+          body = `<div class="radar-sub">Collecting data… <strong>${r.samples || 0}</strong>/3 gaps logged</div>`;
+        } else {
+          const win = st.from && st.to
+            ? `<div class="radar-win">Likely <b data-win="${k}">${winText(st)}</b></div>`
+            : st.status === "quiet" ? `<div class="radar-win">No drops for a while</div>`
+            : st.status === "overdue" ? `<div class="radar-win">Was due <b>${new Date(st.eta * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}</b> · any minute</div>`
+            : `<div class="radar-win">Any moment</div>`;
+          const c = r.calibration;
+          const acc = c && c.n >= 5 && c.mae != null ? `<br>🎯 last ${c.n}: <strong>${c.hits}</strong> in window · ±${Math.max(1, Math.round(c.mae / 60))}m` : "";
+          const w = st.status === "quiet" ? nextWave(r) : null;
+          const src = sourceText(r);
+          body = win + `<div class="radar-sub">${src ? `${esc(src)} · ` : ""}last drop <strong data-ago="${r.last_drop}">${rel(r.last_drop)}</strong>` +
+            (w ? `<br>Daily wave in <strong>${untilText(w)}</strong>` : "") +
+            `<br><strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h${acc}</div>`;
+        }
+        const conf = st.confidence ? `<span class="radar-conf ${st.confidence}"><i></i>${CONF_TEXT[st.confidence]}</span>` : "";
+        const scheduled = st.status === "on_track" && r.source === "wave" ? " scheduled" : "";
+        return `<div class="radar-item ${st.status}${scheduled}">
+          <div class="radar-top"><span class="badge ${m.cls}">${m.label}</span><span class="radar-chip">${RADAR_STATUS[st.status]}</span></div>
+          <div class="radar-eta" data-eta="${k}">${etaText(st)}</div>
+          ${conf}
+          ${body}
           <div class="radar-bars">${bars}</div>
           <div class="radar-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         </div>`;
       }).join(""));
-      tickDrop();
+      radarSig = sig.join("|");
     }
     function tickRadar() {
       if (!radar) return;
-      let statusChanged = false;
+      // Re-render only when a status / confidence / window changes; otherwise just tick the clocks
+      const sig = Object.keys(ENDPOINTS).filter(k => radar[k]).map(k => {
+        const st = liveRadar(radar[k]); return [st.status, st.confidence, st.from, st.to].join("|");
+      }).join("|");
+      if (sig !== radarSig) { renderRadar(); updateTitle(); return; }
       document.querySelectorAll("[data-eta]").forEach(el => {
-        const r = radar[el.dataset.eta];
-        const txt = etaText(r);
+        const txt = etaText(liveRadar(radar[el.dataset.eta]));
         if (el.textContent !== txt) el.textContent = txt;
-        if (!el.parentElement.classList.contains(liveStatus(r))) statusChanged = true;
+      });
+      document.querySelectorAll("[data-win]").forEach(el => {
+        const st = liveRadar(radar[el.dataset.win]);
+        const txt = st.from && st.to ? winText(st) : "";
+        if (el.textContent !== txt) el.textContent = txt;
       });
       document.querySelectorAll("[data-ago]").forEach(el => {
         const txt = rel(Number(el.dataset.ago));
         if (el.textContent !== txt) el.textContent = txt;
       });
-      document.querySelectorAll("[data-until]").forEach(el => {
-        const txt = untilText(Number(el.dataset.until));
-        if (el.textContent !== txt) el.textContent = txt;
-      });
-      if (statusChanged) renderRadar();
     }
- 
+
+    /* ---------- Live browser-tab title: "(2 Empty) Hyped — ROB RUN…" visible from a pinned tab ---------- */
+    const BASE_TITLE = document.title;
+    function updateTitle() {
+      const empty = servers.filter(s => s.occupancy === 0).length;
+      const hot = radar && Object.values(radar).some(r => r && liveRadar(r).status === "imminent");
+      const t = `${hot ? "🔥 " : ""}${empty ? `(${empty} Empty) ` : ""}${BASE_TITLE}`;
+      if (document.title !== t) document.title = t;
+    }
+
+
+    /* =====================================================================
+       VISUAL LAYER v4: hero scope, live stats, terminal, spotlight, reveal
+       Pure canvas + DOM, no libraries. Pauses when the tab is hidden.
+       ===================================================================== */
+    const MODE_COLORS = { eu_first_timers: "#4da3ff", eu_veterans: "#9fd2ff", ec_first_timers: "#ffc43a", ec_veterans: "#ff4d4d" };   // EU = police blue, NA = siren red/amber
+    const MODE_SHORT = { eu_first_timers: "EU·FT", eu_veterans: "EU·VET", ec_first_timers: "NA·FT", ec_veterans: "NA·VET" };
+    const SCOPE_RANGE = 900;   // outer ring = 15 minutes
+    let heroData = null;
+
+    // ---- number scramble ("decoding") when a hero stat changes ----
+    function scrambleTo(el, text) {
+      if (el._final === text) return;
+      el._final = text;
+      if (reduceMotion || el.textContent === "—") { el.textContent = text; return; }
+      const glyphs = "0123456789#%&@$▮";
+      let f = 0;
+      cancelAnimationFrame(el._scr);
+      const step = () => {
+        f++;
+        el.textContent = text.split("").map((ch, i) =>
+          /[0-9]/.test(ch) && i >= f / 2 ? glyphs[(Math.random() * glyphs.length) | 0] : ch).join("");
+        if (f / 2 < text.length) el._scr = requestAnimationFrame(step); else el.textContent = text;
+      };
+      step();
+    }
+
+    // ---- soonest predicted drop across all modes ----
+    function soonestDrop() {
+      if (!radar) return null;
+      let best = null;
+      for (const k of Object.keys(ENDPOINTS)) {
+        const r = radar[k];
+        if (!r) continue;
+        const st = liveRadar(r);
+        if (!st.eta || !["on_track", "late", "imminent"].includes(st.status)) continue;
+        if (!best || st.eta < best.st.eta) best = { k, st };
+      }
+      return best;
+    }
+
+    // caution-tape ticker: newest 8 servers, duplicated once for a seamless loop
+    function updateTape() {
+      const fresh = [...servers].filter(s => s.wipe_ts).sort((a, b) => b.wipe_ts - a.wipe_ts).slice(0, 8);
+      if (!fresh.length) return;
+      const items = fresh.map(s => {
+        const age = Math.max(0, nowSec() - (s.wipe_ts - WIPE_LEN));
+        return `<span>Fresh server <b>▸</b> ${esc(s.name || "ID-" + s.id)} · ${esc(ENDPOINTS[s.endpoint]?.label || "")} · ${age < 60 ? "just now" : rel(s.wipe_ts - WIPE_LEN)} ★</span>`;
+      }).join("");
+      setHtml($("tapeInner"), items + items);
+    }
+
+    function updateHero(data) {
+      heroData = data;
+      updateTape();
+      const open = Object.values(data.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+      scrambleTo($("heroOpen"), open.toLocaleString());
+      scrambleTo($("heroPlayers"), typeof data.online_players === "number" ? data.online_players.toLocaleString() : "—");
+      buildTerm();
+    }
+
+    /* ---------- Motel sign: vacancy + minimal neon countdowns (built once, updated in place) ---------- */
+    const boardLast = {};
+    function boardEta(st) {
+      if (st.status === "learning") return "…";
+      if (st.status === "quiet") return "quiet";
+      return etaText(st);   // "03:32", "ANY MIN", "ANY SEC"
+    }
+    function renderVacancy() {
+      const empty = servers.filter(s => s.occupancy === 0).length;
+      const [no, vac] = $("vacSign").children;
+      no.classList.toggle("off", empty > 0);
+      vac.classList.toggle("off", empty === 0);
+      const txt = empty ? `<b>${empty} empty server${empty === 1 ? "" : "s"}</b> right now` : "No empty servers right now";
+      if ($("vacCount").innerHTML !== txt) $("vacCount").innerHTML = txt;
+    }
+    function renderBoard() {
+      renderVacancy();
+      const rows = $("boardRows");
+      if (!rows.dataset.built) {
+        rows.innerHTML = Object.keys(ENDPOINTS).map(k => `<div class="nrow learning" data-k="${k}" style="--k:${MODE_COLORS[k]}">
+          <span class="n-mode"><i></i>${esc(ENDPOINTS[k].label)}</span><span class="n-dots"></span><span class="n-eta">…</span>
+          <div class="n-sub"><span class="n-msg"></span><span class="n-last"></span></div>
+        </div>`).join("");
+        rows.dataset.built = "1";
+      }
+      const now = nowSec();
+      for (const k of Object.keys(ENDPOINTS)) {
+        const row = rows.querySelector(`[data-k="${k}"]`), r = radar[k];
+        if (!row || !r) continue;
+        const st = liveRadar(r), left = st.eta ? st.eta - now : null;
+        let msg, cls = st.status;
+        if (st.status === "learning") msg = "learning…";
+        else if (st.status === "quiet") { const w = nextWave(r); msg = w ? `quiet · daily wave in <b>${untilText(w)}</b>` : "quiet right now"; }
+        else if (st.status === "overdue") msg = "<b>overdue</b> · any minute";
+        else if (st.status === "imminent" && !(left > 0)) msg = "<b>any second now</b>";
+        else {
+          msg = st.from && st.to ? `likely <b>${winText(st)}</b>` : "any moment";
+          if (left <= 60) cls += " soon";
+        }
+        const keep = row.classList.contains("hit") ? " hit" : "";
+        if (row.className !== `nrow ${cls}${keep}`) row.className = `nrow ${cls}${keep}`;
+        const eta = row.querySelector(".n-eta"), t = boardEta(st);
+        if (eta.textContent !== t) eta.textContent = t;
+        const m = row.querySelector(".n-msg");
+        if (m.innerHTML !== msg) m.innerHTML = msg;
+        const newest = servers.filter(s => s.endpoint === k && s.wipe_ts).sort((a, b) => b.wipe_ts - a.wipe_ts)[0];
+        if (newest) {
+          if (boardLast[k] !== undefined && boardLast[k] !== newest.id) { row.classList.add("hit"); setTimeout(() => row.classList.remove("hit"), 2600); }
+          boardLast[k] = newest.id;
+          const last = `last: <b>${esc(newest.name || "ID " + newest.id)}</b> · ${esc(rel(newest.wipe_ts - WIPE_LEN))}`;
+          const l = row.querySelector(".n-last");
+          if (l.innerHTML !== last) l.innerHTML = last;
+        }
+      }
+    }
+
+    function tickHero() {
+      const s = soonestDrop();
+      const v = $("heroNext"), m = $("heroNextMode");
+      if (s) {
+        const txt = etaText(s.st);
+        if (v.textContent !== txt) v.textContent = txt;
+        const sub = `${MODE_SHORT[s.k]} · ${s.st.confidence ? s.st.confidence + " confidence" : "estimate"}`;
+        if (m.textContent !== sub) m.textContent = sub;
+      } else if (radar) {
+        if (v.textContent !== "—") v.textContent = "—";
+        m.textContent = "radar calibrating…";
+      }
+      if (radar) renderBoard();
+      const c = $("scopeClock"), t = new Date().toLocaleTimeString([], { hour12: false });
+      if (c.textContent !== t) c.textContent = t;
+    }
+
+    // ---- terminal line: types out live facts, one after another ----
+    let termLines = [], termIdx = 0, termTimer = null;
+    function buildTerm() {
+      const d = heroData || {};
+      const open = Object.values(d.counts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+      const calibrated = radar ? Object.values(radar).filter(r => r && r.status !== "learning").length : 0;
+      const fresh = servers.filter(s => s.wipe_ts && nowSec() - (s.wipe_ts - WIPE_LEN) < 1800).length;
+      termLines = [
+        `scan ok · 4/4 endpoints · ${open.toLocaleString()} servers open`,
+        `drop radar · ${calibrated}/4 modes calibrated · conditional ETA engine`,
+        `${fresh} fresh server${fresh === 1 ? "" : "s"} opened in the last 30 min`,
+        typeof d.online_players === "number" ? `${d.online_players.toLocaleString()} players in-game` : `alerts armed · discord + ntfy`,
+      ];
+      if (!termTimer) nextTerm();
+    }
+    function nextTerm() {
+      const el = $("heroTerm");
+      const line = termLines[termIdx++ % termLines.length] || "";
+      if (reduceMotion) { el.textContent = line; termTimer = setTimeout(nextTerm, 4000); return; }
+      let i = 0;
+      const type = () => {
+        el.textContent = line.slice(0, ++i);
+        termTimer = setTimeout(i < line.length ? type : nextTerm, i < line.length ? 18 : 3800);
+      };
+      type();
+    }
+
+    // ---- board ticker: once per second, only while the tab is visible ----
+    setInterval(() => { if (!document.hidden) tickHero(); }, 1000);
+    tickHero();
+
+    // ---- cursor spotlight on HUD panels (one rAF-throttled listener for the whole page) ----
+    let spotPending = null;
+    addEventListener("pointermove", e => {
+      if (spotPending) { spotPending = e; return; }
+      spotPending = e;
+      requestAnimationFrame(() => {
+        const ev = spotPending; spotPending = null;
+        const el = ev.target.closest?.(".radar-item, .best-item, .card, .table-wrap, .hstat");
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${ev.clientX - r.left}px`);
+        el.style.setProperty("--my", `${ev.clientY - r.top}px`);
+      });
+    }, { passive: true });
+
+    // ---- scroll reveal ----
+    const revealEls = document.querySelectorAll(".sec-head, .radar-grid, .best-grid, .cards, .controls, .table-wrap");
+    if ("IntersectionObserver" in window && !reduceMotion) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+      revealEls.forEach(el => { el.classList.add("reveal"); io.observe(el); });
+    }
+
     /* ---------- 1-second clock: Drop Radar countdowns, "Last data change" and all wipe timers (display only) ---------- */
     function tickDrop() {
-      if (document.hidden) return;
+      if (document.hidden) { updateTitle(); return; }   // only the tab title matters while hidden
       if (lastUpdatedTs) $("updatedAt").textContent = updatedLabel();
       tickRadar();
  
@@ -804,11 +1342,10 @@
           <div class="best-item-name">${esc(b.name || `ID-${b.id}`)}</div>
           <div class="best-item-bottom">
             ${occHtml(b.occupancy)}
-            <span class="wipe">Uptime: <strong data-wipe="${b.wipe_ts || ""}">${b.wipe_ts ? "…" : "Unknown"}</strong></span>
+            <span class="wipe">Uptime: <strong data-wipe="${b.wipe_ts || ""}">${uptime(b.wipe_ts)}</strong></span>
           </div>
         </div>`;
       }).join(""));
-      tickDrop();
     }
  
     function renderTable() {
@@ -832,17 +1369,16 @@
           <td><span class="badge ${m.cls}">${m.label}</span></td>
           <td><button class="copy-id" data-copy="${esc(s.id)}">${esc(s.id)}</button></td>
           <td>${occHtml(s.occupancy)}</td>
-          <td data-wipe="${s.wipe_ts || ""}">${s.wipe_ts ? "…" : "Unknown"}</td>
+          <td data-wipe="${s.wipe_ts || ""}">${uptime(s.wipe_ts)}</td>
         </tr>`;
       }).join("") : `<tr><td colspan="5" class="empty-state">No open servers match your current filters.</td></tr>`);
-      tickDrop();
     }
  
     /* ---------- Data loading ---------- */
     async function loadStatus() {
+      lastFetchMs = Date.now();
       if (loading) return;
       loading = true;
-      lastFetchMs = Date.now();
       try {
         // ?ping=VISITOR_ID stays in the URL so the Worker keeps tracking visitors silently
         const res = await fetch(`${WORKER_URL}?ping=${VISITOR_ID}&t=${Date.now()}`, { signal: AbortSignal.timeout(10000) });
@@ -896,6 +1432,8 @@
  
         renderBest();
         renderTable();
+        updateTitle();
+        updateHero(data);
         flashKeys = new Set();
  
         // Only genuinely new servers (under 2h old) toast/ping, so data glitches don't spam alerts
@@ -985,15 +1523,32 @@
     // and the fetch can never drift apart or double-fire.
     const bar = $("refreshProgressBar");
     let barAnim, tickTimer;
+    let hiddenSkip = false;
+    let lastFetchMs = 0;   // when loadStatus() last started; debounces visibilitychange
     function tick() {
       clearTimeout(tickTimer);
       tickTimer = setTimeout(tick, REFRESH_MS);   // always re-arm first, even if this run is skipped below
+      // Background tab: keep refreshing every 2nd tick (60s) so the tab title stays live, at half the traffic
+      if (document.hidden && !pingOn && (hiddenSkip = !hiddenSkip)) return;
       barAnim?.cancel();
       barAnim = bar.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
                             { duration: REFRESH_MS, easing: "linear", fill: "forwards" });
       loadStatus();
     }
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastFetchMs > 10000) tick(); });
+    // Install-as-app support (service worker never caches live data, see sw.js)
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+    // "Install App" button: only shown when the browser says the site is installable (Chrome/Edge/Android)
+    let installEvt = null;
+    addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("installBtn").hidden = false; });
+    addEventListener("appinstalled", () => { $("installBtn").hidden = true; toast("✅ Installed! Find ROB RUN Tracker on your home screen / desktop"); });
+    $("installBtn").addEventListener("click", async () => {
+      if (!installEvt) return;
+      installEvt.prompt();
+      await installEvt.userChoice.catch(() => {});
+      installEvt = null;
+      $("installBtn").hidden = true;
+    });
     syncActiveCard();
     tick();
     tickDrop();
