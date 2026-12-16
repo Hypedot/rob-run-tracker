@@ -309,6 +309,12 @@
     .radar-bars i { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: rgba(var(--c), 0.35); }
     .radar-bars i.now { background: rgb(var(--c)); box-shadow: 0 0 8px rgba(var(--c), 0.8); }
     .radar-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.6rem; }
+    .radar-window { color: var(--text); font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .radar-conf { font-weight: 800; }
+    .radar-conf.high { color: var(--green); }
+    .radar-conf.medium { color: var(--yellow); }
+    .radar-conf.low { color: #fb923c; }
+    .radar-cal { color: var(--text); font-variant-numeric: tabular-nums; }
     @media (max-width: 1040px) { .radar-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 560px) { .radar-grid { grid-template-columns: 1fr; } }
     @media (max-width: 1040px) { .best-grid, .cards { grid-template-columns: repeat(2, 1fr); } }
@@ -603,8 +609,9 @@
     /* ---------- Drop Radar ---------- */
     let radar = null;
     const RADAR_STATUS = {
-      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet", scheduled: "Scheduled"
+      learning: "Learning", on_track: "On track", overdue: "Overdue", imminent: "Imminent", quiet: "Quiet"
     };
+    const WAVE_LABEL = "17:00 UTC";
     const clock = s => {
       s = Math.max(0, Math.floor(s));
       const p = v => String(v).padStart(2, "0");
@@ -617,21 +624,84 @@
       return h ? `${h}h ${m}m` : `${m}m`;
     };
     const localClock = ts => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    // Status can change between refreshes (on track -> overdue), so it is derived live from next_eta
-    function liveStatus(r) {
-      if (!r || r.status === "learning" || r.status === "imminent") return r?.status || "learning";
+    // 14400 -> "4h", 2520 -> "42m", 5400 -> "1h 30m"
+    const fmtGap = sec => {
+      if (!sec) return "?";
+      const tm = Math.round(sec / 60), h = tm / 60 | 0, m = tm % 60;
+      return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+    };
+    // Same grace rule as the Worker: statistical forecasts get max(15 min, one typical gap), others 15 min
+    const graceFor = r => (r.source === "stat" ? Math.max(900, r.typical_gap || 0) : 900);
+    // The Worker's wave_eta can be a few minutes stale; roll it forward if it has already passed
+    function nextWave(r) {
+      if (!r.wave_eta) return null;
+      let w = r.wave_eta;
       const now = nowSec();
-      if (r.status === "scheduled") return now <= r.next_eta + 15 ? "scheduled" : "overdue";
-      if (now <= r.next_eta) return "on_track";
-      return now - r.next_eta <= Math.max(2 * (r.typical_gap || 0), 900) ? "overdue" : "quiet";
+      while (w + 1800 < now) w += DAY;
+      return w;
+    }
+    // Status is re-derived every second from the RAW (unclamped) forecast, so a card can never get stuck
+    // between refreshes: on_track -> overdue (past raw_hi) -> quiet (past the grace period).
+    function liveStatus(r) {
+      if (!r) return "learning";
+      if (r.status === "learning" || r.status === "imminent" || r.status === "quiet") return r.status;
+      const eta = r.raw_eta ?? r.next_eta;
+      if (!eta) return "quiet";
+      const hi = r.raw_hi ?? eta, now = nowSec();
+      if (now <= hi) return "on_track";
+      return now <= hi + graceFor(r) ? "overdue" : "quiet";
     }
     function etaText(r) {
-      const st = liveStatus(r), d = (r.next_eta || 0) - nowSec();
+      const st = liveStatus(r), now = nowSec();
+      const eta = r.raw_eta ?? r.next_eta;
       if (st === "learning") return "—";
-      if (st === "imminent") return d > 0 ? clock(d) : "ANY SEC";
-      if (st === "on_track" || st === "scheduled") return clock(d);
-      if (st === "overdue") return `+${clock(-d)}`;
-      return "💤";
+      if (st === "quiet") return "💤";
+      if (st === "overdue") return "ANY SEC";
+      if (st === "imminent") return eta && eta > now ? clock(eta - now) : "ANY SEC";
+      return eta && eta > now ? clock(eta - now) : "DUE NOW"; // on_track, inside the window but past the middle
+    }
+    // What produced the ETA (never "Collecting data…")
+    function sourceText(r) {
+      if (r.source === "wave") return `📅 Daily wave (${WAVE_LABEL})`;
+      if (r.source === "grid" && r.schedule?.period) return `📐 Every ${fmtGap(r.schedule.period)} cycle`;
+      if (r.typical_gap) return `Every ~${fmtGap(r.typical_gap)}`;
+      return null;
+    }
+    // Confidence indicator + self-scoring calibration (calibration only once 5+ drops were scored)
+    function confRow(r) {
+      const conf = ["high", "medium", "low"].includes(r.confidence) ? r.confidence : "low";
+      const c = r.calibration;
+      const cal = c && c.n >= 5 && c.mae != null
+        ? ` · <span class="radar-cal">last ${c.n}: ${c.hits} in window, ±${Math.max(1, Math.round(c.mae / 60))}m</span>`
+        : "";
+      return `<span class="radar-conf ${conf}">●</span> ${conf} confidence${cal}`;
+    }
+    function radarBody(r, st) {
+      if (st === "learning") {
+        return `Collecting data… <strong>${Math.min(r.samples || 0, 3)}</strong>/3 gaps logged`;
+      }
+      const eta = r.raw_eta ?? r.next_eta;
+      const lines = [];
+      if (st === "on_track") {
+        // raw window (unclamped), shown in the visitor's local time right under the countdown
+        const lo = r.raw_lo ?? r.window_lo, hi = r.raw_hi ?? r.window_hi;
+        if (lo && hi) lines.push(`<span class="radar-window">🕐 ${localClock(lo)} – ${localClock(hi)}</span>`);
+      } else if (st === "imminent") {
+        lines.push(`🔥 <strong>Capacity maxed</strong> — any moment`);
+      } else if (st === "overdue") {
+        lines.push(`⚠️ Was due <strong>${localClock(eta)}</strong> (<span data-ago="${eta}">…</span>) — any moment`);
+      } else { // quiet
+        const w = nextWave(r);
+        lines.push((r.last_drop ? `Last drop <strong data-ago="${r.last_drop}">…</strong>` : "No recent drops") +
+          (w ? ` · Daily wave in <strong data-until="${w}">…</strong>` : ""));
+      }
+      if (st !== "quiet") {
+        const bits = [sourceText(r), r.last_drop ? `last drop <strong data-ago="${r.last_drop}">…</strong>` : null].filter(Boolean);
+        if (bits.length) lines.push(bits.join(" · "));
+      }
+      if (r.last_drop) lines.push(`<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h`);
+      if (st !== "quiet") lines.push(confRow(r));
+      return lines.join("<br>");
     }
     function renderRadar() {
       if (!radar) { $("radarSection").hidden = true; return; }
@@ -643,23 +713,16 @@
         const r = radar[k];
         if (!r) return "";
         const st = liveStatus(r);
-        const sched = (r.is_scheduled_drop === true || r.status === "scheduled") && !!r.next_eta;
+        // wave-driven forecasts keep the sky-blue accent
+        const cls = st === "on_track" && r.source === "wave" ? "on_track scheduled" : st;
         const local = Array.from({ length: 24 }, (_, h) => r.hourly_avg?.[((h - shift) % 24 + 24) % 24] || 0);
         const max = Math.max(...local, 0.1);
         const bars = local.map((v, h) =>
           `<i class="${h === curHour ? "now" : ""}" style="height:${Math.max(6, (v / max) * 100)}%" title="${String(h).padStart(2, "0")}:00 · ~${v} drops/day"></i>`).join("");
-        const schedLine = sched
-          ? `<span class="radar-badge">📅 Daily Wave · 17:00 London</span><br>` +
-            `in <strong data-until="${r.next_eta}">…</strong> · <strong>${localClock(r.next_eta)} local</strong><br>`
-          : "";
-        const body = st !== "learning" && r.typical_gap && r.last_drop
-          ? `Every ~<strong>${Math.round(r.typical_gap / 60)}m</strong> · last drop <strong data-ago="${r.last_drop}">…</strong><br>` +
-            `<strong>${r.drops_1h}</strong> in last hour · <strong>${r.drops_24h}</strong> in 24h · ${r.confidence} confidence`
-          : `Collecting data… <strong>${r.samples}</strong>/2 gaps logged`;
-        return `<div class="radar-item ${st}" data-radar="${k}">
+        return `<div class="radar-item ${cls}" data-radar="${k}">
           <div class="radar-top"><span class="badge ${m.cls}">${m.label}</span><span class="radar-chip">${RADAR_STATUS[st]}</span></div>
           <div class="radar-eta" data-eta="${k}">${etaText(r)}</div>
-          <div class="radar-sub">${schedLine}${body}</div>
+          <div class="radar-sub">${radarBody(r, st)}</div>
           <div class="radar-bars">${bars}</div>
           <div class="radar-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         </div>`;
