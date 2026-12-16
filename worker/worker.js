@@ -29,24 +29,161 @@ const UPDATE_WINDOW_SECONDS = 2 * 3600; // live-edit alerts for 2h (occupancy + 
 // --- DROP RADAR settings ---
 const DROP_HISTORY_SECONDS = 7 * 86400; // learn from the last 7 days
 const DROP_HISTORY_MAX = 800; // per mode, keeps the KV value small
-const DROP_BURST_SECONDS = 30; // servers opening within 30s of each other = one "drop"
-const DROP_GAP_MAX = 8 * 3600; // CHANGED: gaps longer than 8h (night / maintenance) are not learned from
-const DROP_RECENT_GAPS = 15; // ETA is based on the last 15 gaps, so it adapts to time of day
+const DROP_BURST_SECONDS = 90; // servers opening within 90s of each other = one "drop" (kept small: first-timers drop ~every 15 min at peak)
+const DROP_GAP_MAX = 8 * 3600; // gaps longer than 8h (night / maintenance) are not learned from
+const DROP_REGIME_SECONDS = 3 * 3600; // statistical ETA first uses only gaps that started in the last 3h (same "regime")
+const DROP_TOD_WINDOW = 5400; // fallback: gaps that started within ±90 min of the same time of day
+const DROP_POOL_MIN = 3; // minimum gaps needed for a statistical ETA
 const SEEN_TTL_SECONDS = 6 * 3600; // how long a server stays "already alerted"
+// --- Self-scoring / calibration ---
+const LIVE_DROP_MAX_AGE = 1800; // only drops seen within 30 min of opening are scored (not silent seeding)
+const SCORE_HISTORY_MAX = 50; // scores kept per mode in meta.scores
+const CAP_LOG_MAX = 50; // (newestFiveHighCount, gap) samples kept per mode in meta.cap_log
+const SCORE_MAX_AGE = 14 * 86400; // scores / capacity samples older than this are pruned
+const CAL_WINDOW = 20; // calibration stats use the last 20 scored drops
+const COVERAGE_LO = 0.75; // below this in-window rate -> widen the window
+const COVERAGE_HI = 0.90; // above this in-window rate -> narrow the window
+const SPREAD_MIN = 0.5;
+const SPREAD_MAX = 4;
+const MIN_HALF_WINDOW = 180; // statistical window is never narrower than ±3 min
+const OVERDUE_GRACE_SECONDS = 900; // how long a missed prediction stays "overdue" before it goes "quiet"
+// --- Veterans grid + daily wave ---
+const GRID_MODES = new Set(["eu_veterans", "ec_veterans"]); // modes that run the fixed-cycle (grid) detector
+const SCHED_PERIODS = [3600, 7200, 10800, 14400, 21600, 28800, 43200, 86400]; // all divide 86400 (UTC-aligned)
+const SCHED_TOL = 150; // ±2.5 min counts as "on the grid"
+const SCHED_LOOKBACK = 36 * 3600; // phase can shift day to day -> fit on the last 36h only
+const SCHED_MIN_HIT = 0.6; // grid must have fired in >= 60% of its past slots
+const SCHED_MIN_INLIERS = 4;
+const SCHED_MIN_SLOTS = 4;
+// The site states a daily wave at 17:00 (rendered in UTC). UTC and London are identical in winter; if the
+// game schedule turns out to follow London time, this needs a DST-aware value in late March.
+const DAILY_WAVE_UTC_SECONDS = 17 * 3600;
+const WAVE_LEARN_WINDOW = 1200; // veterans: learn the real wave offset from drops within ±20 min of 17:00
+const WAVE_DEFAULT_HALF = 600; // default wave window ±10 min (observed 16:55-17:07)
+const WAVE_LOOKAHEAD = DROP_GAP_MAX; // wave only counts as a candidate when it is within 8h
 const OCC_MAP = { 0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High" };
 const OCC_LABEL = { 0: "empty", 1: "low_medium", 2: "high" };
 const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
 // =====================================================================
 // DROP RADAR: learns from every real server drop and predicts the next one per mode
+//   - first-timers: weighted recent-gap model (time-of-day aware)
+//   - veterans: fixed-cycle "grid" detector replaces the statistical ETA when it locks on
+//   - all modes: the earlier of the base ETA and the next daily wave
+//   - every live drop scores the forecast that was made for it; the window width self-calibrates
 // =====================================================================
-function recordDrop(meta, endpointKey, ts) {
+function median(arr) {
+  const s = [...arr].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+// Circular distance on a cycle of length `mod` (seconds). Used for time-of-day and grid-phase matching.
+function circDist(a, b, mod = 86400) {
+  const d = Math.abs(a - b) % mod;
+  return Math.min(d, mod - d);
+}
+// Circular mean of (t mod P) -> phase in [0, P)
+function circMean(ts, P) {
+  let sx = 0, sy = 0;
+  for (const t of ts) {
+    const a = (2 * Math.PI * (t % P)) / P;
+    sx += Math.cos(a);
+    sy += Math.sin(a);
+  }
+  return (((Math.atan2(sy, sx) / (2 * Math.PI)) * P) + P) % P;
+}
+// Weighted quantile over [{ v, w }]
+function wQuantile(items, q) {
+  const s = [...items].sort((a, b) => a.v - b.v);
+  const total = s.reduce((a, x) => a + x.w, 0);
+  let acc = 0;
+  for (const x of s) {
+    acc += x.w;
+    if (acc >= q * total) return x.v;
+  }
+  return s[s.length - 1].v;
+}
+// Several servers opening within DROP_BURST_SECONDS of the cluster's first one count as ONE drop.
+// `raw` must be sorted ascending. Returns the cluster start times.
+function mergeBursts(raw) {
+  const drops = [];
+  let clusterStart = 0;
+  for (const t of raw) {
+    if (!drops.length || t - clusterStart > DROP_BURST_SECONDS) {
+      drops.push(t);
+      clusterStart = t;
+    }
+  }
+  return drops;
+}
+// How many of the 5 newest servers that existed BEFORE the drop at `ts` were at High occupancy.
+// Logged for later analysis only; it never changes the ETA.
+function highCountBefore(servers, ts) {
+  if (!Array.isArray(servers)) return null;
+  const older = servers
+    .filter(s => s.startTs && Math.floor(s.startTs / 1000) < ts - DROP_BURST_SECONDS)
+    .sort((a, b) => b.startTs - a.startTs)
+    .slice(0, 5);
+  if (older.length < 5) return null;
+  return { high: older.filter(s => s.occupancy === 2).length };
+}
+// Records a server start time. Returns false if it was already known (duplicate).
+// When the new timestamp is a genuinely NEW, LIVE drop (newest after burst merging), it also scores the
+// forecast that was made for it and logs the capacity sample.
+function recordDrop(meta, endpointKey, ts, opts = {}) {
   if (!meta.drops) meta.drops = {};
   const list = meta.drops[endpointKey] || (meta.drops[endpointKey] = []);
   if (list.includes(ts)) return false;
   list.push(ts);
   list.sort((a, b) => a - b);
   if (list.length > DROP_HISTORY_MAX) list.splice(0, list.length - DROP_HISTORY_MAX);
+  if (opts.now && opts.now - ts <= LIVE_DROP_MAX_AGE) {
+    const merged = mergeBursts(list);
+    if (merged.length >= 2 && merged[merged.length - 1] === ts) {
+      logDropOutcome(meta, endpointKey, ts, merged[merged.length - 2], opts.servers);
+    }
+  }
   return true;
+}
+// Scores the frozen forecast (meta.last_pred) against the real drop, logs (newestFiveHigh, gap),
+// and nudges the per-mode window spread. Uses RAW (unclamped) forecast values only.
+function logDropOutcome(meta, key, ts, prevDrop, servers) {
+  const gap = ts - prevDrop;
+  if (gap <= 0 || gap > DROP_GAP_MAX) return; // outage / overnight gap: not a fair sample
+  // 1) capacity sample (analysis only, does NOT feed the ETA)
+  const five = highCountBefore(servers, ts);
+  if (five) {
+    if (!meta.cap_log) meta.cap_log = {};
+    const log = meta.cap_log[key] || (meta.cap_log[key] = []);
+    log.push([five.high, gap, ts]);
+    if (log.length > CAP_LOG_MAX) log.splice(0, log.length - CAP_LOG_MAX);
+  }
+  // 2) score the forecast made right after the previous drop
+  const pred = meta.last_pred?.[key];
+  if (pred && pred.for_last === prevDrop && Number.isFinite(pred.raw_eta)) {
+    if (!meta.scores) meta.scores = {};
+    const arr = meta.scores[key] || (meta.scores[key] = []);
+    arr.push({
+      t: ts,
+      e: ts - pred.raw_eta, // error in seconds (positive = drop came later than predicted)
+      w: ts >= pred.raw_lo && ts <= pred.raw_hi ? 1 : 0, // inside the predicted window?
+      s: pred.src,
+    });
+    if (arr.length > SCORE_HISTORY_MAX) arr.splice(0, arr.length - SCORE_HISTORY_MAX);
+    if (pred.src === "stat") adjustSpread(meta, key);
+    delete meta.last_pred[key]; // a forecast is scored exactly once
+  }
+}
+// Auto-calibration: target 75-90% in-window coverage. Only statistical forecasts steer the spread
+// (grid / wave windows are fixed tolerances).
+function adjustSpread(meta, key) {
+  const recent = (meta.scores?.[key] || []).filter(s => s.s === "stat").slice(-CAL_WINDOW);
+  if (recent.length < 10) return;
+  const coverage = recent.reduce((a, s) => a + s.w, 0) / recent.length;
+  if (!meta.spread) meta.spread = {};
+  let sp = meta.spread[key] || 1;
+  if (coverage < COVERAGE_LO) sp *= 1.12;
+  else if (coverage > COVERAGE_HI) sp *= 0.93;
+  meta.spread[key] = Math.round(Math.min(SPREAD_MAX, Math.max(SPREAD_MIN, sp)) * 100) / 100;
 }
 function pruneDrops(meta, now) {
   let changed = false;
@@ -56,47 +193,216 @@ function pruneDrops(meta, now) {
   }
   return changed;
 }
-function median(arr) {
-  const s = [...arr].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+// Keeps the radar's extra state inside seen._meta small and clean.
+function pruneMetaState(meta, now) {
+  let changed = false;
+  const validKeys = new Set(Object.values(ENDPOINTS).map(i => i.key));
+  const listCaps = { scores: SCORE_HISTORY_MAX, cap_log: CAP_LOG_MAX };
+  for (const field of Object.keys(listCaps)) {
+    if (!meta[field] || typeof meta[field] !== "object") continue;
+    for (const k of Object.keys(meta[field])) {
+      const arr = meta[field][k];
+      if (!validKeys.has(k) || !Array.isArray(arr)) { delete meta[field][k]; changed = true; continue; }
+      const ts = e => (Array.isArray(e) ? e[2] : e?.t);
+      let kept = arr.filter(e => Number.isFinite(ts(e)) && now - ts(e) <= SCORE_MAX_AGE);
+      if (kept.length > listCaps[field]) kept = kept.slice(-listCaps[field]);
+      if (kept.length !== arr.length) { meta[field][k] = kept; changed = true; }
+    }
+  }
+  for (const field of ["last_pred", "spread"]) {
+    if (!meta[field] || typeof meta[field] !== "object") continue;
+    for (const k of Object.keys(meta[field])) {
+      if (!validKeys.has(k)) { delete meta[field][k]; changed = true; }
+    }
+  }
+  return changed;
+}
+// Freezes the forecast made right after each drop (raw, unclamped) so it can be scored later.
+// It is only replaced when a new drop changes `for_last`, so the score reflects the original forecast.
+function snapshotPredictions(meta, radar, now) {
+  let changed = false;
+  if (!meta.last_pred) meta.last_pred = {};
+  for (const info of Object.values(ENDPOINTS)) {
+    const r = radar[info.key];
+    if (!r || r.raw_eta == null || r.last_drop == null) continue;
+    const p = meta.last_pred[info.key];
+    if (p && p.for_last === r.last_drop) continue;
+    meta.last_pred[info.key] = {
+      for_last: r.last_drop,
+      raw_eta: r.raw_eta,
+      raw_lo: r.raw_lo,
+      raw_hi: r.raw_hi,
+      src: r.source,
+      made_at: now,
+    };
+    changed = true;
+  }
+  return changed;
+}
+// Statistical forecast: weighted quantiles of recent same-regime gaps (newest weigh more).
+// Falls back to same-time-of-day gaps from earlier days when the last 3h hold too few gaps.
+// Returns RAW values (never clamped to "now").
+function predictNext(drops, spread = 1) {
+  if (drops.length < DROP_POOL_MIN + 1) return null;
+  const last = drops[drops.length - 1];
+  const gaps = [];
+  for (let i = 1; i < drops.length; i++) {
+    const g = drops[i] - drops[i - 1];
+    if (g > 0 && g <= DROP_GAP_MAX) gaps.push({ start: drops[i - 1], g });
+  }
+  let pool = gaps.filter(x => last - x.start <= DROP_REGIME_SECONDS);
+  if (pool.length < 4) {
+    pool = gaps.filter(x => circDist(x.start % 86400, last % 86400) <= DROP_TOD_WINDOW).slice(-12);
+  }
+  if (pool.length < DROP_POOL_MIN) return null;
+  const items = pool.map((x, i) => ({ v: x.g, w: 1 + i * 0.5 })); // pool is chronological
+  const mid = wQuantile(items, 0.5);
+  const q1 = wQuantile(items, 0.25);
+  const q3 = wQuantile(items, 0.75);
+  const loHalf = Math.max(MIN_HALF_WINDOW, (mid - q1) * spread);
+  const hiHalf = Math.max(MIN_HALF_WINDOW, (q3 - mid) * spread);
+  return { eta: last + mid, lo: last + mid - loHalf, hi: last + mid + hiHalf, mid, n: pool.length };
+}
+// Veterans grid detector: finds a period (1h..24h) where drops keep landing at the same minute,
+// ignores demand-driven extras, and checks how often past grid slots really fired.
+function detectSchedule(drops, now) {
+  const pts = drops.filter(t => now - t <= SCHED_LOOKBACK);
+  if (pts.length < SCHED_MIN_INLIERS) return null;
+  let best = null;
+  for (const P of SCHED_PERIODS) {
+    let phase = circMean(pts, P);
+    for (let i = 0; i < 3; i++) { // refit on inliers only, so extras don't drag the phase
+      const inl = pts.filter(t => circDist(t % P, phase, P) <= SCHED_TOL * 2);
+      if (inl.length < 3) break;
+      phase = circMean(inl, P);
+    }
+    const inliers = pts.filter(t => circDist(t % P, phase, P) <= SCHED_TOL);
+    if (inliers.length < SCHED_MIN_INLIERS) continue;
+    let slots = 0, hits = 0;
+    for (let s = phase + Math.round((inliers[0] - phase) / P) * P; s <= now - SCHED_TOL; s += P) {
+      slots++;
+      if (pts.some(t => Math.abs(t - s) <= SCHED_TOL)) hits++;
+    }
+    if (slots < SCHED_MIN_SLOTS) continue;
+    const hitRate = hits / slots;
+    const score = hitRate * (inliers.length / pts.length);
+    if (hitRate >= SCHED_MIN_HIT && (!best || score > best.score)) best = { P, phase, hitRate, score };
+  }
+  if (!best) return null;
+  const { P, phase } = best;
+  const slot = phase + Math.floor((now - phase) / P) * P; // latest slot <= now
+  const fired = pts.some(t => t >= slot - SCHED_TOL && t <= now);
+  // slot just passed and nothing yet -> keep it as the (possibly overdue) target, else roll to the next slot
+  const next = !fired && now - slot <= SCHED_TOL + OVERDUE_GRACE_SECONDS ? slot : slot + P;
+  return { period: P, hit_rate: best.hitRate, next_slot: Math.round(next) };
+}
+// Daily wave (17:00 UTC). For veterans the real offset is learned from history (the wave lands
+// around 16:55-17:07); first-timers use the default window because demand drops would pollute the fit.
+function waveInfo(drops, now, learn) {
+  const W = DAILY_WAVE_UTC_SECONDS;
+  let center = W;
+  let half = WAVE_DEFAULT_HALF;
+  if (learn) {
+    const offs = [];
+    for (const t of drops) {
+      if (now - t > DROP_HISTORY_SECONDS) continue;
+      const d = (t % 86400) - W;
+      if (Math.abs(d) <= WAVE_LEARN_WINDOW) offs.push(d);
+    }
+    if (offs.length >= 3) {
+      const m = median(offs);
+      const mad = median(offs.map(o => Math.abs(o - m)));
+      center = W + m;
+      half = Math.min(900, Math.max(300, Math.round(mad * 2.5)));
+    }
+  }
+  const dayStart = Math.floor(now / 86400) * 86400;
+  let eta = dayStart + center;
+  if (now > eta + half + OVERDUE_GRACE_SECONDS) eta += 86400; // today's wave is fully behind us -> tomorrow's
+  return { eta: Math.round(eta), lo: Math.round(eta - half), hi: Math.round(eta + half) };
+}
+// Calibration over the last CAL_WINDOW scored drops: hits in window + median absolute error (seconds)
+function calStats(scores) {
+  const recent = (scores || []).slice(-CAL_WINDOW);
+  if (!recent.length) return { n: 0, hits: 0, coverage: null, mae: null };
+  const hits = recent.reduce((a, s) => a + (s.w ? 1 : 0), 0);
+  return {
+    n: recent.length,
+    hits,
+    coverage: Math.round((hits / recent.length) * 100) / 100,
+    mae: Math.round(median(recent.map(s => Math.abs(s.e)))),
+  };
+}
+function confidenceLevel(n, cal) {
+  if (cal.n >= 10) return cal.coverage >= 0.8 ? "high" : cal.coverage >= 0.6 ? "medium" : "low";
+  return n >= 8 ? "medium" : "low";
 }
 function computeRadar(meta, now, hotLabels = []) {
   const out = {};
   for (const [label, info] of Object.entries(ENDPOINTS)) {
-    const raw = (meta.drops?.[info.key] || []).filter(t => now - t <= DROP_HISTORY_SECONDS);
+    const key = info.key;
+    const raw = (meta.drops?.[key] || []).filter(t => now - t <= DROP_HISTORY_SECONDS);
     // merge bursts: several servers opening together count as one drop
-    const drops = [];
-    for (const t of raw) {
-      if (!drops.length || t - drops[drops.length - 1] > DROP_BURST_SECONDS) drops.push(t);
-    }
-    const gaps = [];
-    for (let i = 1; i < drops.length; i++) {
-      const g = drops[i] - drops[i - 1];
-      if (g <= DROP_GAP_MAX) gaps.push(g);
-    }
-    const recent = gaps.slice(-DROP_RECENT_GAPS);
+    const drops = mergeBursts(raw);
     const last = drops.length ? drops[drops.length - 1] : null;
-    const gap = recent.length ? Math.round(median(recent)) : null;
-    const eta = last && gap ? last + gap : null;
+    const isVet = GRID_MODES.has(key);
+    const cal = calStats(meta.scores?.[key]);
+    const spread = meta.spread?.[key] || 1;
     // 24 buckets (UTC hour) of drops over the history -> "busiest hours" chart
     const hourly = new Array(24).fill(0);
     for (const t of drops) hourly[new Date(t * 1000).getUTCHours()]++;
     const days = drops.length ? Math.max(1, (now - drops[0]) / 86400) : 1;
+    // --- candidates (all RAW / unclamped) ---
+    const stat = last ? predictNext(drops, spread) : null;
+    const grid = isVet ? detectSchedule(drops, now) : null;
+    const wave = waveInfo(drops, now, isVet);
+    const cands = [];
+    if (grid) {
+      // a locked-on fixed cycle REPLACES the statistical ETA (the median of mixed gaps is wrong for it)
+      cands.push({ src: "grid", eta: grid.next_slot, lo: grid.next_slot - SCHED_TOL, hi: grid.next_slot + SCHED_TOL, grace: OVERDUE_GRACE_SECONDS });
+    } else if (stat) {
+      cands.push({ src: "stat", eta: stat.eta, lo: stat.lo, hi: stat.hi, grace: Math.max(OVERDUE_GRACE_SECONDS, Math.round(stat.mid)) });
+    }
+    if (wave.eta - now <= WAVE_LOOKAHEAD) {
+      cands.push({ src: "wave", eta: wave.eta, lo: wave.lo, hi: wave.hi, grace: OVERDUE_GRACE_SECONDS });
+    }
+    // earliest candidate that has not expired (expired = past its window + grace)
+    const live = cands.filter(c => now <= c.hi + c.grace).sort((a, b) => a.eta - b.eta);
+    const best = live[0] || null;
+    // --- status transitions (pure function of history + now, so it can never get stuck) ---
+    //   learning : not enough data and nothing scheduled
+    //   on_track : now <= best.hi
+    //   overdue  : now > best.hi (raw upper bound) and still inside the grace period
+    //   quiet    : every candidate expired
+    //   imminent : capacity signal (newest 5 all High) overrides on_track / overdue / quiet
     let status;
-    if (recent.length < 2) status = "learning"; // CHANGED: 2 gaps (3 drops) are enough to start predicting
-    else if (hotLabels.includes(label)) status = "imminent"; // capacity signal + history agree
-    else if (now <= eta) status = "on_track";
-    else if (now - eta <= Math.max(2 * gap, 900)) status = "overdue";
-    else status = "quiet";
-    out[info.key] = {
+    if (best) status = now <= best.hi ? "on_track" : "overdue";
+    else if (stat || grid || drops.length >= 5) status = "quiet";
+    else status = "learning";
+    if (hotLabels.includes(label) && status !== "learning") status = "imminent";
+    const confidence = best?.src === "grid"
+      ? (grid.hit_rate >= 0.8 ? "high" : "medium")
+      : confidenceLevel(stat ? stat.n : 0, cal);
+    out[key] = {
       label,
       status,
-      confidence: recent.length >= 10 ? "high" : recent.length >= 5 ? "medium" : "low",
-      samples: recent.length,
+      source: best ? best.src : null, // "stat" | "grid" | "wave"
+      confidence,
+      samples: stat ? stat.n : Math.max(0, drops.length - 1),
       last_drop: last,
-      typical_gap: gap,
-      next_eta: eta,
+      typical_gap: stat ? Math.round(stat.mid) : null,
+      // display values (clamped so they never point into the past)
+      next_eta: best ? Math.round(Math.max(best.eta, now + 60)) : null,
+      window_lo: best ? Math.round(Math.max(best.lo, now)) : null,
+      window_hi: best ? Math.round(Math.max(best.hi, now + 120)) : null,
+      // raw values (unclamped) - used for self-scoring
+      raw_eta: best ? Math.round(best.eta) : null,
+      raw_lo: best ? Math.round(best.lo) : null,
+      raw_hi: best ? Math.round(best.hi) : null,
+      spread,
+      calibration: cal,
+      schedule: grid ? { period: grid.period, hit_rate: Math.round(grid.hit_rate * 100) / 100 } : null,
+      wave_eta: wave.eta,
       drops_1h: drops.filter(t => now - t <= 3600).length,
       drops_24h: drops.filter(t => now - t <= 86400).length,
       hourly_avg: hourly.map(c => Math.round((c / days) * 10) / 10), // avg drops per UTC hour per day
@@ -108,16 +414,55 @@ function fmtGap(sec) {
   if (!sec) return "?";
   return sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`;
 }
-function radarLine(r, now = Math.floor(Date.now() / 1000)) {
+function waveLabel() {
+  return `${String(Math.floor(DAILY_WAVE_UTC_SECONDS / 3600)).padStart(2, "0")}:00 UTC`;
+}
+// What produced the ETA. Returns null when nothing applies, and never shows "Collecting data…".
+function sourceText(r) {
+  if (r.source === "wave") return `📅 Daily wave (${waveLabel()})`;
+  if (r.source === "grid" && r.schedule?.period) return `📐 Every ${fmtGap(r.schedule.period)} cycle`;
+  if (r.typical_gap) return `Every ~${fmtGap(r.typical_gap)}`;
+  return null;
+}
+// e.g. "last 20: 16 in window, ±6m" (null until at least 5 drops were scored)
+function calText(r) {
+  const c = r?.calibration;
+  if (!c || c.n < 5 || c.mae == null) return null;
+  return `last ${c.n}: ${c.hits} in window, ±${Math.max(1, Math.round(c.mae / 60))}m`;
+}
+// compact = true gives a single line (used by the status board, which has a 1024-char field limit)
+function radarLine(r, now = Math.floor(Date.now() / 1000), compact = false) {
   if (!r) return "—";
-  const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
-  switch (r.status) {
-    case "learning": return `📚 Learning… (${r.samples}/2 gaps logged)`; // CHANGED
-    case "imminent": return `🔥 **Imminent** — capacity maxed, ${r.next_eta > now ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
-    case "on_track": return `⏱ Next **<t:${r.next_eta}:R>** · every ~${fmtGap(r.typical_gap)} ${conf}`;
-    case "overdue": return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
-    default: return `💤 Quiet — last drop <t:${r.last_drop}:R>`;
+  if (r.status === "learning") {
+    return `📚 Collecting data… (${Math.min(r.samples || 0, 3)}/3 gaps logged)`;
   }
+  const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
+  let head;
+  switch (r.status) {
+    case "imminent":
+      head = `🔥 **Imminent** — capacity maxed, ${r.next_eta && r.next_eta > now ? `due <t:${r.next_eta}:R>` : "any moment"} ${conf}`;
+      break;
+    case "on_track":
+      head = `⏱ Next **<t:${r.next_eta}:R>** ${conf}`;
+      break;
+    case "overdue":
+      head = `⚠️ **Overdue** (was due <t:${r.raw_eta}:R>) — any moment ${conf}`;
+      break;
+    default:
+      return `💤 Quiet — last drop ${r.last_drop ? `<t:${r.last_drop}:R>` : "unknown"}${r.wave_eta ? ` · daily wave <t:${r.wave_eta}:R>` : ""}`;
+  }
+  // Discord renders <t:...:t> in each viewer's own timezone, so this IS local time for everyone
+  const windowText = r.status === "on_track" && r.window_lo && r.window_hi
+    ? `<t:${r.window_lo}:t> – <t:${r.window_hi}:t>`
+    : null;
+  const meta = [sourceText(r), calText(r)].filter(Boolean);
+  if (compact) {
+    return head + (windowText ? ` · ${windowText}` : "") + (meta.length ? ` · ${meta.join(" · ")}` : "");
+  }
+  const lines = [head];
+  if (windowText) lines.push(`🕐 ${windowText}`);
+  if (meta.length) lines.push(meta.join(" · "));
+  return lines.join("\n");
 }
 function busiestHoursText(r) {
   if (!r?.hourly_avg?.some(v => v > 0)) return null;
@@ -132,15 +477,15 @@ function buildRadarEmbed(radar, updatedAt) {
   const now = updatedAt || Math.floor(Date.now() / 1000);
   const fields = Object.values(ENDPOINTS).map(info => {
     const r = radar?.[info.key];
-    const extra = r && r.status !== "learning"
+    const extra = r && r.last_drop && r.status !== "learning"
       ? `\nLast drop <t:${r.last_drop}:R> · ${r.drops_1h} in last hour · ${r.drops_24h} in 24h` +
         (busiestHoursText(r) ? `\nBusiest: ${busiestHoursText(r)}` : "")
       : "";
-    return { name: r?.label || info.key, value: radarLine(r, now) + extra, inline: false };
+    return { name: r?.label || info.key, value: (radarLine(r, now) + extra).slice(0, 1024), inline: false };
   });
   return {
     title: "🎯 Drop Radar — Next Server Predictions",
-    description: "Learned from every real server drop over the last 7 days.\n🟢 high · 🟡 medium · 🟠 low confidence",
+    description: "Learned from every real server drop over the last 7 days and scored against each new drop.\n🟢 high · 🟡 medium · 🟠 low confidence\n📊 \"last 20\" = predictions that landed inside their time window, ± median error",
     color: 10181046,
     fields,
     footer: { text: "Hyped ROB RUN Tracker • Drop Radar" },
@@ -488,7 +833,7 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
       ...(radar
         ? [{
             name: "🎯 Drop Radar",
-            value: Object.values(ENDPOINTS).map(i => `**${radar[i.key]?.label}:** ${radarLine(radar[i.key], nowTs)}`).join("\n"),
+            value: Object.values(ENDPOINTS).map(i => `**${radar[i.key]?.label}:** ${radarLine(radar[i.key], nowTs, true)}`).join("\n").slice(0, 1024),
             inline: false,
           }]
         : []),
@@ -633,21 +978,24 @@ async function runScan(env, fetchPlayers = false) {
             }
           }
         }
-        for (const srv of servers) {
+        // Oldest first: drops are recorded in chronological order, so the newest one of a burst is
+        // always the one that is scored, and alerts go out oldest -> newest.
+        const ordered = [...servers].sort((a, b) => (a.startTs || 0) - (b.startTs || 0));
+        for (const srv of ordered) {
           // FIX: key = endpoint + server id ONLY. startTs is stored in the entry, not in the key,
           // so a flickering/missing startTs can no longer create a "new" server.
           const uKey = `${info.key}:${srv.id}`;
           const startSec = srv.startTs ? Math.floor(srv.startTs / 1000) : null;
           const isTrulyNew = !startSec || (now - startSec) <= 1800; // Only alert if <= 30 mins old
-          const isSeedable = startSec && (now - startSec) <= 86400; // CHANGED: servers < 24h old also feed Drop Radar (silently)
+          const isSeedable = startSec && (now - startSec) <= 86400; // servers < 24h old also feed Drop Radar (silently)
           // Same id but a genuinely different server (id reused after a wipe) -> treat as new
           if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
             delete seen[uKey];
           }
           if (!seen[uKey]) {
-            // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once)
-            // CHANGED: servers up to 24h old are also recorded (silent seeding, alerts below stay <= 30 min)
-            if ((isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec || now)) seenChanged = true;
+            // DROP RADAR: log every genuinely new server (also on silent runs, so learning starts at once).
+            // Live new drops also score the previous forecast (see recordDrop / logDropOutcome).
+            if ((isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec || now, { now, servers })) seenChanged = true;
             let msgId = null;
             if (!firstRun && isTrulyNew) {
               msgId = await sendAlerts(env, label, info.region, info.color, srv);
@@ -671,9 +1019,12 @@ async function runScan(env, fetchPlayers = false) {
         failedEndpoints.push(`• **${label}**: \`${err.name === "TimeoutError" ? "Timeout (8s)" : err.message}\``);
       }
     }
-    // DROP RADAR: prune old history, compute predictions, then send any pending "drop incoming" alerts
+    // DROP RADAR: prune old history/state, compute predictions, freeze new forecasts for scoring,
+    // then send any pending "drop incoming" alerts
     if (pruneDrops(meta, now)) seenChanged = true;
+    if (pruneMetaState(meta, now)) seenChanged = true;
     const radar = computeRadar(meta, now, dropWatchActive);
+    if (snapshotPredictions(meta, radar, now)) seenChanged = true;
     for (const { label, info } of pendingDropAlerts) {
       await sendDropLikelyAlert(env, label, info.region, info.color, radar[info.key], now);
     }
