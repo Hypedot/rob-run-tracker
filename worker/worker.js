@@ -51,21 +51,23 @@ const SCAN_DEADLINE_MS = 52000;
 // Outbound subrequest limit on the Free plan is 50 per invocation (KV / Cache API calls are internal and do not count).
 const SUBREQ_SOFT_CAP = 44; // normal alerts / board / edits never go beyond this
 const SUBREQ_HARD_CAP = 48; // only critical calls (maintenance, admin health) may use the last slots
-// "status" KV write throttling (the public website data)
-const STATUS_MIN_GAP_SECONDS = 180; // changes only (counts / occupancy / players): at most 1 write per 3 min (max 480/day)
-const STATUS_HEARTBEAT_SECONDS = 300; // always refresh updated_at at least this often (site warns after 420s)
-const PLAYER_DELTA_FOR_WRITE = 25; // player count must move by this much to count as a status change
+// CHANGED: ONE KV write now holds both the dedup state ("seen") and the website data (seen._meta.status).
+// Urgent events write immediately. Everything else (occupancy, counts, players, last_occ, cleanup)
+// waits for this interval: at most 144 periodic writes/day. Set to 300 for fresher data (max 288/day).
+const STATUS_HEARTBEAT_SECONDS = 600;
 const FAIL_STREAK_CAP = 10; // stop incrementing (and writing) fail_streak during a long outage
 // Public status route cache
 const STATUS_CACHE_URL = "https://hyped-rob-run-tracker.internal/status-v1"; // fixed key, ignores ?ping=
 const STATUS_CACHE_TTL_SECONDS = 20;
 
 // Isolate-level memory (survives between scans while the isolate stays warm)
-let lastStatusWriteIso = 0; // when this isolate last wrote the "status" KV key (seconds)
-let lastStatusSigIso = null; // signature of the data in the last "status" write
-let lastWrittenPlayersIso = null; // player count in the last "status" write
-let lastOnlinePlayers = null; // latest known player count (NEVER stored in "seen")
+let lastStatusWriteIso = 0; // when this isolate last wrote the status data (seconds)
+let lastOnlinePlayers = null; // latest known player count
 let isScanning = false; // isolate-level overlap guard: only one runScan at a time per isolate
+// CHANGED: occupancy already shown on Discord (message id -> occupancy), kept here between batched writes.
+// A cold isolate may repeat one PATCH, which is harmless.
+const lastOccMem = new Map();
+const LAST_OCC_MAX = 1000;
 const recentlyAlerted = new Set(); // `${uKey}:${startSec || 0}` of alerts already sent by this isolate
 const RECENTLY_ALERTED_MAX = 500;
 function rememberAlerted(key) {
@@ -121,12 +123,9 @@ function recordDrop(meta, endpointKey, ts) {
   return true;
 }
 function pruneDrops(meta, now) {
-  let changed = false;
   for (const k of Object.keys(meta.drops || {})) {
-    const kept = meta.drops[k].filter(t => now - t <= DROP_HISTORY_SECONDS);
-    if (kept.length !== meta.drops[k].length) { meta.drops[k] = kept; changed = true; }
+    meta.drops[k] = meta.drops[k].filter(t => now - t <= DROP_HISTORY_SECONDS);
   }
-  return changed;
 }
 function median(arr) {
   const s = [...arr].sort((a, b) => a - b);
@@ -287,38 +286,13 @@ function buildRadarEmbed(radar, updatedAt) {
   };
 }
 // =====================================================================
-// VISITOR TRACKING (GLOBAL, KV-backed)
+// VISITOR TRACKING (CHANGED: isolate memory only, 0 KV reads / 0 KV writes)
 // =====================================================================
-// All data lives in ONE KV key (`active_visitors_v1`) as a compact JSON map:
-//   { "_ts": <last global write, ms>, "<16-hex hash of IP+UA>": <last seen, ms>, ... }
-//
-// KV free-tier write protection (layered):
-//   1. Each isolate buffers visitors in memory (visitorBuffer) and flushes at most once per
-//      VISITOR_SYNC_INTERVAL_MS (10 min), and only if the buffer is non-empty (idle = 0 writes).
-//   2. Before writing, the flush re-reads the key and checks the global `_ts`: if ANY isolate
-//      wrote less than 10 min ago, this isolate skips the write and keeps its buffer for next time.
-//      This is what keeps many isolates / colos from multiplying the write rate (max 144 writes/day).
-//   3. /visitors forces a flush so the admin sees fresh numbers, but never writes more than
-//      once per VISITOR_FORCE_MIN_GAP_MS (KV allows 1 write/sec per key).
-//   The active window (11 min) is longer than the flush interval (10 min), so a visitor who is
-//   still on the site never drops out between two flushes.
-//
-// Known / accepted limitations (rough live counter, not exact analytics):
-//   - Read-merge-write is last-write-wins: two isolates writing at the same instant can drop each
-//     other's newest entries until their next ping (every 30s from the website).
-//   - KV is eventually consistent: a read in another colo can lag by up to ~60s.
-//   - Visitors are identified by IP + User-Agent, so two people behind the same NAT with the same
-//     browser count as one. Only a hash is stored, never the raw IP.
-const VISITORS_KV_KEY = "active_visitors_v1";
-const VISITOR_WINDOW_MS = 660000; // visitor counts as active for 11 min after last ping
-const VISITOR_SYNC_INTERVAL_MS = 600000; // max 1 KV write per 10 min (per isolate AND globally via _ts)
-const VISITOR_FORCE_MIN_GAP_MS = 5000; // /visitors may write sooner, but never more often than this
-const VISITOR_MAX_ENTRIES = 5000; // guard against the map growing without limit
-const VISITOR_KV_TTL_SECONDS = 900; // key self-cleans if nobody visits (must be > the 11 min window)
-const VISITOR_HASH_RE = /^[0-9a-f]{16}$/;
-const visitorBuffer = new Map(); // hash -> last seen (ms), local to this isolate
-let lastVisitorSync = 0; // when this isolate last claimed a sync slot
-let visitorSyncPromise = null; // single-flight guard inside one isolate
+// This is a LOCAL count: each Worker isolate only knows the visitors it served itself, so
+// /visitors can show fewer than the real number (even 0). The old "active_visitors_v1" key is unused.
+const VISITOR_WINDOW_MS = 180000; // active for 3 min after the last ping
+const VISITOR_MAX_ENTRIES = 5000;
+const visitorBuffer = new Map(); // hash -> last seen (ms)
 async function hashVisitor(request, env) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const ua = request.headers.get("User-Agent") || "unknown";
@@ -332,113 +306,19 @@ function pruneVisitorBuffer(nowMs) {
     if (ts < minTs) visitorBuffer.delete(h);
   }
 }
-// Removes expired / malformed entries (keeps "_ts"). Mutates and returns the map.
-function pruneVisitorMap(map, nowMs) {
-  const minTs = nowMs - VISITOR_WINDOW_MS;
-  const maxTs = nowMs + 60000; // tolerate small clock skew, drop absurd future values
-  for (const k of Object.keys(map)) {
-    if (k === "_ts") continue;
-    const v = map[k];
-    if (!VISITOR_HASH_RE.test(k) || typeof v !== "number" || !Number.isFinite(v) || v < minTs || v > maxTs) {
-      delete map[k];
-    }
-  }
-  return map;
-}
-function capVisitorMap(map) {
-  const keys = Object.keys(map).filter(k => k !== "_ts");
-  if (keys.length <= VISITOR_MAX_ENTRIES) return;
-  keys.sort((a, b) => map[a] - map[b]); // oldest first
-  for (const k of keys.slice(0, keys.length - VISITOR_MAX_ENTRIES)) delete map[k];
-}
-function countVisitors(map) {
-  return Object.keys(map).filter(k => k !== "_ts").length;
-}
-// Throws if KV itself fails (callers decide on the fallback). A corrupt value is treated as empty.
-async function readVisitorsKV(env) {
-  const raw = await env.STATE_KV.get(VISITORS_KV_KEY);
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-// Read KV -> merge this isolate's buffer -> prune -> (maybe) write back.
-// Returns { map, written } where `map` is the merged global view (used for the count).
-async function syncVisitors(env, force) {
-  const snapshot = [...visitorBuffer];
-  const map = await readVisitorsKV(env); // may throw -> buffer is kept untouched
-  const nowMs = Date.now();
-  for (const [h, ts] of snapshot) {
-    if (typeof map[h] !== "number" || map[h] < ts) map[h] = ts;
-  }
-  let lastGlobal = typeof map._ts === "number" && Number.isFinite(map._ts) ? map._ts : 0;
-  if (lastGlobal > nowMs + 60000) lastGlobal = 0; // bogus future stamp must never block writes
-  pruneVisitorMap(map, nowMs);
-  capVisitorMap(map);
-  const minGap = force ? VISITOR_FORCE_MIN_GAP_MS : VISITOR_SYNC_INTERVAL_MS;
-  let written = false;
-  if (snapshot.length > 0 && nowMs - lastGlobal >= minGap) {
-    map._ts = nowMs;
-    try {
-      await env.STATE_KV.put(VISITORS_KV_KEY, JSON.stringify(map), { expirationTtl: VISITOR_KV_TTL_SECONDS });
-      written = true;
-      // Drop only what we flushed; entries refreshed meanwhile (newer ts) stay for the next flush
-      for (const [h, ts] of snapshot) {
-        if (visitorBuffer.get(h) === ts) visitorBuffer.delete(h);
-      }
-    } catch (err) {
-      console.log("Visitor KV write failed:", err?.message || String(err));
-      // buffer kept, will retry on the next slot
-    }
-  }
-  return { map, written };
-}
-// Single-flight wrapper: never two syncs at once inside one isolate.
-async function runVisitorSync(env, force) {
-  while (visitorSyncPromise) {
-    await visitorSyncPromise.catch(() => {});
-  }
-  const p = syncVisitors(env, force);
-  visitorSyncPromise = p;
-  try {
-    return await p;
-  } finally {
-    if (visitorSyncPromise === p) visitorSyncPromise = null;
-  }
-}
-// Called for every website /status request that carries a valid ?ping= id.
-// Only touches memory; a KV flush is scheduled via ctx.waitUntil at most once per 10 min.
-async function trackVisitor(request, env, ctx, pingId) {
+async function trackVisitor(request, env, pingId) {
   if (!pingId || !/^[a-zA-Z0-9_-]{6,40}$/.test(pingId)) return;
   const nowMs = Date.now();
   const hash = await hashVisitor(request, env);
   if (!visitorBuffer.has(hash) && visitorBuffer.size >= VISITOR_MAX_ENTRIES) {
     pruneVisitorBuffer(nowMs);
-    if (visitorBuffer.size >= VISITOR_MAX_ENTRIES) return; // still full: refreshes are fine, new IDs are not
+    if (visitorBuffer.size >= VISITOR_MAX_ENTRIES) return;
   }
   visitorBuffer.set(hash, nowMs);
-  if (visitorBuffer.size > 0 && nowMs - lastVisitorSync >= VISITOR_SYNC_INTERVAL_MS) {
-    lastVisitorSync = nowMs; // claim the slot before the async work so concurrent requests don't double-flush
-    ctx.waitUntil(
-      runVisitorSync(env, false).catch(err => console.log("Visitor flush failed:", err?.message || String(err)))
-    );
-  }
 }
-// Used by /visitors: force-merge the local buffer, then count the global active visitors.
-// Falls back to this isolate's local count if KV is unreachable.
-async function getGlobalVisitorCount(env) {
-  try {
-    const { map, written } = await runVisitorSync(env, true);
-    if (written) lastVisitorSync = Date.now();
-    return { count: countVisitors(map), degraded: false };
-  } catch (err) {
-    console.log("Visitor KV read failed:", err?.message || String(err));
-    pruneVisitorBuffer(Date.now());
-    return { count: visitorBuffer.size, degraded: true };
-  }
+function getLocalVisitorCount() {
+  pruneVisitorBuffer(Date.now());
+  return visitorBuffer.size;
 }
 // Constant-time string comparison for the registration token
 function safeEqual(a, b) {
@@ -696,28 +576,6 @@ function mfHeaders(env) {
   if (env.METAFORGE_API_KEY) h["X-API-Key"] = env.METAFORGE_API_KEY;
   return h;
 }
-// Compact signature of everything on the website that matters: counts, per-server occupancy, drop watch, maintenance.
-// Stored as a short hash so it can piggyback on the "seen" value without bloating it.
-function fnv1a(str) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
-}
-function statusSignature(counts, endpointsOut, dropWatch, maintInfo) {
-  const parts = [
-    JSON.stringify(counts),
-    [...dropWatch].sort().join(","),
-    maintInfo?.active ? `M:${maintInfo.notice || ""}` : "ok",
-  ];
-  for (const info of Object.values(ENDPOINTS)) {
-    const ep = endpointsOut[info.key];
-    parts.push(ep ? ep.servers.map(s => `${s.id}.${s.occupancy}`).join(",") : "x");
-  }
-  return fnv1a(parts.join("|"));
-}
 async function runScan(env, budget, scanIdx) {
   if (isScanning) {
     console.log("runScan skipped: previous scan still running in this isolate");
@@ -755,25 +613,25 @@ async function runScanInner(env, budget, scanIdx) {
   const meta = seen._meta || (seen._meta = { fail_streak: 0, alerted: false });
   // Silent run on first start OR when migrating from the old key format (prevents a burst of re-alerts on deploy)
   const firstRun = !rawSeen || meta.key_version !== 2;
-  // Two independent dirty flags:
-  //   seenDirty   = dedup / persistent state changed -> the "seen" key must be written
-  //   statusDirty = what the website shows changed   -> the "status" key may be written (throttled)
-  let seenDirty = false;
-  let statusDirty = false;
-  if (meta.key_version !== 2) { meta.key_version = 2; seenDirty = true; }
-  // Player count no longer lives in "seen" (it changed constantly and forced writes). Use an old stored value
-  // only as a cold-start fallback, then drop it; the deletion is persisted together with the next real "seen" write.
-  if (lastOnlinePlayers === null && typeof meta.online_players === "number") lastOnlinePlayers = meta.online_players;
-  if ("online_players" in meta) delete meta.online_players;
+  // CHANGED: "urgent" = must be written now. Anything else is saved by the next periodic write.
+  let urgent = false;
+  if (meta.key_version !== 2) { meta.key_version = 2; urgent = true; }
+  if (lastOnlinePlayers === null) lastOnlinePlayers = meta.status?.online_players ?? meta.online_players ?? null;
+  // Fields from older versions, removed by the next write
+  delete meta.online_players;
+  delete meta.status_sig;
+  delete meta.status_players;
+  // Re-apply occupancy edits that are not in KV yet
+  for (const [k, e] of Object.entries(seen)) {
+    if (k !== "_meta" && e?.message_id && lastOccMem.has(e.message_id)) e.last_occ = lastOccMem.get(e.message_id);
+  }
 
   const now = Math.floor(Date.now() / 1000);
-  // Last "status" KV write: isolate memory first (always current), persisted meta value as fallback
-  const lastStatusWriteTs = lastStatusWriteIso || meta.last_status_write || 0;
+  // meta.last_status_write is saved in the same write as the data, so cold isolates read a correct value
+  const lastStatusWriteTs = Math.max(lastStatusWriteIso, meta.last_status_write || 0);
   let okCount = 0;
   const failedEndpoints = [];
   let maintInfo = null;
-  let newServerOpened = false; // a genuinely new server appeared -> status is written immediately
-  let maintToggled = false; // confirmed maintenance start/end -> status is written immediately
   const counts = { eu_first_timers: 0, eu_veterans: 0, ec_first_timers: 0, ec_veterans: 0 };
   const endpointsOut = {};
   const dropWatchActive = [];
@@ -802,7 +660,6 @@ async function runScanInner(env, budget, scanIdx) {
     const pData = pResp?.ok ? await pResp.json().catch(() => null) : null;
     const rawTotal = pData?.players ?? pData?.count ?? pData?.total ?? pData?.current ?? pData?.online ?? pData?.playerCount ?? (typeof pData === "number" ? pData : null);
     const totalPlayers = rawTotal !== null && rawTotal !== "" ? Number(rawTotal) : NaN;
-    // Isolate memory only: a player-count change never touches "seen"
     if (Number.isFinite(totalPlayers) && totalPlayers > 0) lastOnlinePlayers = totalPlayers;
   }
   // Phase 2: process results sequentially, in the original endpoint order,
@@ -849,12 +706,11 @@ async function runScanInner(env, budget, scanIdx) {
         // Same id but a genuinely different server (id reused after a wipe) -> treat as new
         if (seen[uKey] && startSec && seen[uKey].start && Math.abs(seen[uKey].start - startSec) > 3600) {
           delete seen[uKey];
-          seenDirty = true;
         }
         if (!seen[uKey]) {
           // DROP RADAR: log new servers (also on silent runs, so learning starts at once).
           // Only with a REAL start time: a missing startTs must never be replaced by "now" (it would poison the history).
-          if (startSec && (isTrulyNew || isSeedable) && recordDrop(meta, info.key, startSec)) seenDirty = true;
+          if (startSec && (isTrulyNew || isSeedable)) recordDrop(meta, info.key, startSec);
           let msgId = null;
           if (!firstRun && isTrulyNew) {
             // DUPLICATE GUARD: if the "seen" KV write failed on an earlier scan, this server would look new again.
@@ -862,9 +718,9 @@ async function runScanInner(env, budget, scanIdx) {
             const alertKey = `${uKey}:${startSec || 0}`;
             if (!recentlyAlerted.has(alertKey)) {
               // BURST CAP: no budget left -> do NOT create the "seen" entry, so this server is alerted on the next scan
-              // (alerts are allowed for 30 min after a server opens, and the Drop Radar history is already recorded).
+              // (alerts are allowed for 30 min after a server opens).
               if (!takeBudget(budget, alertCost(env, info.region), "alert")) {
-                newServerOpened = true;
+                urgent = true;
                 continue;
               }
               msgId = await sendAlerts(env, label, info.region, info.color, srv);
@@ -872,8 +728,8 @@ async function runScanInner(env, budget, scanIdx) {
             }
           }
           seen[uKey] = { first_seen: now, start: startSec, message_id: msgId, last_occ: srv.occupancy };
-          seenDirty = true;
-          if (isTrulyNew) newServerOpened = true;
+          // CHANGED: old servers sliding into the 25-server window are not urgent
+          if (isTrulyNew) urgent = true;
         } else {
           const entry = seen[uKey];
           if (entry.message_id && (now - entry.first_seen) <= UPDATE_WINDOW_SECONDS && srv.occupancy !== entry.last_occ) {
@@ -891,7 +747,7 @@ async function runScanInner(env, budget, scanIdx) {
     }
   }
   // DROP RADAR: prune old history, compute predictions
-  if (pruneDrops(meta, now)) seenDirty = true;
+  pruneDrops(meta, now);
   const radar = computeRadar(meta, now, dropWatchActive);
   // DAILY WAVE ALERT: one heads-up per London day, sent between 16:50:00 and 16:54:59 London time.
   // Without budget the day is NOT claimed, so the next scan inside the window retries.
@@ -901,7 +757,7 @@ async function runScanInner(env, budget, scanIdx) {
     if (lp.hour === 16 && lp.minute >= 50 && lp.minute < 55 && meta.last_daily_london_ping !== todayLondonDateStr) {
       if (takeBudget(budget, dailyAlertCost(env), "alert")) {
         meta.last_daily_london_ping = todayLondonDateStr; // claim first, so overlapping scans can't double-send
-        seenDirty = true;
+        urgent = true;
         await sendDailyLondonAlert(env, getNextLondon1700(now));
       }
     }
@@ -910,7 +766,7 @@ async function runScanInner(env, budget, scanIdx) {
   for (const { label, info } of pendingDropAlerts) {
     if (!takeBudget(budget, alertCost(env, info.region), "alert")) continue; // cooldown not claimed -> retried next scan
     meta.drop_cooldowns[info.key] = now;
-    seenDirty = true;
+    urgent = true;
     await sendDropLikelyAlert(env, label, info.region, info.color, radar[info.key]);
   }
   // Maintenance start/end check: only when ALL endpoints responded.
@@ -924,12 +780,12 @@ async function runScanInner(env, budget, scanIdx) {
       if (meta.maint_pending !== undefined || meta.maint_streak) {
         delete meta.maint_pending;
         delete meta.maint_streak;
-        seenDirty = true;
+        urgent = true;
       }
     } else {
       if (meta.maint_pending === isMaint) meta.maint_streak = (meta.maint_streak || 0) + 1;
       else { meta.maint_pending = isMaint; meta.maint_streak = 1; }
-      seenDirty = true;
+      urgent = true;
       // Critical tier: may use the last subrequest slots. If it still does not fit, the streak is kept and retried.
       if (meta.maint_streak >= 2 && takeBudget(budget, maintAlertCost(env), "critical")) {
         if (isMaint) await sendMaintenanceAlert(env, true, maintInfo?.notice);
@@ -937,7 +793,6 @@ async function runScanInner(env, budget, scanIdx) {
         meta.maintenance_active = isMaint;
         delete meta.maint_pending;
         delete meta.maint_streak;
-        maintToggled = true;
       }
     }
   }
@@ -945,7 +800,7 @@ async function runScanInner(env, budget, scanIdx) {
     // Capped so a long MetaForge outage doesn't write "seen" on every scan
     if ((meta.fail_streak || 0) < FAIL_STREAK_CAP) {
       meta.fail_streak = (meta.fail_streak || 0) + 1;
-      seenDirty = true;
+      urgent = true;
     }
     if (meta.fail_streak >= 3 && !meta.alerted && takeBudget(budget, adminAlertCost(env), "critical")) {
       await sendAdminDiscordAlert(env, {
@@ -954,7 +809,7 @@ async function runScanInner(env, budget, scanIdx) {
         failedEndpoints,
       });
       meta.alerted = true;
-      seenDirty = true;
+      urgent = true;
     }
   } else {
     let canReset = true;
@@ -965,7 +820,7 @@ async function runScanInner(env, budget, scanIdx) {
     if (canReset && (meta.fail_streak !== 0 || meta.alerted)) {
       meta.fail_streak = 0;
       meta.alerted = false;
-      seenDirty = true;
+      urgent = true;
     }
   }
   // FIX: the API only returns a 25-server window per endpoint (total can be 300+), so servers
@@ -977,16 +832,13 @@ async function runScanInner(env, budget, scanIdx) {
     const e = seen[k];
     const oldFormat = !k.includes(":"); // keys from the old `${label}-${id}-${ts}` format
     const expired = !e || typeof e.first_seen !== "number" || (now - e.first_seen) > SEEN_TTL_SECONDS;
-    if (oldFormat || expired) {
-      delete seen[k];
-      seenDirty = true;
-    }
+    if (oldFormat || expired) delete seen[k];
   }
   // Status board: once per minute only (first scan), matching its "every 60 seconds" footer
   if (isFirstScan) {
     const prevBoardId = meta.status_message_id;
     await updateStatusBoard(env, meta, okCount, maintInfo, counts, now, radar, lastOnlinePlayers, budget);
-    if (meta.status_message_id !== prevBoardId) seenDirty = true;
+    if (meta.status_message_id !== prevBoardId) urgent = true;
   }
   budget.boardReserve = 0; // the board is done: its spare slots are free for edits
   // LOWEST PRIORITY: live occupancy edits (newest servers first). Whatever does not fit keeps its old last_occ,
@@ -996,27 +848,15 @@ async function runScanInner(env, budget, scanIdx) {
     if (!takeBudget(budget, 1, "edit")) continue;
     await updateDiscordAlert(env, entry.message_id, label, info.region, info.color, srv);
     entry.last_occ = srv.occupancy;
-    seenDirty = true;
+    lastOccMem.delete(entry.message_id); // re-insert so the oldest entry is evicted first
+    lastOccMem.set(entry.message_id, srv.occupancy);
+    if (lastOccMem.size > LAST_OCC_MAX) lastOccMem.delete(lastOccMem.keys().next().value);
   }
-  // STATUS KV WRITE (website data), throttled:
-  //   - immediately when a new server opened or maintenance toggled
-  //   - otherwise only when the data changed AND >= STATUS_MIN_GAP_SECONDS passed since the last write
-  //   - always at least once per STATUS_HEARTBEAT_SECONDS so updated_at stays fresh
-  if (okCount > 0) {
-    const sig = statusSignature(counts, endpointsOut, dropWatchActive, maintInfo);
-    const prevSig = lastStatusSigIso ?? meta.status_sig ?? null;
-    if (sig !== prevSig) statusDirty = true; // server counts / occupancy / drop watch / maintenance changed
-    const prevPlayers = lastWrittenPlayersIso ?? (typeof meta.status_players === "number" ? meta.status_players : null);
-    if (
-      typeof lastOnlinePlayers === "number" &&
-      (typeof prevPlayers !== "number" || Math.abs(lastOnlinePlayers - prevPlayers) >= PLAYER_DELTA_FOR_WRITE)
-    ) {
-      statusDirty = true;
-    }
-    const sinceWrite = now - lastStatusWriteTs;
-    const urgent = newServerOpened || maintToggled;
-    if (urgent || (statusDirty && sinceWrite >= STATUS_MIN_GAP_SECONDS) || sinceWrite >= STATUS_HEARTBEAT_SECONDS) {
-      const statusPayload = {
+  // CHANGED: ONE KV write for state + website data
+  const due = okCount > 0 && (!meta.status || now - lastStatusWriteTs >= STATUS_HEARTBEAT_SECONDS);
+  if (urgent || due || !rawSeen) {
+    if (okCount > 0) {
+      meta.status = {
         schema_version: 1,
         updated_at: now,
         maintenance: { active: Boolean(maintInfo?.active), notice: maintInfo?.notice || null },
@@ -1026,33 +866,19 @@ async function runScanInner(env, budget, scanIdx) {
         online_players: lastOnlinePlayers ?? null,
         endpoints: endpointsOut,
       };
-      // FIX: if this put threw (e.g. KV write limit), "seen" below was never saved even though alerts
-      // had already been sent -> the same servers were re-alerted on the next scan. Now isolated.
-      try {
-        await env.STATE_KV.put("status", JSON.stringify(statusPayload));
-        lastStatusWriteIso = now; // authoritative copy lives in isolate memory
-        lastStatusSigIso = sig;
-        lastWrittenPlayersIso = typeof lastOnlinePlayers === "number" ? lastOnlinePlayers : null;
-        // These ride along with the next "seen" write (cold-start fallback) but never trigger one by themselves
-        meta.last_status_write = now;
-        meta.status_sig = sig;
-        if (typeof lastOnlinePlayers === "number") meta.status_players = lastOnlinePlayers;
-        else delete meta.status_players;
-      } catch (err) {
-        console.log("status KV write failed:", err?.message || String(err));
-      }
+      meta.last_status_write = now;
     }
-  }
-  if (seenDirty || !rawSeen) {
     const payload = JSON.stringify(seen);
     try {
       await env.STATE_KV.put("seen", payload);
     } catch (err) {
       // one retry: losing this write means duplicate alerts on the next scan
       console.log("seen KV write failed, retrying once:", err?.message || String(err));
-      await new Promise(r => setTimeout(r, 500));
+      await new Promise(r => setTimeout(r, 1100)); // KV allows 1 write/sec per key
       await env.STATE_KV.put("seen", payload);
     }
+    if (okCount > 0) lastStatusWriteIso = now;
+    console.log(`KV write (${urgent ? "urgent" : "periodic"})`);
   }
 }
 // --- SLASH COMMAND & TRACKER STATUS HELPERS ---
@@ -1217,8 +1043,7 @@ async function runTestAlert(env) {
 }
 // =====================================================================
 // PUBLIC STATUS ROUTE: 2 layers of cache in front of KV
-//   L1 = isolate memory, L2 = caches.default (fixed key, ?ping= ignored), TTL 20s, then KV (status + tracker_manual).
-//   Also used by /nextdrop (drop_watch), so that command shares the same cache instead of reading KV again.
+//   L1 = isolate memory, L2 = caches.default (fixed key, ?ping= ignored), TTL 20s, then KV (seen + tracker_manual).
 //   NOTE: the Cache API does nothing on *.workers.dev hostnames (custom domains only), L1 still works there.
 // =====================================================================
 let statusMem = null; // { body, exp }
@@ -1229,6 +1054,14 @@ function getStatusCache() {
 async function invalidateStatusCache() {
   statusMem = null;
   try { await getStatusCache()?.delete(new Request(STATUS_CACHE_URL)); } catch {}
+}
+function parseObject(raw) {
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 async function loadStatusBody(env, ctx) {
   const ttlMs = STATUS_CACHE_TTL_SECONDS * 1000;
@@ -1251,18 +1084,15 @@ async function loadStatusBody(env, ctx) {
       } catch {}
     }
     try {
-      const [statusRaw, manualRaw] = await Promise.all([
-        env.STATE_KV.get("status"),
+      const [seenRaw, manualRaw] = await Promise.all([
+        env.STATE_KV.get("seen"),
         env.STATE_KV.get("tracker_manual"),
       ]);
-      let payload = { error: "Initializing" };
-      let cacheable = false;
-      if (statusRaw) {
-        try {
-          const parsed = JSON.parse(statusRaw);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) { payload = parsed; cacheable = true; }
-        } catch {}
-      }
+      // CHANGED: status lives in seen._meta.status; the old "status" key is only a fallback right after deploy
+      let status = parseObject(seenRaw)?._meta?.status;
+      if (!status) status = parseObject(await env.STATE_KV.get("status"));
+      const cacheable = Boolean(status);
+      const payload = status || { error: "Initializing" };
       delete payload.online_visitors;
       if (manualRaw) {
         try { payload.tracker_manual = JSON.parse(manualRaw); } catch {}
@@ -1377,23 +1207,14 @@ export default {
         return Response.json({ type: 1 });
       }
       if (body.type === 2 && body.data?.name === "nextdrop") {
-        // Public command (no admin check): shows the Drop Radar from the last scan
-        // Recomputed live from the drop history, so ETAs/status are never stale.
-        // drop_watch comes from the cached status payload (20s L1/L2 cache), not from a direct KV read.
+        // Public command (no admin check). Recomputed live from the drop history, so ETAs/status are never stale.
         try {
-          const [seenRaw, statusBody] = await Promise.all([
-            env.STATE_KV.get("seen"),
-            loadStatusBody(env, ctx).catch(() => null), // a status problem must not break the command
-          ]);
+          const seenRaw = await env.STATE_KV.get("seen");
           const meta = seenRaw ? JSON.parse(seenRaw)._meta : null;
           if (!meta?.drops) {
             return Response.json({ type: 4, data: { content: "📚 Drop Radar is still warming up — try again in a few minutes.", flags: 64 } });
           }
-          let hot = [];
-          try {
-            const dw = statusBody ? JSON.parse(statusBody).drop_watch : null;
-            hot = Array.isArray(dw) ? dw : [];
-          } catch {}
+          const hot = Array.isArray(meta.status?.drop_watch) ? meta.status.drop_watch : [];
           const nowTs = Math.floor(Date.now() / 1000);
           return Response.json({
             type: 4,
@@ -1454,13 +1275,13 @@ export default {
           });
         }
         if (cmd === "visitors") {
-          // Deferred: the forced KV read/merge/write can take a moment and Discord only waits 3s
-          return deferEphemeral(ctx, env, body, async () => {
-            const { count, degraded } = await getGlobalVisitorCount(env);
-            const line = `👀 **${count}** active website visitor${count === 1 ? "" : "s"} across all regions (last 11 min).`;
-            return degraded
-              ? `${line}\n⚠️ Global storage is unreachable right now, so this only counts visitors seen by this server instance.`
-              : line;
+          const count = getLocalVisitorCount();
+          return Response.json({
+            type: 4,
+            data: {
+              content: `👀 **${count}** active website visitor${count === 1 ? "" : "s"} seen by this server instance (last 3 min). This is not a global total.`,
+              flags: 64,
+            },
           });
         }
         if (cmd === "testdrop") {
@@ -1495,10 +1316,9 @@ export default {
       });
     }
     // 3. Website Live API Route (visitor tracking is internal only; the count is NOT in the response)
-    // trackVisitor runs on EVERY request (memory only; the KV flush is scheduled with ctx.waitUntil, max 1 per 10 min).
     // Wrapped so a tracking problem can never slow down or break the API response.
     try {
-      await trackVisitor(request, env, ctx, url.searchParams.get("ping"));
+      await trackVisitor(request, env, url.searchParams.get("ping"));
     } catch (err) {
       console.log("trackVisitor failed:", err?.message || String(err));
     }
