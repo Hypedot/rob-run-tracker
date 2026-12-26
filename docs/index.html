@@ -795,6 +795,84 @@
         countdown timers, and alerts for when the next server is likely to open, so you never miss a fresh start.
       </p>
     </section>
+    <!-- Paste inside <div class="container"> in docs/index.html, just above <footer> -->
+<section id="colSection">
+  <div class="sec-head">
+    <span class="sec-n">04</span>
+    <h2 class="sec-t">Collection Table</h2>
+    <span class="sec-line"></span>
+    <span class="sec-meta">34 sets · smuggler payouts</span>
+  </div>
+  <div class="filter-group" id="colTabs" style="margin-bottom:12px"></div>
+  <p id="colInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:14px">Loading...</p>
+  <div id="colGrid" class="col-grid"></div>
+</section>
+
+<style>
+  .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .col-card { padding: 14px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+  .col-card h3 { font: 700 .85rem var(--cond); letter-spacing: .06em; color: rgb(var(--sig)); text-transform: uppercase; margin-bottom: 8px; }
+  .col-item { display: flex; align-items: center; gap: 10px; padding: 5px 0; color: var(--text); text-decoration: none; font-size: .84rem; }
+  .col-item img { width: 36px; height: 36px; object-fit: contain; flex: none; }
+  .col-item b { margin-left: auto; font-family: 'JetBrains Mono', monospace; }
+  .col-item small { display: block; color: var(--muted); font-size: .68rem; }
+</style>
+
+<script>
+(() => {
+  const API = "https://rob-run-tracker.benel14.workers.dev/collections";
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const money = n => "$" + n.toLocaleString("en-US");
+
+  function show(data, tier) {
+    document.querySelectorAll("#colTabs .pill").forEach(b => b.classList.toggle("active", b.dataset.tier === tier.key));
+    const u = data.upgrades.find(x => x.key === tier.unlocked_by);
+    $("colInfo").textContent =
+      `${u.name}: research ${money(u.research)}, price ${money(u.price)}, Tier ${u.tier}. ` +
+      `Crate payout: ${tier.payouts.map(p => `L${p.level} ${money(p.reward)}`).join(" · ")}`;
+    $("colGrid").replaceChildren(...tier.sets.map(set => {
+      const card = el("div", "col-card");
+      card.append(el("h3", "", `${tier.name} set ${set.number}`));
+      for (const item of set.items) {
+        const a = el("a", "col-item");
+        a.href = item.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        const img = el("img");
+        img.src = item.icon;
+        img.alt = "";
+        img.loading = "lazy";
+        const label = el("span", "", item.name);
+        const src = item.source;
+        if (src) label.append(el("small", "", src.type === "map" ? "On the map" : "Shop"));
+        a.append(img, label, el("b", "", `×${item.quantity}`));
+        card.append(a);
+      }
+      return card;
+    }));
+  }
+
+  fetch(API)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => {
+      $("colTabs").replaceChildren(...data.tiers.map(tier => {
+        const b = el("button", "pill", `${tier.name} (${tier.sets.length})`);
+        b.type = "button";
+        b.dataset.tier = tier.key;
+        b.addEventListener("click", () => show(data, tier));
+        return b;
+      }));
+      show(data, data.tiers[0]);
+    })
+    .catch(() => { $("colInfo").textContent = "Couldn't load collections. Refresh to try again."; });
+})();
+</script>
 
     <footer>
       Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a><br>
