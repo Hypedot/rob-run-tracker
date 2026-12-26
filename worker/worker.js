@@ -1125,6 +1125,386 @@ async function loadStatusBody(env, ctx) {
     statusInflight = null;
   }
 }
+// =====================================================================
+// COLLECTION TABLE: static game data (0 KV reads, 0 subrequests)
+// Source: https://robrun.info/en/guides/collections/ (copied 2026-12-26). Edit here when the game changes.
+// =====================================================================
+const ROBRUN_INFO = "https://robrun.info";
+const TRACKER_URL = "https://hyped-rob-run-tracker.pages.dev/";
+const itemIcon = id => `${ROBRUN_INFO}/shared/items/${id}.webp`;
+const crateIcon = n => `${ROBRUN_INFO}/assets/cargo/collection_reward_cargo_${n}.webp`;
+const PAYOUT_LEVELS = [
+  { level: 1, bonus_pct: 0 },
+  { level: 2, bonus_pct: 5 },
+  { level: 3, bonus_pct: 10 },
+  { level: 4, bonus_pct: 15 },
+  { level: 5, bonus_pct: 25 },
+];
+const COLLECTION_UPGRADES = [
+  { key: "collection_table", id: "collection_table", name: "Collection Table", sets: 7, research: 5000, price: 15000, tier: "I" },
+  { key: "additional", id: "collection_upgrade_1", name: "Additional Collection", sets: 7, research: 25000, price: 34000, tier: "I" },
+  { key: "special", id: "collection_upgrade_2", name: "Special Collection", sets: 10, research: 50000, price: 100000, tier: "II" },
+  { key: "unique", id: "collection_upgrade_3", name: "Unique Collection", sets: 10, research: 100000, price: 250000, tier: "III" },
+];
+// Item rows: [itemId, name, quantity, source] - source is a shop id, "map", or null (none listed in the guide)
+const COLLECTION_TIERS_RAW = [
+  { key: "basic", name: "Basic", crate: "Collection Crate", crateId: 0, base: 50000, unlockedBy: "collection_table", sets: [
+    [
+      ["alcohol_1", "Black Pirate Bottle", 1, "minimarket_01"],
+      ["alcohol_8", "Severka Bottle", 1, "minimarket_01"],
+      ["alcohol_4", "Happy Forester Bottle", 1, null],
+      ["alcohol_box_1", "Alcohol", 10, "map"],
+    ],
+    [
+      ["car_parts_6", "Spark Plugs", 1, null],
+      ["car_parts_2", "Car Headlight", 1, "gasstation"],
+      ["car_parts_4", "DW-04", 1, "gasstation"],
+      ["car_spare_parts_1", "Car Parts", 10, "map"],
+    ],
+    [
+      ["equipment_4", "Field Ration", 1, "equipshop_01"],
+      ["equipment_1", "Laser Rangefinder", 1, "equipshop_01"],
+      ["equipment_2", "Binoculars", 1, "equipshop_01"],
+      ["equip_carbine_1", "Carabiner Set", 10, "map"],
+    ],
+    [
+      ["weapon_cleaning_1", "Gun Cleaning Kit", 1, "weaponshop_01"],
+      ["gun_grease_1", "Gun Grease", 1, "weaponshop_01"],
+      ["gunpowder_1", "Basic Gunpowder Kit", 1, "weaponshop_01"],
+      ["weaponparts_box_1", "Weapon Parts", 10, "map"],
+    ],
+    [
+      ["earrings_3", "SUGI Earrings", 1, "jewelry_02"],
+      ["watch_1", "PEGIUET Watch", 1, "jewelry_02"],
+      ["necklace_5", "CHIPARDI Necklace", 1, "jewelry_02"],
+      ["jewelry_pouch_1", "Costume Jewelry", 10, "map"],
+    ],
+    [
+      ["vial_1", "Vial With Supplements", 1, "pharmacy_01"],
+      ["vial_3", "Vial With Vaccine", 1, "pharmacy_01"],
+      ["pharma_tools_6", "Ophthalmoscope", 1, null],
+      ["pharma_pack_1", "Medications", 10, "map"],
+    ],
+    [
+      ["electronics_box_1", "Electronics", 10, "map"],
+      ["laptop_1", "AIR-P Laptop", 1, "electronicsstore"],
+      ["phone_1", "G-FLOW Smartphone", 1, "electronicsstore"],
+      ["headphones_1", "AIRHEADS Headphones", 1, "electronicsstore"],
+    ],
+  ] },
+  { key: "additional", name: "Additional", crate: "Collection Crate", crateId: 10, base: 50000, unlockedBy: "additional", sets: [
+    [
+      ["alcohol_7", "Fine Wine Bottle", 1, "minimarket_01"],
+      ["alcohol_3", "Diamond Breeze Bottle", 1, null],
+      ["alcohol_9", "Omega Bottle", 1, "minimarket_01"],
+      ["alcohol_box_1", "Alcohol", 10, "map"],
+    ],
+    [
+      ["car_device_2", "Cheap Car Stereo", 1, null],
+      ["car_device_1", "Affordable Dashcam", 1, null],
+      ["car_trinket_1", "Hanging Dice", 1, null],
+      ["car_spare_parts_1", "Car Parts", 10, "map"],
+    ],
+    [
+      ["equip_carbine_1", "Carabiner Set", 10, "map"],
+      ["burner_1", "Camping Stove", 1, "equipshop_01"],
+      ["lighter_1", "Snap-Snap Lighter", 1, "equipshop_01"],
+      ["equip_carbine_2", "Steel Carabiner", 1, "equipshop_01"],
+    ],
+    [
+      ["weapon_trinket_1", "Gyroscope", 1, null],
+      ["weapon_trinket_4", "Modern Compass", 1, null],
+      ["blade_1", "Imperial Collectible Knife", 1, "weaponshop_01"],
+      ["weaponparts_box_1", "Weapon Parts", 10, "map"],
+    ],
+    [
+      ["earrings_4", "MAFFI Earrings", 1, "jewelry_02"],
+      ["ring_1", "ALON GIA Ring", 1, "jewelry_02"],
+      ["necklace_1", "ALON GIA Necklace", 1, "jewelry_02"],
+      ["jewelry_pouch_1", "Costume Jewelry", 10, "map"],
+    ],
+    [
+      ["pharma_tools_1", "Thermometer", 1, "pharmacy_01"],
+      ["vial_7", "Vial With Illegal Drug", 1, null],
+      ["condoms_1", "Burex Condoms", 1, "pharmacy_01"],
+      ["pharma_pack_1", "Medications", 10, "map"],
+    ],
+    [
+      ["electronics_box_1", "Electronics", 10, "map"],
+      ["console_1", "Key-Ten-Do Console", 1, "electronicsstore"],
+      ["headphones_2", "MS MIC Headphones", 1, "electronicsstore"],
+      ["phone_2", "D-MAX Smartphone", 1, "electronicsstore"],
+    ],
+  ] },
+  { key: "special", name: "Special", crate: "Rare Collection Crate", crateId: 14, base: 150000, unlockedBy: "special", sets: [
+    [
+      ["toy_3", "CollectiToy #3 Figure", 1, null],
+      ["cigar_2", "Old Huba Cigars", 1, null],
+      ["poker_cards_2", "Mystic Card Chronicles Deck", 1, null],
+    ],
+    [
+      ["alcohol_6", "Eclipse Bottle", 1, null],
+      ["watch_6", "PENARAI Watch", 1, null],
+      ["necklace_4", "REFIER Necklace", 1, null],
+    ],
+    [
+      ["blade_4", "Cyber Collectible Knife", 1, null],
+      ["gunpowder_2", "Standard Gunpowder Kit", 1, null],
+      ["equip_carbine_3", "Reinforced Carabiner", 1, null],
+    ],
+    [
+      ["car_parts_5", "Steering Wheel", 1, null],
+      ["car_device_3", "Dashcam", 1, null],
+      ["laptop_3", "HUBRID Laptop", 1, "electronicsstore"],
+    ],
+    [
+      ["antique_1", "Deity Statue", 1, null],
+      ["vial_2", "Vial With Liquid", 1, null],
+      ["pharma_tools_3", "Glucometer", 1, null],
+    ],
+    [
+      ["console_3", "ZTX Console", 1, null],
+      ["headphones_3", "DS MAX Headphones", 1, null],
+      ["ring_5", "MAFFI Ring", 1, null],
+    ],
+    [
+      ["comics_3", "DIGITAL SOUL Comic Book", 1, null],
+      ["perfume_4", "LACROCAS Perfume", 1, null],
+      ["condoms_3", "Zipit Condoms", 1, null],
+    ],
+    [
+      ["antique_1", "Deity Statue", 1, null],
+      ["car_trinket_3", "Car Perfume", 1, null],
+      ["car_trinket_4", "Racer Keychain", 1, null],
+    ],
+    [
+      ["alcohol_10", "Old Pocket Bottle", 4, null],
+      ["equipment_10", "Premium Multitool", 1, null],
+      ["lighter_3", "RedOlive Lighter", 2, null],
+    ],
+    [
+      ["weapon_cleaning_2", "Professional Gun Cleaning Kit", 1, null],
+      ["gun_grease_2", "Professional Gun Grease", 1, null],
+      ["weapon_trinket_2", "Ballistic Chronograph", 1, null],
+    ],
+  ] },
+  { key: "unique", name: "Unique", crate: "Unique Collection Crate", crateId: 24, base: 500000, unlockedBy: "unique", sets: [
+    [
+      ["blade_5", "Nightfall Collectible Knife", 1, null],
+      ["lighter_5", "SkyDragon Lighter", 1, null],
+      ["perfume_5", "DUCHEE Perfume", 1, null],
+    ],
+    [
+      ["laptop_4", "PD STATION Laptop", 1, null],
+      ["car_trinket_5", "Pit Bull Bobblehead", 1, null],
+      ["ring_6", "PRIDE Ring", 1, null],
+    ],
+    [
+      ["burner_3", "High-precision Stove", 1, null],
+      ["poker_cards_5", "Joker's Choice Deck", 1, null],
+      ["gunpowder_3", "Refined Gunpowder Kit", 1, null],
+    ],
+    [
+      ["car_parts_8", "Premium Car Compressor", 1, null],
+      ["phone_5", "Tuver Phone", 1, null],
+      ["equipment_7", "Modern Tactical Binoculars", 1, null],
+    ],
+    [
+      ["alcohol_12", "Krystal Authority Bottle", 1, null],
+      ["watch_5", "POLEX Watch", 1, null],
+      ["condoms_5", "Playgirl Condoms", 1, null],
+    ],
+    [
+      ["headphones_5", "Beat Head Headphones", 1, null],
+      ["equip_carbine_4", "Tactical Carabiner", 1, null],
+      ["weapon_trinket_3", "Drone Controller", 1, null],
+    ],
+    [
+      ["comics_5", "MASK Comic Book", 1, null],
+      ["necklace_6", "PENARAI Necklace", 1, null],
+      ["car_parts_1", "Royal Motors Emblem", 1, null],
+    ],
+    [
+      ["journal_5", "OPALINE Magazine", 1, null],
+      ["earrings_2", "AMINA Earrings", 1, null],
+      ["vial_5", "Cosmetic Ampule", 1, null],
+    ],
+    [
+      ["pharma_tools_5", "Dental Loupes", 1, null],
+      ["gun_grease_3", "Synthetic Gun Grease", 1, null],
+      ["equipment_11", "Collectible Multitool", 1, null],
+    ],
+    [
+      ["toy_5", "CollectiToy x TA", 1, null],
+      ["car_device_5", "Premium Dashcam", 1, null],
+      ["baseball_card_1", "Eason McKinley Card", 1, null],
+    ],
+  ] },
+];
+const payoutsFor = base => PAYOUT_LEVELS.map(p => ({ ...p, reward: (base * (100 + p.bonus_pct)) / 100 }));
+function collectionItem([id, name, quantity, src]) {
+  const source = src === null ? null
+    : src === "map" ? { type: "map", url: `${ROBRUN_INFO}/en/map/#find=${id}` }
+    : { type: "shop", shop: src, url: `${ROBRUN_INFO}/en/shops/#${src}--${id}` };
+  return { id, name, quantity, source, icon: itemIcon(id), url: `${ROBRUN_INFO}/en/items/${id}/` };
+}
+// Built once per isolate, at load time
+const COLLECTIONS_DATA = {
+  source: `${ROBRUN_INFO}/en/guides/collections/`,
+  note: "Level payouts are base x (1 + bonus). The source guide says this has not been tested in game.",
+  total_sets: COLLECTION_TIERS_RAW.reduce((n, t) => n + t.sets.length, 0),
+  upgrades: COLLECTION_UPGRADES.map(u => ({ ...u, icon: itemIcon(u.id) })),
+  payout_levels: PAYOUT_LEVELS,
+  tiers: COLLECTION_TIERS_RAW.map(t => ({
+    key: t.key,
+    name: t.name,
+    base_reward: t.base,
+    unlocked_by: t.unlockedBy,
+    crate: { name: t.crate, icon: crateIcon(t.crateId) },
+    payouts: payoutsFor(t.base),
+    sets: t.sets.map((items, i) => ({ number: i + 1, items: items.map(collectionItem) })),
+  })),
+};
+const COLLECTIONS_JSON = JSON.stringify(COLLECTIONS_DATA);
+const money = n => `$${n.toLocaleString("en-US")}`;
+// ---------------------------------------------------------------------
+// COLLECTION TABLE CHANNEL: 5 permanent webhook messages, posted by /post-collections
+// ---------------------------------------------------------------------
+const COLLECTIONS_IDS_KEY = "collections_messages"; // message ids, so a re-run edits instead of duplicating
+const COLLECTIONS_POST_DELAY_MS = 600;
+const SHOP_NAMES = {
+  minimarket_01: "Minimarket",
+  gasstation: "Gas Station",
+  equipshop_01: "Equipment Shop",
+  weaponshop_01: "Weapon Shop",
+  jewelry_02: "Jewelry Store",
+  pharmacy_01: "Pharmacy",
+  electronicsstore: "Electronics Store",
+};
+const sourceLabel = s => (!s ? "" : s.type === "map" ? " `Map`" : ` \`${SHOP_NAMES[s.shop] || "Shop"}\``);
+function buildCollectionMessages() {
+  const base = {
+    color: 10181046,
+    url: TRACKER_URL,
+    footer: { text: "Hyped ROB RUN Tracker • Data: robrun.info" },
+  };
+  const overview = {
+    ...base,
+    title: "📦 ROB RUN Collection Table",
+    description:
+      `**${COLLECTIONS_DATA.total_sets} sets.** Fill a set, pack the crate and hand it to the Smuggler.\n\n` +
+      "**Smuggler payout by criminal level**\n" +
+      COLLECTIONS_DATA.payout_levels
+        .map(p => `Level ${p.level}: ${p.bonus_pct ? `+${p.bonus_pct}%` : "base price"}`)
+        .join("\n") +
+      "\n*The source guide says level payouts are not yet tested in game.*",
+    thumbnail: { url: crateIcon(0) },
+    fields: COLLECTION_UPGRADES.map(u => ({
+      name: `${u.name} (${u.sets} sets)`,
+      value: `Research: **${money(u.research)}**\nPrice: **${money(u.price)}**\nRequires: **Tier ${u.tier}**`,
+      inline: true,
+    })),
+  };
+  const tiers = COLLECTIONS_DATA.tiers.map(t => ({
+    ...base,
+    title: `📦 ${t.name} Collections — ${t.sets.length} sets`,
+    description:
+      `**${t.crate.name}** payout:\n` +
+      t.payouts.map(p => `Level ${p.level}: **${money(p.reward)}**`).join("\n") +
+      "\n*Tags show where to get an item. No tag means the guide lists no source.*",
+    thumbnail: { url: t.crate.icon },
+    fields: t.sets.map(s => ({
+      name: `Set ${s.number}`,
+      value: s.items.map(i => `${i.quantity}× ${i.name}${sourceLabel(i.source)}`).join("\n").slice(0, 1024),
+      inline: true,
+    })),
+  }));
+  return [overview, ...tiers];
+}
+// One webhook call; waits and retries once if Discord rate-limits it. Returns null on a network error.
+async function collectionsRequest(url, method, embed) {
+  const init = embed
+    ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }) }
+    : { method };
+  let resp = await notify(url, init).catch(() => null);
+  if (resp?.status === 429) {
+    const info = await resp.json().catch(() => null);
+    const waitMs = Math.min((Number(info?.retry_after) || 1) * 1000 + 250, 5000);
+    await new Promise(r => setTimeout(r, waitMs));
+    resp = await notify(url, init).catch(() => null);
+  }
+  return resp;
+}
+// First run posts 5 messages. Later runs edit them in place. If one was deleted in Discord,
+// the remaining ones are removed and all 5 are posted again, so the order stays correct.
+async function publishCollections(env) {
+  const webhook = new URL(env.COLLECTIONS_WEBHOOK);
+  const messageUrl = id => {
+    const u = new URL(webhook);
+    u.pathname += `/messages/${id}`;
+    return u.toString();
+  };
+  const postUrl = new URL(webhook);
+  postUrl.searchParams.set("wait", "true"); // Discord only returns the message id with wait=true
+  const pause = () => new Promise(r => setTimeout(r, COLLECTIONS_POST_DELAY_MS));
+
+  const saved = parseObject(await env.STATE_KV.get(COLLECTIONS_IDS_KEY));
+  let ids = Array.isArray(saved?.ids) ? saved.ids : [];
+  const embeds = buildCollectionMessages();
+  let posted = 0;
+  let edited = 0;
+  let error = null;
+
+  // Check that every saved message still exists BEFORE changing anything
+  let missing = false;
+  for (const id of ids) {
+    const resp = await collectionsRequest(messageUrl(id), "GET");
+    if (resp?.status === 404) missing = true;
+    else if (!resp?.ok) return { ok: false, posted, edited, error: `Could not check existing messages (${resp ? `HTTP ${resp.status}` : "network error"})` };
+    await pause();
+  }
+  if (missing) {
+    for (const id of ids) {
+      const resp = await collectionsRequest(messageUrl(id), "DELETE");
+      if (!resp?.ok && resp?.status !== 404) return { ok: false, posted, edited, error: "Could not remove the old messages, try again" };
+      await pause();
+    }
+    ids = [];
+  }
+
+  for (let i = 0; i < embeds.length; i++) {
+    const exists = Boolean(ids[i]);
+    const resp = exists
+      ? await collectionsRequest(messageUrl(ids[i]), "PATCH", embeds[i])
+      : await collectionsRequest(postUrl.toString(), "POST", embeds[i]);
+    if (!resp?.ok) {
+      error = `Message ${i + 1} failed (${resp ? `HTTP ${resp.status}` : "network error"})`;
+      break; // stop here: a later run continues from this message, keeping the order
+    }
+    if (exists) edited++;
+    else {
+      const data = await resp.json().catch(() => null);
+      if (!data?.id) {
+        error = `Message ${i + 1} was posted but Discord returned no id. Delete it by hand before running again`;
+        break;
+      }
+      ids[i] = data.id;
+      posted++;
+    }
+    if (i < embeds.length - 1) await pause();
+  }
+
+  // One KV write per manual run, only when the ids changed
+  if (JSON.stringify(ids) !== JSON.stringify(saved?.ids ?? [])) {
+    try {
+      await env.STATE_KV.put(COLLECTIONS_IDS_KEY, JSON.stringify({ ids }));
+    } catch (err) {
+      console.log("collections ids KV write failed:", err?.message || String(err));
+      error = `${error ? `${error}. ` : ""}Message ids were not saved, so the next run would post duplicates`;
+    }
+  }
+  return { ok: !error, posted, edited, error };
+}
 // Throttle for the "runScan crashed" admin alert: a persistent crash would otherwise ping every scan.
 let lastCrashAlertMs = 0;
 const CRASH_ALERT_COOLDOWN_MS = 15 * 60 * 1000;
@@ -1197,6 +1577,24 @@ export default {
         return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
       } catch (err) {
         return new Response(`Registration request failed: ${err?.message || String(err)}`, { status: 502 });
+      }
+    }
+    // Publish the Collection Table to its Discord channel (same Authorization check as /register-commands)
+    if (url.pathname === "/post-collections") {
+      const authHeader = request.headers.get("Authorization") || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (!token || !env.DISCORD_BOT_TOKEN || !safeEqual(token, env.DISCORD_BOT_TOKEN)) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      if (!env.COLLECTIONS_WEBHOOK) {
+        return new Response("Missing COLLECTIONS_WEBHOOK", { status: 400 });
+      }
+      try {
+        const result = await publishCollections(env);
+        return Response.json(result, { status: result.ok ? 200 : 502 });
+      } catch (err) {
+        console.log("/post-collections failed:", err?.message || String(err));
+        return new Response("Posting the Collection Table failed, see the Worker logs", { status: 502 });
       }
     }
     // 2. Discord Slash Command Interactions Endpoint
@@ -1313,6 +1711,16 @@ export default {
       return new Response(null, {
         status: 204,
         headers: { ...CORS_HEADERS, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Max-Age": "86400" },
+      });
+    }
+    // Static Collection Table API: returns before visitor tracking and before any KV / cache access
+    if (url.pathname === "/collections" && (request.method === "GET" || request.method === "HEAD")) {
+      return new Response(COLLECTIONS_JSON, {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          ...CORS_HEADERS,
+          "Cache-Control": "public, max-age=3600",
+        },
       });
     }
     // 3. Website Live API Route (visitor tracking is internal only; the count is NOT in the response)
