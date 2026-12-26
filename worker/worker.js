@@ -1415,7 +1415,7 @@ function buildCollectionMessages() {
     thumbnail: { url: t.crate.icon },
     fields: t.sets.map(s => ({
       name: `Set ${s.number}`,
-      value: s.items.map(i => `${i.quantity}× ${i.name}${sourceLabel(i.source)}`).join("\n").slice(0, 1024),
+      value: s.items.map(i => `${i.quantity}× [${i.name}](${i.url})${sourceLabel(i.source)}`).join("\n").slice(0, 1024),
       inline: true,
     })),
   }));
