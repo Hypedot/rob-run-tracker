@@ -40,8 +40,7 @@
           HYPED <span class="font-mono text-emerald-400">//</span> HypeDrop
         </a>
         <span class="hidden h-4 w-px bg-[#232B3A] md:block"></span>
-        <a href="https://hyped-rob-run-tracker.pages.dev/" target="_blank" rel="noopener noreferrer"
-           class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-emerald-400 whitespace-nowrap">
+        <a href="../" class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-emerald-400 whitespace-nowrap">
           ← Back to Live Server Tracker
         </a>
       </div>
@@ -66,8 +65,7 @@
     <div class="border-t border-[#232B3A]/70 px-4 py-2 lg:hidden flex items-center gap-3">
       <input id="searchMobile" type="search" placeholder="Search clips or State ID..."
              class="flex-1 rounded-md border border-[#232B3A] bg-[#11161F] px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/70 focus:outline-none" />
-      <a href="https://hyped-rob-run-tracker.pages.dev/" target="_blank" rel="noopener noreferrer"
-         class="text-xs font-medium text-slate-400 hover:text-emerald-400 whitespace-nowrap md:hidden">← Tracker</a>
+      <a href="../" class="text-xs font-medium text-slate-400 hover:text-emerald-400 whitespace-nowrap md:hidden">← Tracker</a>
     </div>
   </header>
 
@@ -118,8 +116,7 @@
         <p class="font-display text-sm font-bold text-white">HYPED <span class="font-mono text-emerald-400">//</span> HypeDrop</p>
         <p class="mt-1 text-xs text-slate-500">Official clip-sharing companion hub for Hyped — ROB RUN Live Server Tracker.</p>
       </div>
-      <a href="https://hyped-rob-run-tracker.pages.dev/" target="_blank" rel="noopener noreferrer"
-         class="text-xs text-slate-400 hover:text-emerald-400">Open Live Server Tracker ↗</a>
+      <a href="../" class="text-xs text-slate-400 hover:text-emerald-400">← Back to Live Server Tracker</a>
     </div>
   </footer>
 
@@ -134,26 +131,24 @@
     </div>
   </div>
 
-  <!-- Drop Clip Modal (Real Trimmer + 9.5MB Auto-Compressor + Discord Multipart Upload) -->
+  <!-- Drop Clip Modal -->
   <div id="dropModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
     <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#232B3A] bg-[#11161F] shadow-2xl">
       <div class="flex items-center justify-between border-b border-[#232B3A] px-6 py-4">
         <div>
           <h2 class="font-display text-xl font-bold text-white">Drop Clip &amp; Post to Discord</h2>
-          <p class="mt-0.5 text-xs text-slate-400">Trim locally, auto-compress to 720p WebM under 9.5 MB, and upload straight to Discord.</p>
+          <p class="mt-0.5 text-xs text-slate-400">Trim locally, keep full game audio, compress to 720p WebM under 9.5 MB, and post to Discord.</p>
         </div>
         <button id="closeDropModal" type="button" class="h-8 w-8 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white">✕</button>
       </div>
 
       <form id="dropForm" class="overflow-y-auto px-6 py-5 space-y-4">
-        <!-- Step 1: Real File Dropzone -->
         <div id="dropZone" class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#334155] bg-[#0B0E14] px-5 py-8 text-center hover:border-emerald-500/60">
           <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" />
           <p class="text-sm font-semibold text-slate-100">Drag a heist clip here, or click to select a video</p>
-          <p class="mt-1 font-mono text-[11px] text-slate-400">MP4 · WEBM · MOV — Trimmed &amp; compressed locally under 9.5 MB</p>
+          <p class="mt-1 font-mono text-[11px] text-slate-400">MP4 · WEBM · MOV — Trimmed &amp; compressed locally under 9.5 MB (audio preserved)</p>
         </div>
 
-        <!-- Step 2: Live Trim Preview & Sliders -->
         <div id="trimSection" class="hidden space-y-3 rounded-xl border border-[#232B3A] bg-[#0B0E14] p-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
@@ -198,7 +193,6 @@
             </div>
           </div>
 
-          <!-- Real Compression Progress Bar -->
           <div id="compressionBox" class="hidden rounded-lg border border-[#232B3A] bg-[#11161F] p-3">
             <div class="flex items-center justify-between gap-2 text-xs">
               <span id="compressionStatusText" class="font-medium text-slate-100 truncate"></span>
@@ -298,6 +292,55 @@
     const TAGS = ['Bank Vault Heists','Fresh Wipe (<2h)','Federal Raid Escapes','Other Games'];
     const REGIONS = ['All','EU','NA','APAC'];
 
+    // --- IndexedDB store: hypedrop_blobs ---
+    const IDB_NAME = 'hypedrop_blobs';
+    const IDB_STORE = 'clips';
+    function openBlobDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function saveClipBlob(id, blob) {
+      try {
+        const db = await openBlobDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(blob, id);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); reject(tx.error); };
+        });
+      } catch {}
+    }
+    async function getClipBlob(id) {
+      try {
+        const db = await openBlobDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(id);
+          req.onsuccess = () => { db.close(); resolve(req.result instanceof Blob ? req.result : null); };
+          req.onerror = () => { db.close(); resolve(null); };
+        });
+      } catch { return null; }
+    }
+    async function deleteClipBlob(id) {
+      try {
+        const db = await openBlobDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); resolve(); };
+        });
+      } catch {}
+    }
+
     const SEED_CLIPS = [
       { id:'rr-vault-14', title:'Silent 3-Man Bank Vault Crack Before Federal Siren', summary:'Disabled the upper laser relay with 14 seconds left on the drill cycle and swept six armored duffel bags out through the service shaft.', category:'Bank Vault Heists', gameTitle:'ROB RUN', region:'EU', mode:'Veterans', serverState:'State 014', wipeAge:'1h 12m into wipe', creatorHandle:'@kestrel_ops', durationSec:47, resolution:'1080p60', fileSizeMb:8.8, upvotes:428, fireCount:312, createdAt:'2h ago', timestampMs:Date.now()-7200000, visual:'vault' },
       { id:'rr-tunnel-29', title:'Zero-Tire Tunnel Escape vs. 4-Car Federal Raid', summary:'Caught spike strips at the overpass exit, held the rear SUV drift across wet concrete, and juked the interceptor convoy into the drainage ramp.', category:'Federal Raid Escapes', gameTitle:'ROB RUN', region:'NA', mode:'Veterans', serverState:'State 029', wipeAge:'18h into wipe', creatorHandle:'@mako_driver', durationSec:54, resolution:'1080p60', fileSizeMb:9.1, upvotes:389, fireCount:274, createdAt:'5h ago', timestampMs:Date.now()-18000000, visual:'chase' },
@@ -321,20 +364,19 @@
       selectedDropTag: 'Bank Vault Heists',
       copiedId: null,
       downloadingId: null,
-      // Real trimmer/compressor state
       sourceFile: null,
       sourceUrl: null,
       sourceDuration: 0,
       sourceSizeMb: 0,
       startTime: 0,
       endTime: 0,
-      compressed: null, // { blob, objectUrl, sizeMb, width, height, durationSec, mimeType }
+      compressed: null,
       abortCtrl: null,
     };
 
     const esc = (s) => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    const fmtDur = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-    const slugify = (t) => `hypedrop-${(String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'clip')}.webm`;
+    const fmtDur = (s) => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
+    const slugify = (t) => 'hypedrop-' + (String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'clip') + '.webm';
     const validWebhook = (u) => {
       try {
         const p = new URL(u.trim());
@@ -358,13 +400,23 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
     }
 
+    async function deleteUserClip(id) {
+      const found = state.userClips.find(c => c.id === id);
+      if (found && found.videoUrl) URL.revokeObjectURL(found.videoUrl);
+      state.userClips = state.userClips.filter(c => c.id !== id);
+      localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
+      await deleteClipBlob(id);
+      render();
+      toast('Clip deleted');
+    }
+
     async function downloadClip(id) {
       const clip = allClips().find(c => c.id === id);
       if (!clip) return;
       const fname = clip.downloadFilename || slugify(clip.title);
       if (clip.videoUrl) {
         triggerDownload(clip.videoUrl, fname);
-        toast(`Downloading ${fname} (${clip.fileSizeMb.toFixed(2)} MB)`);
+        toast('Downloading ' + fname + ' (' + clip.fileSizeMb.toFixed(2) + ' MB)');
         return;
       }
       state.downloadingId = id; render();
@@ -391,11 +443,11 @@
             ctx.strokeStyle = '#10B981'; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(480, 270, 110 + Math.sin(p*Math.PI)*18, 0, Math.PI*2); ctx.stroke();
             ctx.fillStyle = '#10B981'; ctx.font = 'bold 16px monospace';
-            ctx.fillText(`HYPED // HypeDrop  ·  ${clip.region} · ${clip.mode} · ${clip.serverState}`, 28, 38);
+            ctx.fillText('HYPED // HypeDrop  ·  ' + clip.region + ' · ' + clip.mode + ' · ' + clip.serverState, 28, 38);
             ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 26px sans-serif';
             ctx.fillText(clip.title.slice(0, 52), 28, 484);
             ctx.fillStyle = '#94A3B8'; ctx.font = '15px monospace';
-            ctx.fillText(`${clip.creatorHandle} · ${clip.category}`, 28, 512);
+            ctx.fillText(clip.creatorHandle + ' · ' + clip.category, 28, 512);
             ctx.fillStyle = '#10B981'; ctx.fillRect(28, 524, 904 * p, 3);
             if (p < 1) requestAnimationFrame(step); else rec.stop();
           };
@@ -404,24 +456,27 @@
         const url = URL.createObjectURL(blob);
         triggerDownload(url, fname);
         setTimeout(() => URL.revokeObjectURL(url), 8000);
-        toast(`Downloaded ${fname} (${(blob.size/1048576).toFixed(2)} MB WebM)`);
-      } catch (err) {
+        toast('Downloaded ' + fname + ' (' + (blob.size/1048576).toFixed(2) + ' MB WebM)');
+      } catch {
         toast('Export failed in this browser');
       } finally {
         state.downloadingId = null; render();
       }
     }
 
+    // --- Real <9.5MB WebM Compressor with Web Audio API silent game-audio preservation ---
     async function compressTrimmedClip(onProgress, signal) {
       if (!state.sourceUrl) throw new Error('Select a video file first.');
       if (!window.MediaRecorder) throw new Error('Browser does not support MediaRecorder.');
       const dur = Math.max(0.5, state.endTime - state.startTime);
-      const bps = targetBps(dur);
+      const rawBps = targetBps(dur);
       const mime = pickMime();
 
       const vid = document.createElement('video');
       vid.src = state.sourceUrl;
-      vid.muted = true;
+      // Do NOT mute vid (muting silences audio capture in Chrome); AudioContext keeps playback silent
+      vid.muted = false;
+      vid.volume = 1;
       vid.playsInline = true;
       vid.preload = 'auto';
       if (vid.readyState < 1) await waitEv(vid, 'loadedmetadata');
@@ -438,20 +493,50 @@
 
       const stream = canvas.captureStream(30);
       const tracks = [...stream.getVideoTracks()];
+
+      // Route game audio silently via Web Audio API: createMediaElementSource -> createMediaStreamDestination
+      let audioCtx = null;
       try {
-        const cap = vid.captureStream || vid.mozCaptureStream;
-        if (cap) cap.call(vid).getAudioTracks().forEach(t => tracks.push(t));
-      } catch {}
+        const AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtxCtor) {
+          audioCtx = new AudioCtxCtor();
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          const sourceNode = audioCtx.createMediaElementSource(vid);
+          const destNode = audioCtx.createMediaStreamDestination();
+          sourceNode.connect(destNode);
+          // Intentionally NOT connected to audioCtx.destination so encoding stays silent in speakers
+          destNode.stream.getAudioTracks().forEach(t => tracks.push(t));
+        }
+      } catch {
+        if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+      }
+
       const mixed = new MediaStream(tracks);
+      const hasAudio = mixed.getAudioTracks().length > 0;
+      const bps = hasAudio ? Math.max(200000, rawBps - 96000) : rawBps;
+
       let rec;
-      try { rec = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: bps, ...(mixed.getAudioTracks().length ? { audioBitsPerSecond: 96000 } : {}) }); }
-      catch { rec = new MediaRecorder(mixed, { videoBitsPerSecond: bps }); }
+      try {
+        rec = new MediaRecorder(mixed, {
+          mimeType: mime,
+          videoBitsPerSecond: bps,
+          ...(hasAudio ? { audioBitsPerSecond: 96000 } : {}),
+        });
+      } catch {
+        rec = new MediaRecorder(mixed, { videoBitsPerSecond: bps });
+      }
 
       const chunks = [];
       rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
       let done = false, raf = 0, iv = 0;
-      const stopAll = () => { cancelAnimationFrame(raf); clearInterval(iv); vid.pause(); mixed.getTracks().forEach(t => t.stop()); };
+      const stopAll = () => {
+        cancelAnimationFrame(raf);
+        clearInterval(iv);
+        vid.pause();
+        mixed.getTracks().forEach(t => t.stop());
+        if (audioCtx) { const c = audioCtx; audioCtx = null; c.close().catch(() => {}); }
+      };
 
       return await new Promise((resolve, reject) => {
         const onAbort = () => {
@@ -468,7 +553,7 @@
           const type = rec.mimeType || mime;
           const blob = new Blob(chunks, { type });
           const sizeMb = Number((blob.size / 1048576).toFixed(2));
-          onProgress(100, `Ready: ${sizeMb.toFixed(2)} MB (< 9.5 MB WebM)`);
+          onProgress(100, 'Ready: ' + sizeMb.toFixed(2) + ' MB (< 9.5 MB WebM)');
           resolve({ blob, objectUrl: URL.createObjectURL(blob), sizeMb, width: w, height: h, durationSec: Math.max(1, Math.round(dur)), mimeType: type });
         };
 
@@ -476,7 +561,7 @@
           if (done) return;
           ctx.drawImage(vid, 0, 0, w, h);
           const pct = Math.min(99, Math.max(2, Math.round(((vid.currentTime - state.startTime) / dur) * 100)));
-          onProgress(pct, `Encoding ${w}×${h} WebM · ${(bps/1000000).toFixed(2)} Mbps`);
+          onProgress(pct, 'Encoding ' + w + '×' + h + ' WebM · ' + (bps/1000000).toFixed(2) + ' Mbps');
           if (vid.currentTime >= state.endTime - 0.04 || vid.ended) {
             if (rec.state !== 'inactive') rec.stop();
             return;
@@ -489,7 +574,7 @@
         iv = setInterval(() => {
           if (done) return;
           const pct = Math.min(99, Math.max(2, Math.round(((vid.currentTime - state.startTime) / dur) * 100)));
-          onProgress(pct, `Encoding ${w}×${h} WebM · ${(bps/1000000).toFixed(2)} Mbps`);
+          onProgress(pct, 'Encoding ' + w + '×' + h + ' WebM · ' + (bps/1000000).toFixed(2) + ' Mbps');
           if (vid.currentTime >= state.endTime - 0.04 || vid.ended) { if (rec.state !== 'inactive') rec.stop(); }
         }, 250);
         vid.play().then(() => { raf = requestAnimationFrame(tick); }).catch(() => { done = true; stopAll(); reject(new Error('Playback blocked during encode.')); });
@@ -505,15 +590,15 @@
         radar: ['#10B981','#F59E0B','DROP RADAR'],
       };
       const [c1, c2, label] = palettes[clip.visual] || palettes.radar;
-      return `<svg viewBox="0 0 640 360" class="h-full w-full bg-[#0D131C]" aria-hidden="true">
-        <defs><pattern id="g_${esc(clip.id)}" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.9"/></pattern>
-        <radialGradient id="r_${esc(clip.id)}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="${c1}" stop-opacity="0.28"/><stop offset="100%" stop-color="#0B0E14" stop-opacity="0"/></radialGradient></defs>
-        <rect width="640" height="360" fill="url(#g_${esc(clip.id)})"/><rect width="640" height="360" fill="url(#r_${esc(clip.id)})"/>
-        <circle cx="320" cy="180" r="110" fill="none" stroke="${c1}" stroke-opacity="0.35" stroke-width="1.5"/>
-        <circle cx="320" cy="180" r="64" fill="none" stroke="${c2}" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="6 6"/>
-        <path d="M 160 245 L 255 190 L 320 180 L 405 135 L 480 112" fill="none" stroke="${c2}" stroke-width="2.5" stroke-dasharray="7 5"/>
-        <circle cx="160" cy="245" r="5" fill="${c1}"/><circle cx="320" cy="180" r="6" fill="${c2}"/><circle cx="480" cy="112" r="5" fill="${c1}"/>
-        <text x="20" y="30" fill="${c1}" font-family="JetBrains Mono, monospace" font-size="13">${esc(clip.region)} · ${esc(clip.serverState)} · ${label}</text></svg>`;
+      return '<svg viewBox="0 0 640 360" class="h-full w-full bg-[#0D131C]" aria-hidden="true">' +
+        '<defs><pattern id="g_' + esc(clip.id) + '" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.9"/></pattern>' +
+        '<radialGradient id="r_' + esc(clip.id) + '" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="' + c1 + '" stop-opacity="0.28"/><stop offset="100%" stop-color="#0B0E14" stop-opacity="0"/></radialGradient></defs>' +
+        '<rect width="640" height="360" fill="url(#g_' + esc(clip.id) + ')"/><rect width="640" height="360" fill="url(#r_' + esc(clip.id) + ')"/>' +
+        '<circle cx="320" cy="180" r="110" fill="none" stroke="' + c1 + '" stroke-opacity="0.35" stroke-width="1.5"/>' +
+        '<circle cx="320" cy="180" r="64" fill="none" stroke="' + c2 + '" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="6 6"/>' +
+        '<path d="M 160 245 L 255 190 L 320 180 L 405 135 L 480 112" fill="none" stroke="' + c2 + '" stroke-width="2.5" stroke-dasharray="7 5"/>' +
+        '<circle cx="160" cy="245" r="5" fill="' + c1 + '"/><circle cx="320" cy="180" r="6" fill="' + c2 + '"/><circle cx="480" cy="112" r="5" fill="' + c1 + '"/>' +
+        '<text x="20" y="30" fill="' + c1 + '" font-family="JetBrains Mono, monospace" font-size="13">' + esc(clip.region) + ' · ' + esc(clip.serverState) + ' · ' + label + '</text></svg>';
     }
 
     const allClips = () => [...state.userClips, ...SEED_CLIPS].map(c => ({
@@ -526,7 +611,7 @@
       clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    const embedText = (clip) => `[${clip.title}](${location.origin}${location.pathname}#clip=${encodeURIComponent(clip.id)}) — ${clip.region} · ${clip.mode} · ${clip.serverState} | ${clip.creatorHandle}`;
+    const embedText = (clip) => '[' + clip.title + '](' + location.origin + location.pathname + '#clip=' + encodeURIComponent(clip.id) + ') — ' + clip.region + ' · ' + clip.mode + ' · ' + clip.serverState + ' | ' + clip.creatorHandle;
 
     async function copyEmbed(id) {
       const clip = allClips().find(c => c.id === id); if (!clip) return;
@@ -544,32 +629,40 @@
 
     function openPlayer(id) {
       const clip = allClips().find(c => c.id === id); if (!clip) return;
-      document.getElementById('playerModalMeta').textContent = `${clip.region} · ${clip.mode} · ${clip.serverState} · ${clip.category}`;
-      document.getElementById('playerModalContent').innerHTML = `
-        <div class="relative aspect-video w-full overflow-hidden bg-black">
-          ${clip.videoUrl ? `<video src="${esc(clip.videoUrl)}" controls autoplay class="h-full w-full object-contain"></video>` : visualSvg(clip)}
-        </div>
-        <div class="p-6 space-y-4">
-          <h2 class="font-display text-2xl font-bold text-white">${esc(clip.title)}</h2>
-          <p class="text-sm text-slate-300">${esc(clip.summary)}</p>
-          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">
-            <div class="font-mono text-xs text-slate-400">${esc(clip.creatorHandle)} · ${fmtDur(clip.durationSec)} · ${esc(clip.resolution)} · ${clip.fileSizeMb.toFixed(2)} MB</div>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="downloadClip('${esc(clip.id)}')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 font-mono text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">⬇ Download (&lt;9.5MB)</button>
-              <button onclick="copyEmbed('${esc(clip.id)}')" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Copy Discord Embed</button>
-            </div>
-          </div>
-          <div class="rounded-lg border border-[#232B3A] bg-[#0B0E14] p-3 font-mono text-[11px] text-slate-400 break-all">${esc(embedText(clip))}</div>
-        </div>`;
+      document.getElementById('playerModalMeta').textContent = clip.region + ' · ' + clip.mode + ' · ' + clip.serverState + ' · ' + clip.category;
+      document.getElementById('playerModalContent').innerHTML =
+        '<div class="relative aspect-video w-full overflow-hidden bg-black">' +
+        (clip.videoUrl ? '<video src="' + esc(clip.videoUrl) + '" controls autoplay class="h-full w-full object-contain"></video>' : visualSvg(clip)) +
+        '</div>' +
+        '<div class="p-6 space-y-4">' +
+        '<h2 class="font-display text-2xl font-bold text-white">' + esc(clip.title) + '</h2>' +
+        '<p class="text-sm text-slate-300">' + esc(clip.summary) + '</p>' +
+        '<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">' +
+        '<div class="font-mono text-xs text-slate-400">' + esc(clip.creatorHandle) + ' · ' + fmtDur(clip.durationSec) + ' · ' + esc(clip.resolution) + ' · ' + clip.fileSizeMb.toFixed(2) + ' MB</div>' +
+        '<div class="flex flex-wrap gap-2">' +
+        '<button onclick="downloadClip(\'' + esc(clip.id) + '\')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 font-mono text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">⬇ Download (&lt;9.5MB)</button>' +
+        '<button onclick="copyEmbed(\'' + esc(clip.id) + '\')" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Copy Discord Embed</button>' +
+        '</div></div>' +
+        '<div class="rounded-lg border border-[#232B3A] bg-[#0B0E14] p-3 font-mono text-[11px] text-slate-400 break-all">' + esc(embedText(clip)) + '</div>' +
+        '</div>';
       document.getElementById('playerModal').classList.remove('hidden');
     }
+
+    // --- Auto-open shared #clip= links on load and hashchange ---
+    function handleClipHash() {
+      if (location.hash && location.hash.startsWith('#clip=')) {
+        const id = decodeURIComponent(location.hash.slice('#clip='.length).split('&')[0]);
+        if (id && allClips().some(c => c.id === id)) openPlayer(id);
+      }
+    }
+    window.addEventListener('hashchange', handleClipHash);
 
     function updateTrimReadout() {
       const dur = Math.max(0, state.endTime - state.startTime);
       document.getElementById('startVal').textContent = state.startTime.toFixed(1) + 's';
       document.getElementById('endVal').textContent = state.endTime.toFixed(1) + 's';
-      document.getElementById('trimBadge').textContent = `${state.startTime.toFixed(1)}s → ${state.endTime.toFixed(1)}s (${dur.toFixed(1)}s)`;
-      document.getElementById('bitrateReadout').textContent = `Target: ~${(targetBps(dur)/1000000).toFixed(2)} Mbps · ≤ 9.0 MB`;
+      document.getElementById('trimBadge').textContent = state.startTime.toFixed(1) + 's → ' + state.endTime.toFixed(1) + 's (' + dur.toFixed(1) + 's)';
+      document.getElementById('bitrateReadout').textContent = 'Target: ~' + (targetBps(dur)/1000000).toFixed(2) + ' Mbps · ≤ 9.0 MB';
     }
 
     function resetUploadState() {
@@ -612,17 +705,17 @@
         const er = document.getElementById('endRange');
         sr.max = er.max = d; sr.value = 0; er.value = state.endTime;
         const over = state.sourceSizeMb > 9.5 ? ' · Over 9.5 MB (will auto-compress)' : '';
-        document.getElementById('sourceFileMeta').textContent = `${state.sourceSizeMb.toFixed(2)} MB · ${fmtDur(d)} · ${probe.videoWidth}×${probe.videoHeight}${over}`;
+        document.getElementById('sourceFileMeta').textContent = state.sourceSizeMb.toFixed(2) + ' MB · ' + fmtDur(d) + ' · ' + probe.videoWidth + '×' + probe.videoHeight + over;
         updateTrimReadout();
       };
     }
 
-    function setProgressUI(pct, text, barClass = 'bg-amber-400', showAbort = true) {
+    function setProgressUI(pct, text, barClass, showAbort) {
       document.getElementById('compressionBox').classList.remove('hidden');
       document.getElementById('compressionPct').textContent = pct === null ? 'POST' : pct + '%';
       document.getElementById('compressionStatusText').textContent = text;
       const bar = document.getElementById('compressionBar');
-      bar.className = `h-full rounded-full transition-[width] duration-150 ${barClass}`;
+      bar.className = 'h-full rounded-full transition-[width] duration-150 ' + (barClass || 'bg-amber-400');
       bar.style.width = pct === null ? '100%' : pct + '%';
       document.getElementById('abortCompressBtn').classList.toggle('hidden', !showAbort);
     }
@@ -630,10 +723,10 @@
     async function runEncode() {
       state.abortCtrl = new AbortController();
       document.getElementById('compressionSizes').innerHTML = '';
-      setProgressUI(0, 'Starting 720p WebM encoder...', 'bg-amber-400', true);
+      setProgressUI(0, 'Starting 720p WebM encoder (audio preserved)...', 'bg-amber-400', true);
       const res = await compressTrimmedClip((pct, txt) => setProgressUI(pct, txt, pct === 100 ? 'bg-emerald-400' : 'bg-amber-400', pct < 100), state.abortCtrl.signal);
       state.compressed = res;
-      document.getElementById('compressionSizes').innerHTML = `<span>${state.sourceSizeMb.toFixed(2)} MB → <strong class="text-emerald-300">${res.sizeMb.toFixed(2)} MB</strong> (${res.width}×${res.height})</span><button type="button" onclick="triggerDownload('${res.objectUrl}','${esc(slugify(document.getElementById('clipTitleInput').value))}')" class="text-emerald-400 hover:text-emerald-300">⬇ Download WebM</button>`;
+      document.getElementById('compressionSizes').innerHTML = '<span>' + state.sourceSizeMb.toFixed(2) + ' MB → <strong class="text-emerald-300">' + res.sizeMb.toFixed(2) + ' MB</strong> (' + res.width + '×' + res.height + ')</span><button type="button" onclick="triggerDownload(\'' + res.objectUrl + '\',\'' + esc(slugify(document.getElementById('clipTitleInput').value)) + '\')" class="text-emerald-400 hover:text-emerald-300">⬇ Download WebM</button>';
       document.getElementById('submitDropBtn').textContent = document.getElementById('webhookInput').value.trim() ? 'Upload & Send to Discord' : 'Publish to HypeDrop';
       return res;
     }
@@ -644,44 +737,35 @@
       const top3 = [...clips].filter(c => c.gameTitle === 'ROB RUN').sort((a,b) => (b.upvotes+b.fireCount)-(a.upvotes+a.fireCount)).slice(0,3);
       const active = top3[state.spotlightIdx] || top3[0];
       if (active) {
-        document.getElementById('spotlightContainer').innerHTML = `
-          <div class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-8">
-            <div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer('${esc(active.id)}')">
-              ${active.videoUrl ? `<video src="${esc(active.videoUrl)}" muted loop autoplay playsinline class="h-full w-full object-contain"></video>` : visualSvg(active)}
-              <div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">${fmtDur(active.durationSec)}</div>
-            </div>
-            <div class="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
-              <div>
-                <div class="font-mono text-xs text-slate-400"><span class="font-semibold text-amber-400">Rank #${state.spotlightIdx+1}</span> · <span class="text-emerald-400">${esc(active.region)}</span> · ${esc(active.mode)} · ${esc(active.serverState)}</div>
-                <h2 class="mt-2 font-display text-2xl font-bold text-white cursor-pointer hover:text-emerald-300" onclick="openPlayer('${esc(active.id)}')">${esc(active.title)}</h2>
-                <p class="mt-2 text-sm text-slate-300">${esc(active.summary)}</p>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">
-                <span class="font-mono text-sm font-semibold text-slate-100">${esc(active.creatorHandle)} · <span class="text-xs text-slate-400">${active.fileSizeMb.toFixed(1)} MB</span></span>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button onclick="toggleVote('${esc(active.id)}','fire')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ${state.fires[active.id]?'border-amber-500/60 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">Fire ${active.fireCount}</button>
-                  <button onclick="toggleVote('${esc(active.id)}','up')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ${state.upvotes[active.id]?'border-emerald-500/60 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">▲ ${active.upvotes}</button>
-                  <button onclick="copyEmbed('${esc(active.id)}')" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ${state.copiedId===active.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===active.id?'Copied!':'Copy Embed'}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="flex flex-col divide-y divide-[#232B3A] overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-4">
-            <div class="px-5 py-3.5 font-mono text-xs font-semibold text-slate-300">Top 3 This Wipe</div>
-            ${top3.map((c,i) => `
-              <button onclick="state.spotlightIdx=${i};render()" class="flex flex-1 items-start gap-3 p-4 text-left hover:bg-[#171E2A] ${i===state.spotlightIdx?'bg-[#171E2A]':''}">
-                <div class="h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-black">${c.videoUrl ? `<video src="${esc(c.videoUrl)}" muted class="h-full w-full object-cover"></video>` : visualSvg(c)}</div>
-                <div class="min-w-0 flex-1">
-                  <div class="font-mono text-[11px]"><span class="font-bold ${i===0?'text-amber-400':'text-slate-400'}">#${i+1}</span> · <span class="text-slate-400">${esc(c.region)} · ${esc(c.mode)}</span></div>
-                  <p class="mt-1 line-clamp-2 text-sm font-semibold text-slate-100">${esc(c.title)}</p>
-                  <div class="mt-1 font-mono text-[11px] text-slate-400">${esc(c.creatorHandle)} · ▲ ${c.upvotes}</div>
-                </div>
-              </button>`).join('')}
-          </div>`;
+        document.getElementById('spotlightContainer').innerHTML =
+          '<div class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-8">' +
+          '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(active.id) + '\')">' +
+          (active.videoUrl ? '<video src="' + esc(active.videoUrl) + '" muted loop autoplay playsinline class="h-full w-full object-contain"></video>' : visualSvg(active)) +
+          '<div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">' + fmtDur(active.durationSec) + '</div></div>' +
+          '<div class="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6"><div>' +
+          '<div class="font-mono text-xs text-slate-400"><span class="font-semibold text-amber-400">Rank #' + (state.spotlightIdx+1) + '</span> · <span class="text-emerald-400">' + esc(active.region) + '</span> · ' + esc(active.mode) + ' · ' + esc(active.serverState) + '</div>' +
+          '<h2 class="mt-2 font-display text-2xl font-bold text-white cursor-pointer hover:text-emerald-300" onclick="openPlayer(\'' + esc(active.id) + '\')">' + esc(active.title) + '</h2>' +
+          '<p class="mt-2 text-sm text-slate-300">' + esc(active.summary) + '</p></div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">' +
+          '<span class="font-mono text-sm font-semibold text-slate-100">' + esc(active.creatorHandle) + ' · <span class="text-xs text-slate-400">' + active.fileSizeMb.toFixed(1) + ' MB</span></span>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+          '<button onclick="toggleVote(\'' + esc(active.id) + '\',\'fire\')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ' + (state.fires[active.id]?'border-amber-500/60 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">Fire ' + active.fireCount + '</button>' +
+          '<button onclick="toggleVote(\'' + esc(active.id) + '\',\'up\')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ' + (state.upvotes[active.id]?'border-emerald-500/60 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + active.upvotes + '</button>' +
+          '<button onclick="copyEmbed(\'' + esc(active.id) + '\')" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ' + (state.copiedId===active.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]') + '">' + (state.copiedId===active.id?'Copied!':'Copy Embed') + '</button>' +
+          '</div></div></div></div>' +
+          '<div class="flex flex-col divide-y divide-[#232B3A] overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-4">' +
+          '<div class="px-5 py-3.5 font-mono text-xs font-semibold text-slate-300">Top 3 This Wipe</div>' +
+          top3.map((c,i) =>
+            '<button onclick="state.spotlightIdx=' + i + ';render()" class="flex flex-1 items-start gap-3 p-4 text-left hover:bg-[#171E2A] ' + (i===state.spotlightIdx?'bg-[#171E2A]':'') + '">' +
+            '<div class="h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-black">' + (c.videoUrl ? '<video src="' + esc(c.videoUrl) + '" muted class="h-full w-full object-cover"></video>' : visualSvg(c)) + '</div>' +
+            '<div class="min-w-0 flex-1"><div class="font-mono text-[11px]"><span class="font-bold ' + (i===0?'text-amber-400':'text-slate-400') + '">#' + (i+1) + '</span> · <span class="text-slate-400">' + esc(c.region) + ' · ' + esc(c.mode) + '</span></div>' +
+            '<p class="mt-1 line-clamp-2 text-sm font-semibold text-slate-100">' + esc(c.title) + '</p>' +
+            '<div class="mt-1 font-mono text-[11px] text-slate-400">' + esc(c.creatorHandle) + ' · ▲ ' + c.upvotes + '</div></div></button>'
+          ).join('') + '</div>';
       }
 
-      document.getElementById('filterPills').innerHTML = FILTERS.map(f => `<button onclick="state.activeFilter='${f}';render()" class="rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap ${state.activeFilter===f?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#11161F] text-slate-400 hover:text-slate-100'}">${f}</button>`).join('');
-      document.getElementById('regionToggle').innerHTML = REGIONS.map(r => `<button onclick="state.activeRegion='${r}';render()" class="rounded-md px-2.5 py-1 font-mono text-[11px] ${state.activeRegion===r?'bg-[#232B3A] text-white':'text-slate-400 hover:text-slate-200'}">${r}</button>`).join('');
+      document.getElementById('filterPills').innerHTML = FILTERS.map(f => '<button onclick="state.activeFilter=\'' + f + '\';render()" class="rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap ' + (state.activeFilter===f?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#11161F] text-slate-400 hover:text-slate-100') + '">' + f + '</button>').join('');
+      document.getElementById('regionToggle').innerHTML = REGIONS.map(r => '<button onclick="state.activeRegion=\'' + r + '\';render()" class="rounded-md px-2.5 py-1 font-mono text-[11px] ' + (state.activeRegion===r?'bg-[#232B3A] text-white':'text-slate-400 hover:text-slate-200') + '">' + r + '</button>').join('');
 
       const q = state.search.trim().toLowerCase();
       let list = clips.filter(c => {
@@ -689,49 +773,60 @@
         else if (state.activeFilter === 'Veterans' && c.mode !== 'Veterans') return false;
         else if (['Bank Vault Heists','Fresh Wipe (<2h)','Federal Raid Escapes','Other Games'].includes(state.activeFilter) && c.category !== state.activeFilter) return false;
         if (state.activeRegion !== 'All' && c.region !== state.activeRegion) return false;
-        return !q || `${c.title} ${c.creatorHandle} ${c.serverState} ${c.category} ${c.mode} ${c.region}`.toLowerCase().includes(q);
+        return !q || (c.title + ' ' + c.creatorHandle + ' ' + c.serverState + ' ' + c.category + ' ' + c.mode + ' ' + c.region).toLowerCase().includes(q);
       });
       if (state.sortBy === 'Most Upvoted') list.sort((a,b) => b.upvotes - a.upvotes);
       else if (state.sortBy === 'Newest') list.sort((a,b) => b.timestampMs - a.timestampMs);
       else list.sort((a,b) => (b.upvotes+b.fireCount*1.3) - (a.upvotes+a.fireCount*1.3));
 
-      document.getElementById('clipCountLabel').textContent = `${list.length} ${list.length===1?'clip':'clips'}`;
+      document.getElementById('clipCountLabel').textContent = list.length + (list.length===1?' clip':' clips');
       document.getElementById('feedHeading').textContent = state.activeFilter === 'All Clips' ? 'Community Clip Feed' : state.activeFilter;
-      document.getElementById('clipGrid').innerHTML = list.length ? list.map(c => `
-        <article class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F]">
-          <div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer('${esc(c.id)}')">
-            ${c.videoUrl ? `<video src="${esc(c.videoUrl)}" muted playsinline class="h-full w-full object-contain"></video>` : visualSvg(c)}
-            <div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">${fmtDur(c.durationSec)}</div>
-          </div>
-          <div class="flex flex-1 flex-col justify-between gap-4 p-4">
-            <div>
-              <div class="font-mono text-[11px] text-slate-400"><span class="text-emerald-400">${esc(c.region)}</span> · ${esc(c.mode)} · ${esc(c.serverState)}</div>
-              <h3 class="mt-1.5 font-display text-base font-bold text-slate-100 cursor-pointer hover:text-emerald-300" onclick="openPlayer('${esc(c.id)}')">${esc(c.title)}</h3>
-              <div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>${esc(c.creatorHandle)}</span><span class="text-slate-500">${c.fileSizeMb.toFixed(1)} MB · ${esc(c.createdAt)}</span></div>
-            </div>
-            <div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex gap-1.5">
-                  <button onclick="toggleVote('${esc(c.id)}','up')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ${state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">▲ ${c.upvotes}</button>
-                  <button onclick="toggleVote('${esc(c.id)}','fire')" class="rounded-md border px-2 py-1.5 font-mono text-xs ${state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400'}">Fire ${c.fireCount}</button>
-                </div>
-                <button onclick="copyEmbed('${esc(c.id)}')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ${state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===c.id?'Copied!':'Copy Embed'}</button>
-              </div>
-              <button onclick="downloadClip('${esc(c.id)}')" ${state.downloadingId===c.id?'disabled':''}
-                      class="w-full rounded-md border border-[#232B3A] bg-[#0B0E14] px-3 py-1.5 font-mono text-[11px] font-medium text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:opacity-60">
-                ${state.downloadingId===c.id ? 'Preparing WebM...' : '⬇ Download (<9.5MB)'}
-              </button>
-            </div>
-          </div>
-        </article>`).join('') : `<div class="col-span-full rounded-xl border border-[#232B3A] bg-[#11161F] p-12 text-center text-sm text-slate-400">No clips match your filters.</div>`;
+      document.getElementById('clipGrid').innerHTML = list.length ? list.map(c =>
+        '<article class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F]">' +
+        '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(c.id) + '\')">' +
+        (c.videoUrl ? '<video src="' + esc(c.videoUrl) + '" muted playsinline class="h-full w-full object-contain"></video>' : visualSvg(c)) +
+        '<div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">' + fmtDur(c.durationSec) + '</div></div>' +
+        '<div class="flex flex-1 flex-col justify-between gap-4 p-4"><div>' +
+        '<div class="font-mono text-[11px] text-slate-400"><span class="text-emerald-400">' + esc(c.region) + '</span> · ' + esc(c.mode) + ' · ' + esc(c.serverState) + '</div>' +
+        '<h3 class="mt-1.5 font-display text-base font-bold text-slate-100 cursor-pointer hover:text-emerald-300" onclick="openPlayer(\'' + esc(c.id) + '\')">' + esc(c.title) + '</h3>' +
+        '<div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>' + esc(c.creatorHandle) + '</span><span class="text-slate-500">' + c.fileSizeMb.toFixed(1) + ' MB · ' + esc(c.createdAt) + '</span></div></div>' +
+        '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex items-center justify-between gap-2"><div class="flex gap-1.5">' +
+        '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'up\')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ' + (state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + c.upvotes + '</button>' +
+        '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'fire\')" class="rounded-md border px-2 py-1.5 font-mono text-xs ' + (state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400') + '">Fire ' + c.fireCount + '</button>' +
+        (c.isUserSubmitted ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
+        '</div>' +
+        '<button onclick="copyEmbed(\'' + esc(c.id) + '\')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ' + (state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]') + '">' + (state.copiedId===c.id?'Copied!':'Copy Embed') + '</button>' +
+        '</div>' +
+        '<button onclick="downloadClip(\'' + esc(c.id) + '\')" ' + (state.downloadingId===c.id?'disabled':'') +
+        ' class="w-full rounded-md border border-[#232B3A] bg-[#0B0E14] px-3 py-1.5 font-mono text-[11px] font-medium text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:opacity-60">' +
+        (state.downloadingId===c.id ? 'Preparing WebM...' : '⬇ Download (<9.5MB)') +
+        '</button></div></div></article>'
+      ).join('') : '<div class="col-span-full rounded-xl border border-[#232B3A] bg-[#11161F] p-12 text-center text-sm text-slate-400">No clips match your filters.</div>';
 
-      document.getElementById('dropTagPicker').innerHTML = TAGS.map(t => `<button type="button" onclick="state.selectedDropTag='${t}';render()" class="rounded-lg px-3 py-1.5 text-xs font-medium ${state.selectedDropTag===t?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#0B0E14] text-slate-400'}">${t}</button>`).join('');
+      document.getElementById('dropTagPicker').innerHTML = TAGS.map(t => '<button type="button" onclick="state.selectedDropTag=\'' + t + '\';render()" class="rounded-lg px-3 py-1.5 text-xs font-medium ' + (state.selectedDropTag===t?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#0B0E14] text-slate-400') + '">' + t + '</button>').join('');
     }
 
-    // Bindings
+    // --- Hydrate persisted video blobs from IndexedDB on startup ---
+    async function hydrateBlobs() {
+      let changed = false;
+      for (const clip of state.userClips) {
+        const blob = await getClipBlob(clip.id);
+        if (blob) {
+          clip.videoUrl = URL.createObjectURL(blob);
+          changed = true;
+        }
+      }
+      if (changed) render();
+      handleClipHash();
+    }
+
+    // Event bindings
     ['searchDesktop','searchMobile'].forEach(id => document.getElementById(id).addEventListener('input', e => { state.search = e.target.value; render(); }));
     document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; render(); });
-    document.getElementById('closePlayerModal').onclick = () => document.getElementById('playerModal').classList.add('hidden');
+    document.getElementById('closePlayerModal').onclick = () => {
+      document.getElementById('playerModal').classList.add('hidden');
+      if (location.hash.startsWith('#clip=')) history.replaceState(null, '', location.pathname);
+    };
     document.getElementById('openDropBtn').onclick = () => {
       document.getElementById('webhookInput').value = state.webhookUrl;
       if (state.discordUser) document.getElementById('clipHandleInput').value = state.discordUser.handle;
@@ -784,7 +879,7 @@
       const newClip = {
         id: 'u-' + Date.now().toString(36),
         title,
-        summary: document.getElementById('clipSummaryInput').value.trim() || `Trimmed ${res.durationSec}s ${state.selectedDropTag} clip.`,
+        summary: document.getElementById('clipSummaryInput').value.trim() || ('Trimmed ' + res.durationSec + 's ' + state.selectedDropTag + ' clip.'),
         category: state.selectedDropTag,
         gameTitle: state.selectedDropTag === 'Other Games' ? 'Other Game' : 'ROB RUN',
         region: document.getElementById('clipRegionInput').value,
@@ -793,22 +888,23 @@
         wipeAge: 'Wipe Cycle 48',
         creatorHandle: handle,
         durationSec: res.durationSec,
-        resolution: `${res.width}×${res.height}`,
+        resolution: res.width + '×' + res.height,
         fileSizeMb: res.sizeMb,
         upvotes: 1, fireCount: 1,
         createdAt: 'Just now', timestampMs: Date.now(),
         videoUrl: res.objectUrl,
         downloadFilename: slugify(title),
+        isUserSubmitted: true,
         visual: state.selectedDropTag === 'Bank Vault Heists' ? 'vault' : state.selectedDropTag === 'Federal Raid Escapes' ? 'chase' : 'radar',
       };
 
       if (wh) {
         localStorage.setItem('hd_webhook', wh); state.webhookUrl = wh;
-        setProgressUI(null, `Uploading hypedrop-clip.webm (${res.sizeMb.toFixed(2)} MB) to Discord...`, 'bg-[#5865F2] animate-pulse', false);
+        setProgressUI(null, 'Uploading hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord...', 'bg-[#5865F2] animate-pulse', false);
         try {
           const payload = {
             username: 'HypeDrop · ROB RUN',
-            content: `New clip dropped on HypeDrop by **${newClip.creatorHandle}**`,
+            content: 'New clip dropped on HypeDrop by **' + newClip.creatorHandle + '**',
             embeds: [{
               title: newClip.title,
               description: newClip.summary,
@@ -817,7 +913,7 @@
                 { name: 'Region', value: newClip.region, inline: true },
                 { name: 'Mode', value: newClip.mode, inline: true },
                 { name: 'Heist Tag', value: newClip.category, inline: true },
-                { name: 'Server / Size', value: `${newClip.serverState} · ${newClip.fileSizeMb.toFixed(2)} MB · ${fmtDur(newClip.durationSec)}`, inline: false },
+                { name: 'Server / Size', value: newClip.serverState + ' · ' + newClip.fileSizeMb.toFixed(2) + ' MB · ' + fmtDur(newClip.durationSec), inline: false },
               ],
               footer: { text: 'Hyped — ROB RUN Live Server Tracker · HypeDrop' }
             }]
@@ -831,25 +927,28 @@
             try { const b = await resp.json(); if (b && b.message) msg += ': ' + b.message; } catch {}
             throw new Error(msg);
           }
-          okEl.textContent = `Uploaded hypedrop-clip.webm (${res.sizeMb.toFixed(2)} MB) to Discord!`;
+          okEl.textContent = 'Uploaded hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord!';
           okEl.classList.remove('hidden');
         } catch (err) {
-          setProgressUI(100, `Compressed (${res.sizeMb.toFixed(2)} MB) — Discord upload failed`, 'bg-rose-500', false);
+          setProgressUI(100, 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) — Discord upload failed', 'bg-rose-500', false);
           errEl.textContent = 'Discord rejected the webhook: ' + err.message;
           errEl.classList.remove('hidden');
           document.getElementById('submitDropBtn').disabled = false;
           return;
         }
       } else {
-        okEl.textContent = `Compressed (${res.sizeMb.toFixed(2)} MB) and added to the top of HypeDrop!`;
+        okEl.textContent = 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) and saved to IndexedDB!';
         okEl.classList.remove('hidden');
       }
+
+      // Persist compressed video blob in IndexedDB across refreshes
+      await saveClipBlob(newClip.id, res.blob);
 
       state.userClips.unshift(newClip);
       localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
       state.activeFilter = 'All Clips'; state.activeRegion = 'All'; state.sortBy = 'Newest';
       render();
-      toast(wh ? 'Clip uploaded to Discord & HypeDrop!' : 'Clip added to HypeDrop!');
+      toast(wh ? 'Clip uploaded to Discord & HypeDrop!' : 'Clip saved to HypeDrop!');
       setTimeout(() => { document.getElementById('dropModal').classList.add('hidden'); document.getElementById('dropForm').reset(); resetUploadState(); }, 900);
     };
 
@@ -870,6 +969,7 @@
     };
 
     render();
+    hydrateBlobs();
   </script>
 </body>
 </html>
