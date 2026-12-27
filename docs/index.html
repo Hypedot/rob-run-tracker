@@ -1599,7 +1599,7 @@
         <strong class="ship-stat-v ship-stat-tier" id="shipTier">—</strong>
       </div>
       <div class="ship-stat">
-        <span class="ship-stat-k">Jail Time</span>
+        <span class="ship-stat-k">Jail Time Req.</span>
         <strong class="ship-stat-v ship-stat-jail" id="shipYears">0 yrs</strong>
       </div>
     </div>
@@ -2562,7 +2562,8 @@
       if (!selected.has(n.id)) continue;
       picked.push(n);
       cash += Number(n.cost || 0);
-      years += Number(n.years || 0);
+      const y = Number(n.years || 0);
+      if (y > years) years = y;
       const t = Number(n.tier || 0);
       if (t > maxTier) maxTier = t;
     }
@@ -2574,7 +2575,9 @@
     cashEl.textContent = money(cash);
     countEl.textContent = `${selected.size} / ${nodes.length}`;
     tierEl.textContent = maxTier > 0 ? romanTier(maxTier) : "—";
-    yearsEl.textContent = formatYears(years);
+    yearsEl.textContent = years > 0
+      ? `${Number(years).toLocaleString("en-US")} yrs (${Math.ceil(years / 40)}×40)`
+      : "0 yrs";
   };
 
   const getRelatedIds = rootId => {
@@ -3116,7 +3119,7 @@
         `Shipments (${picked.length}/${nodes.length}): ${picked.map(n => n.name).join(", ")}`,
         `Cash for Research: ${money(cash)}`,
         `Settlement Tier: ${maxTier > 0 ? romanTier(maxTier) : "—"}`,
-        `Jail Time: ${formatYears(years)}`
+        `Jail Time Required: ${years > 0 ? `${Number(years).toLocaleString("en-US")} yrs (${Math.ceil(years / 40)} cycles @ 40 yrs max)` : "0 yrs"}`
       ];
       const ok = await copyText(lines.join("\n"));
       showToast(ok ? `Copied plan (${picked.length} shipments)` : "Copy failed — select plan manually");
