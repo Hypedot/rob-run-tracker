@@ -1823,6 +1823,51 @@ export default {
         },
       });
     }
+if (url.pathname === "/shipments" && (request.method === "GET" || request.method === "HEAD")) {
+  try {
+    const upstream = await fetch("https://metaforge.app/api/rob-run/shipments", {
+      headers: {
+        "User-Agent": "HypedRobRunTracker/1.0",
+        "Accept": "application/json",
+      },
+      cf: { cacheTtl: 3600, cacheEverything: true },
+    });
+
+    if (!upstream.ok) {
+      return new Response(JSON.stringify({ error: `Upstream ${upstream.status}` }), {
+        status: 502,
+        headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS },
+      });
+    }
+
+    const data = await upstream.json();
+    if (!Array.isArray(data?.categories) || !Array.isArray(data?.nodes)) {
+      return new Response(JSON.stringify({ error: "Invalid upstream payload" }), {
+        status: 502,
+        headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS },
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ categories: data.categories, nodes: data.nodes }),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          ...CORS_HEADERS,
+          "Cache-Control": "public, max-age=3600",
+        },
+      }
+    );
+  } catch (err) {
+    console.log("/shipments failed:", err?.message || String(err));
+    return new Response(JSON.stringify({ error: "Temporarily unavailable" }), {
+      status: 502,
+      headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS },
+    });
+  }
+}
+
     // 3. Website Live API Route (visitor tracking is internal only; the count is NOT in the response)
     // Wrapped so a tracking problem can never slow down or break the API response.
     try {
