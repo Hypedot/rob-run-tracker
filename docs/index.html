@@ -1579,9 +1579,9 @@
 <section id="shipSection">
   <div class="sec-head">
     <span class="sec-n">06</span>
-    <h2 class="sec-t">Shipments Planner</h2>
+    <h2 class="sec-t">Shipments Map</h2>
     <span class="sec-line"></span>
-    <span class="sec-meta" id="shipMeta">live dependency tree · auto-saved</span>
+    <span class="sec-meta" id="shipMeta">interactive unlock tree · auto-saved</span>
   </div>
 
   <div class="ship-plan-bar" id="shipPlanBar" aria-label="My Shipment Plan summary">
@@ -1604,20 +1604,42 @@
       </div>
     </div>
     <div class="ship-plan-actions">
-      <button type="button" class="pill ship-reset-btn" id="shipReset">Reset Plan</button>
+      <div class="ship-mode-toggle" role="group" aria-label="View mode">
+        <button type="button" class="pill active" id="shipModeMap" aria-pressed="true">Map</button>
+        <button type="button" class="pill" id="shipModeGrid" aria-pressed="false">Grid</button>
+      </div>
+      <button type="button" class="pill ship-reset-btn" id="shipReset">Reset</button>
       <button type="button" class="copy-id" id="shipCopy">Copy Plan</button>
     </div>
   </div>
 
   <div class="ship-controls">
-    <div class="filter-group" id="shipCatTabs" role="group" aria-label="Filter shipments by category"></div>
+    <div class="filter-group" id="shipCatTabs" role="group" aria-label="Jump to or filter shipment category"></div>
     <div class="search-box">
       <input id="shipSearch" type="text" placeholder="Search shipment name, prerequisite, tier, or rarity..." />
     </div>
   </div>
 
-  <p id="shipInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:14px">Loading shipments...</p>
-  <div id="shipGrid" class="ship-grid"></div>
+  <p id="shipInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:10px">Loading shipments map...</p>
+
+  <div class="ship-map-wrap" id="shipMapWrap">
+    <div class="ship-map-hud" aria-label="Map zoom controls">
+      <button type="button" class="ship-hud-btn" id="shipZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+      <span class="ship-hud-pct" id="shipZoomPct">50%</span>
+      <button type="button" class="ship-hud-btn" id="shipZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" class="ship-hud-btn ship-hud-fit" id="shipFit" title="Fit entire map">Fit</button>
+    </div>
+    <div class="ship-map-hint">Drag to pan · Scroll to zoom · Click any node to unlock branch</div>
+    <div class="ship-viewport" id="shipViewport" role="region" aria-label="Interactive Shipments unlock map">
+      <div class="ship-stage" id="shipStage">
+        <svg class="ship-wires" id="shipWires" aria-hidden="true"></svg>
+        <div class="ship-layer" id="shipLayer"></div>
+      </div>
+    </div>
+    <div class="ship-tooltip" id="shipTooltip" role="tooltip" hidden></div>
+  </div>
+
+  <div id="shipGrid" class="ship-grid" hidden></div>
 </section>
 
 <style>
@@ -1628,16 +1650,16 @@
 
   #shipSection { margin-top: 42px; }
 
-    .ship-plan-bar {
+  .ship-plan-bar {
     position: sticky;
-    top: 76px;
-    z-index: 20;
+    top: 8px;
+    z-index: 12;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
     padding: 12px 14px;
     border-radius: 6px;
     border: 1px solid var(--line);
@@ -1649,23 +1671,18 @@
   .ship-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px 24px;
+    gap: 14px 22px;
     min-width: 0;
   }
-  .ship-stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
+  .ship-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ship-stat-k {
-    font: 600 0.66rem var(--cond);
+    font: 600 0.65rem var(--cond);
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
   }
   .ship-stat-v {
-    font: 800 1.05rem/1.15 var(--mono);
+    font: 800 1.02rem/1.15 var(--mono);
     font-variant-numeric: tabular-nums;
     color: var(--text);
     white-space: nowrap;
@@ -1676,9 +1693,19 @@
 
   .ship-plan-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     flex: none;
+  }
+  .ship-mode-toggle {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .ship-mode-toggle .pill.active {
+    color: rgb(var(--amber, 255, 190, 90));
+    border-color: rgb(var(--amber, 255, 190, 90));
+    background: rgba(var(--amber, 255, 190, 90), 0.15);
   }
   .ship-reset-btn:hover {
     border-color: rgba(255, 90, 90, 0.65);
@@ -1689,7 +1716,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
   #shipCatTabs .pill {
     display: inline-flex;
@@ -1710,11 +1737,364 @@
     text-shadow: 0 0 10px rgba(var(--amber, 255, 190, 90), 0.45);
   }
 
+  /* ---- Interactive Map Viewport ---- */
+  .ship-map-wrap {
+    position: relative;
+    height: min(72vh, 680px);
+    min-height: 460px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 48%, rgba(255, 175, 65, 0.08), transparent 55%),
+      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      #0c0907;
+    background-size: 100% 100%, 40px 40px, 40px 40px, auto;
+    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.72);
+  }
+  .ship-map-wrap[hidden] { display: none; }
+
+  .ship-viewport {
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+  .ship-viewport.dragging { cursor: grabbing; }
+
+  .ship-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  .ship-wires {
+    position: absolute;
+    left: 0;
+    top: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .ship-wire {
+    fill: none;
+    stroke: rgba(210, 190, 160, 0.22);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
+  }
+  .ship-wire-trunk {
+    stroke: rgba(255, 190, 90, 0.42);
+    stroke-width: 5;
+  }
+  .ship-wire-cat {
+    stroke: rgba(255, 190, 90, 0.34);
+    stroke-width: 4;
+  }
+  .ship-wire.active {
+    stroke: #41ff6e;
+    stroke-width: 4.5;
+    filter: drop-shadow(0 0 6px rgba(65, 255, 110, 0.75));
+  }
+  .ship-wire.hover {
+    stroke: #ffcf6b;
+    stroke-width: 5;
+    filter: drop-shadow(0 0 8px rgba(255, 200, 80, 0.85));
+  }
+
+  .ship-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  /* Larry central hub */
+  .ship-larry {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 170px;
+    padding: 10px 10px 9px;
+    border-radius: 10px;
+    border: 2px solid rgba(255, 190, 90, 0.78);
+    background: linear-gradient(180deg, rgba(46, 30, 16, 0.96), rgba(18, 12, 9, 0.98));
+    box-shadow: 0 0 36px -6px rgba(255, 175, 65, 0.65), 0 10px 26px rgba(0, 0, 0, 0.85);
+    text-align: center;
+    pointer-events: auto;
+    z-index: 4;
+  }
+  .ship-larry img {
+    width: 82px;
+    height: 82px;
+    object-fit: contain;
+    margin: 0 auto 4px;
+    display: block;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.75));
+  }
+  .ship-larry strong {
+    display: block;
+    font: 700 1.02rem/1.05 var(--cond);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffe0a3;
+    text-shadow: 0 0 10px rgba(255, 190, 90, 0.6);
+  }
+  .ship-larry span {
+    display: block;
+    margin-top: 2px;
+    font: 0.62rem/1.25 var(--mono);
+    color: var(--muted);
+  }
+
+  /* Category hubs along the spine */
+  .ship-cat-hub {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 190, 90, 0.55);
+    background: linear-gradient(180deg, rgba(36, 25, 16, 0.95), rgba(18, 13, 10, 0.96));
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
+    cursor: pointer;
+    z-index: 3;
+    white-space: nowrap;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .ship-cat-hub:hover {
+    border-color: rgb(var(--amber, 255, 190, 90));
+    box-shadow: 0 0 18px -4px rgba(255, 190, 90, 0.8);
+  }
+  .ship-cat-hub img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    flex: none;
+  }
+  .ship-cat-hub strong {
+    display: block;
+    font: 700 0.85rem/1.1 var(--cond);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #fff2d6;
+  }
+  .ship-cat-hub small {
+    display: block;
+    font: 600 0.62rem var(--mono);
+    color: #c9b79c;
+  }
+
+  /* Map node tile (100x100 centered at x,y) */
+  .ship-node {
+    appearance: none;
+    position: absolute;
+    width: 100px;
+    height: 100px;
+    transform: translate(-50%, -50%);
+    padding: 6px 5px 5px;
+    border-radius: 7px;
+    border: 1.5px solid rgba(220, 210, 195, 0.34);
+    border-top: 3px solid rgb(var(--neon-rgb, 185, 185, 185));
+    background: linear-gradient(180deg, rgba(var(--neon-rgb, 185, 185, 185), 0.18), rgba(18, 13, 10, 0.96) 56%);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    z-index: 2;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+    transition: transform 0.12s ease, box-shadow 0.14s ease, opacity 0.16s ease, border-color 0.14s ease;
+  }
+  .ship-node:hover,
+  .ship-node:focus-visible {
+    z-index: 6;
+    transform: translate(-50%, -50%) scale(1.09);
+    border-color: rgb(var(--neon-rgb, 255, 210, 120));
+    box-shadow: 0 0 22px -2px rgba(var(--neon-rgb, 255, 210, 120), 0.85), 0 8px 20px rgba(0, 0, 0, 0.85);
+    outline: none;
+  }
+  .ship-node.selected {
+    border-color: rgb(var(--neon-rgb, 65, 255, 110));
+    border-width: 2px;
+    background: linear-gradient(180deg, rgba(var(--neon-rgb, 65, 255, 110), 0.34), rgba(14, 18, 14, 0.96) 66%);
+    box-shadow: 0 0 0 2px rgba(var(--neon-rgb, 65, 255, 110), 0.45), 0 0 24px -4px rgba(var(--neon-rgb, 65, 255, 110), 0.95);
+  }
+  .ship-node.dim { opacity: 0.18; }
+  .ship-node.match {
+    opacity: 1;
+    box-shadow: 0 0 0 3px #ffcf6b, 0 0 28px rgba(255, 200, 80, 0.95);
+    z-index: 5;
+  }
+  .ship-node.hover-rel {
+    box-shadow: 0 0 0 2px #ffcf6b, 0 0 18px rgba(255, 200, 80, 0.75);
+  }
+  .ship-node img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+  }
+  .ship-node-name {
+    width: 100%;
+    font: 700 0.61rem/1.1 var(--cond);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .ship-node-tier {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid rgba(255, 200, 80, 0.45);
+    font: 700 0.54rem/1 var(--mono);
+    color: #ffd38a;
+    pointer-events: none;
+  }
+  .ship-node-chk {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 15px;
+    height: 15px;
+    border-radius: 3px;
+    background: rgb(var(--neon-rgb, 65, 255, 110));
+    color: #0b0807;
+    font: 800 0.62rem/15px var(--mono);
+    text-align: center;
+    display: none;
+    pointer-events: none;
+  }
+  .ship-node.selected .ship-node-chk { display: block; }
+  .ship-node-new {
+    position: absolute;
+    bottom: 20px;
+    right: 4px;
+    padding: 1px 3px;
+    border-radius: 2px;
+    background: #14331d;
+    border: 1px solid #41ff6e;
+    font: 700 0.48rem/1.1 var(--mono);
+    color: #7dffb0;
+    pointer-events: none;
+  }
+
+  /* Map HUD controls */
+  .ship-map-hud {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: rgba(14, 10, 8, 0.9);
+    backdrop-filter: blur(6px);
+  }
+  .ship-hud-btn {
+    appearance: none;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    font: 700 0.85rem var(--mono);
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .ship-hud-btn:hover {
+    border-color: rgb(var(--amber, 255, 190, 90));
+    background: rgba(255, 190, 90, 0.16);
+  }
+  .ship-hud-fit {
+    font: 600 0.7rem var(--cond);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ship-hud-pct {
+    min-width: 44px;
+    text-align: center;
+    font: 600 0.72rem var(--mono);
+    color: var(--muted);
+  }
+  .ship-map-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    z-index: 10;
+    padding: 4px 9px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(14, 10, 8, 0.82);
+    font: 0.68rem var(--mono);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  /* Floating Hover Tooltip */
+  .ship-tooltip {
+    position: absolute;
+    z-index: 14;
+    width: 240px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-top: 2px solid rgb(var(--neon-rgb, 255, 190, 90));
+    background: rgba(16, 12, 10, 0.97);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+  }
+  .ship-tooltip h4 {
+    margin: 0 0 5px;
+    font: 700 0.9rem/1.15 var(--cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgb(var(--neon-rgb, 255, 244, 220));
+  }
+  .ship-tip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: 0.72rem/1.45 var(--mono);
+    color: var(--muted);
+  }
+  .ship-tip-row b { color: var(--text); }
+  .ship-tip-reqs {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font: 0.68rem/1.35 var(--mono);
+    color: #d9c7ab;
+  }
+
+  /* ---- Grid Fallback / Toggle View ---- */
   .ship-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
     gap: 12px;
   }
+  .ship-grid[hidden] { display: none; }
+
   .ship-card {
     appearance: none;
     width: 100%;
@@ -1729,48 +2109,24 @@
     background: linear-gradient(180deg, rgba(var(--neon-rgb, 180, 180, 180), 0.1), transparent 54px), var(--panel);
     color: var(--text);
     cursor: pointer;
-    transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
-    position: relative;
+    transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
   }
-  .ship-card:hover {
-    transform: translateY(-1.5px);
-    border-color: rgba(var(--neon-rgb, 180, 180, 180), 0.65);
-  }
-  .ship-card:focus-visible {
-    outline: 2px solid rgb(var(--neon-rgb, 255, 190, 90));
-    outline-offset: 2px;
-  }
+  .ship-card:hover { transform: translateY(-1.5px); border-color: rgba(var(--neon-rgb, 180, 180, 180), 0.65); }
   .ship-card.selected {
     border-color: rgb(var(--neon-rgb, 65, 255, 110));
     border-top-width: 3px;
     background: linear-gradient(180deg, rgba(var(--neon-rgb, 65, 255, 110), 0.22), rgba(var(--neon-rgb, 65, 255, 110), 0.05) 70px), var(--panel);
     box-shadow: 0 0 0 1px rgba(var(--neon-rgb, 65, 255, 110), 0.45), 0 0 20px -6px rgba(var(--neon-rgb, 65, 255, 110), 0.85);
   }
-
-  .ship-card-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .ship-card-head img {
-    width: 44px;
-    height: 44px;
-    object-fit: contain;
-    flex: none;
-    filter: drop-shadow(0 0 6px rgba(var(--neon-rgb, 180, 180, 180), 0.5));
-  }
-  .ship-card-title {
-    min-width: 0;
-    flex: 1;
-  }
+  .ship-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .ship-card-head img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+  .ship-card-title { min-width: 0; flex: 1; }
   .ship-card-title h3 {
     margin: 0 0 4px;
     font: 700 0.9rem/1.15 var(--cond);
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: rgb(var(--neon-rgb, 240, 232, 220));
-    text-shadow: 0 0 10px rgba(var(--neon-rgb, 240, 232, 220), 0.35);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1787,20 +2143,13 @@
     font: 700 0.78rem var(--mono);
     color: transparent;
     flex: none;
-    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
   .ship-card.selected .ship-check {
     border-color: rgb(var(--neon-rgb, 65, 255, 110));
     background: rgb(var(--neon-rgb, 65, 255, 110));
     color: #0b0807;
   }
-
-  .ship-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    align-items: center;
-  }
+  .ship-badges { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .ship-badge {
     display: inline-flex;
     align-items: center;
@@ -1812,19 +2161,9 @@
     color: var(--text);
     white-space: nowrap;
   }
-  .ship-badge-tier {
-    border-color: rgba(255, 200, 80, 0.45);
-    color: #ffd38a;
-  }
-  .ship-badge-jail {
-    border-color: rgba(255, 80, 80, 0.45);
-    color: #ff9c9c;
-  }
-  .ship-badge-new {
-    border-color: rgba(65, 255, 110, 0.55);
-    color: #7dffb0;
-  }
-
+  .ship-badge-tier { border-color: rgba(255, 200, 80, 0.45); color: #ffd38a; }
+  .ship-badge-jail { border-color: rgba(255, 80, 80, 0.45); color: #ff9c9c; }
+  .ship-badge-new { border-color: rgba(65, 255, 110, 0.55); color: #7dffb0; }
   .ship-prices {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1834,24 +2173,14 @@
     border: 1px solid rgba(255, 255, 255, 0.06);
     background: rgba(0, 0, 0, 0.24);
   }
-  .ship-price {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
+  .ship-price { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ship-price span {
     font: 600 0.64rem var(--cond);
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--muted);
   }
-  .ship-price b {
-    font: 700 0.82rem var(--mono);
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-  }
-
+  .ship-price b { font: 700 0.82rem var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
   .ship-reqs {
     display: flex;
     flex-wrap: wrap;
@@ -1863,13 +2192,7 @@
     font: 0.68rem var(--mono);
     color: var(--muted);
   }
-  .ship-reqs-label {
-    font-family: var(--cond);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-right: 2px;
-  }
+  .ship-reqs-label { font-family: var(--cond); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 2px; }
   .ship-req {
     padding: 2px 6px;
     border-radius: 3px;
@@ -1877,11 +2200,7 @@
     background: rgba(0, 0, 0, 0.25);
     color: #d9c7ab;
   }
-  .ship-req.met {
-    border-color: rgba(65, 255, 110, 0.45);
-    color: #8dffad;
-    background: rgba(65, 255, 110, 0.1);
-  }
+  .ship-req.met { border-color: rgba(65, 255, 110, 0.45); color: #8dffad; background: rgba(65, 255, 110, 0.1); }
   .ship-empty {
     grid-column: 1 / -1;
     padding: 20px;
@@ -1902,12 +2221,32 @@
 
   const RARITY_MAP = { 2: "green", 4: "purple", 5: "gold", 6: "red" };
   const TIER_MAP = { 1: "I", 2: "II", 3: "III" };
+  const DEFAULT_LAYOUT = {
+    up: { bus: -170, start: -130 },
+    down: { bus: 228, start: 186 },
+    artUp: -43,
+    artDown: 69,
+    nodeSize: 100,
+    busFromNode: 90
+  };
+  const DEFAULT_LARRY = {
+    x: -30,
+    name: "Larry",
+    text: "Black Market Shipments",
+    art: "larry"
+  };
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const svgEl = (tag, attrs) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
     return n;
   };
   const money = n => "$" + Number(n || 0).toLocaleString("en-US");
@@ -1923,11 +2262,11 @@
   const mapRarity = r => {
     if (RARITY_MAP[r]) return RARITY_MAP[r];
     const s = String(r ?? "").toLowerCase();
-    if (s === "green" || s === "purple" || s === "gold" || s === "red") return s;
-    return "";
+    return (s === "green" || s === "purple" || s === "gold" || s === "red") ? s : "";
   };
   const formatYears = y => `${y} ${y === 1 ? "yr" : "yrs"}`;
   const romanTier = t => TIER_MAP[t] || (t ? String(t) : "—");
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
   let toastTimer;
   const showToast = (msg, ms = 1800) => {
@@ -1969,24 +2308,26 @@
   const loadSavedIds = () => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return new Set();
-      const parsed = JSON.parse(raw);
+      const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? new Set(parsed) : new Set();
     } catch {
       return new Set();
     }
   };
-
   const saveIds = set => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify([...set])); } catch {}
   };
 
   const catTabs = $("shipCatTabs");
   const searchEl = $("shipSearch");
   const infoEl = $("shipInfo");
   const metaEl = $("shipMeta");
+  const mapWrap = $("shipMapWrap");
+  const viewport = $("shipViewport");
+  const stage = $("shipStage");
+  const wiresSvg = $("shipWires");
+  const layerEl = $("shipLayer");
+  const tooltipEl = $("shipTooltip");
   const gridEl = $("shipGrid");
   const cashEl = $("shipCash");
   const countEl = $("shipCount");
@@ -1994,15 +2335,87 @@
   const yearsEl = $("shipYears");
   const resetBtn = $("shipReset");
   const copyBtn = $("shipCopy");
+  const modeMapBtn = $("shipModeMap");
+  const modeGridBtn = $("shipModeGrid");
+  const zoomOutBtn = $("shipZoomOut");
+  const zoomInBtn = $("shipZoomIn");
+  const fitBtn = $("shipFit");
+  const zoomPctEl = $("shipZoomPct");
 
-  if (!catTabs || !infoEl || !gridEl || !cashEl || !countEl || !tierEl || !yearsEl) return;
+  if (!catTabs || !infoEl || !mapWrap || !viewport || !stage || !wiresSvg || !layerEl || !gridEl) return;
 
+  let layout = DEFAULT_LAYOUT;
+  let larry = DEFAULT_LARRY;
   let categories = [];
   let nodes = [];
   let byId = new Map();
   let dependents = new Map();
   let selected = new Set();
   let activeCat = "all";
+  let viewMode = "map";
+
+  // Map transform state (world coords -> viewport px)
+  let scale = 0.35;
+  let panX = 0;
+  let panY = 0;
+  let bounds = { minX: -1600, maxX: 3100, minY: -1200, maxY: 1400 };
+  let nodeEls = new Map();
+  let catHubEls = new Map();
+  let edgeRecords = [];
+
+  const applyTransform = () => {
+    stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    if (zoomPctEl) zoomPctEl.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const fitBox = (box, pad = 64, maxZoom = 1.05) => {
+    const vw = viewport.clientWidth || 900;
+    const vh = viewport.clientHeight || 560;
+    const w = Math.max(100, box.maxX - box.minX);
+    const h = Math.max(100, box.maxY - box.minY);
+    scale = clamp(Math.min((vw - pad * 2) / w, (vh - pad * 2) / h), 0.18, maxZoom);
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
+    panX = vw / 2 - cx * scale;
+    panY = vh / 2 - cy * scale;
+    applyTransform();
+  };
+
+  const focusCategory = catId => {
+    if (catId === "all") {
+      fitBox(bounds, 48, 0.9);
+      return;
+    }
+    const catNodes = nodes.filter(n => String(n.category) === catId);
+    const cat = categories.find(c => String(c.id) === catId);
+    if (!catNodes.length) return;
+    let minX = Infinity, maxX = -Infinity, minY = 0, maxY = 0;
+    if (cat) {
+      minX = Math.min(minX, cat.x - 100);
+      maxX = Math.max(maxX, cat.x + 100);
+      minY = Math.min(minY, cat.up ? -220 : -40);
+      maxY = Math.max(maxY, cat.up ? 40 : 280);
+    }
+    for (const n of catNodes) {
+      minX = Math.min(minX, n.x - 70);
+      maxX = Math.max(maxX, n.x + 70);
+      minY = Math.min(minY, n.y - 70);
+      maxY = Math.max(maxY, n.y + 70);
+    }
+    fitBox({ minX, maxX, minY, maxY }, 48, 1.0);
+  };
+
+  const zoomAt = (factor, clientX, clientY) => {
+    const rect = viewport.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const wx = (px - panX) / scale;
+    const wy = (py - panY) / scale;
+    scale = clamp(scale * factor, 0.18, 1.65);
+    panX = px - wx * scale;
+    panY = py - wy * scale;
+    applyTransform();
+  };
 
   const buildGraphs = () => {
     byId = new Map(nodes.map(n => [n.id, n]));
@@ -2019,6 +2432,18 @@
         }
       }
     }
+    let minX = larry.x - 140, maxX = larry.x + 140, minY = -120, maxY = 120;
+    for (const c of categories) {
+      minX = Math.min(minX, c.x - 120);
+      maxX = Math.max(maxX, c.x + 120);
+    }
+    for (const n of nodes) {
+      minX = Math.min(minX, n.x - 90);
+      maxX = Math.max(maxX, n.x + 90);
+      minY = Math.min(minY, n.y - 90);
+      maxY = Math.max(maxY, n.y + 90);
+    }
+    bounds = { minX, maxX, minY, maxY };
   };
 
   const unlockCascade = startId => {
@@ -2056,9 +2481,7 @@
   };
 
   const getSummary = () => {
-    let cash = 0;
-    let maxTier = 0;
-    let years = 0;
+    let cash = 0, maxTier = 0, years = 0;
     const picked = [];
     for (const n of nodes) {
       if (!selected.has(n.id)) continue;
@@ -2079,6 +2502,406 @@
     yearsEl.textContent = formatYears(years);
   };
 
+  const getRelatedIds = rootId => {
+    const rel = new Set([rootId]);
+    // Upstream prerequisites
+    const upStack = [rootId];
+    while (upStack.length) {
+      const id = upStack.pop();
+      const node = byId.get(id);
+      if (node && Array.isArray(node.requires)) {
+        for (const rid of node.requires) {
+          if (!rel.has(rid) && byId.has(rid)) {
+            rel.add(rid);
+            upStack.push(rid);
+          }
+        }
+      }
+    }
+    // Downstream unlocks
+    const downStack = [rootId];
+    while (downStack.length) {
+      const id = downStack.pop();
+      const deps = dependents.get(id);
+      if (deps) {
+        for (const did of deps) {
+          if (!rel.has(did)) {
+            rel.add(did);
+            downStack.push(did);
+          }
+        }
+      }
+    }
+    return rel;
+  };
+
+  const showTooltip = (node, clientX, clientY) => {
+    if (!tooltipEl) return;
+    tooltipEl.textContent = "";
+    const rarity = mapRarity(node.rarity);
+    if (rarity) tooltipEl.dataset.rarity = rarity;
+    else tooltipEl.removeAttribute("data-rarity");
+
+    tooltipEl.append(el("h4", "", node.name || node.id));
+    const catLabel = categories.find(c => c.id === node.category)?.label || "";
+    const rows = [
+      ["Category", catLabel || "—"],
+      ["Research", Number(node.cost) > 0 ? money(node.cost) : "Free"],
+      ["Purchase", Number(node.buy) > 0 ? money(node.buy) : "—"],
+      ["Settlement", node.tier ? `Tier ${romanTier(node.tier)}` : "—"],
+      ["Jail Time", Number(node.years) > 0 ? `+${formatYears(Number(node.years))}` : "0 yrs"],
+      ["Status", selected.has(node.id) ? "Unlocked in plan" : "Locked (click to unlock)"]
+    ];
+    for (const [k, v] of rows) {
+      const r = el("div", "ship-tip-row");
+      r.append(el("span", "", k));
+      r.append(el("b", "", v));
+      tooltipEl.append(r);
+    }
+    if (Array.isArray(node.requires) && node.requires.length) {
+      const reqNames = node.requires.map(rid => byId.get(rid)?.name || rid).join(", ");
+      tooltipEl.append(el("div", "ship-tip-reqs", `Requires: ${reqNames}`));
+    }
+
+    tooltipEl.hidden = false;
+    const rect = mapWrap.getBoundingClientRect();
+    let tx = clientX - rect.left + 16;
+    let ty = clientY - rect.top + 16;
+    const tw = tooltipEl.offsetWidth || 240;
+    const th = tooltipEl.offsetHeight || 160;
+    if (tx + tw > rect.width - 10) tx = clientX - rect.left - tw - 16;
+    if (ty + th > rect.height - 10) ty = rect.height - th - 10;
+    tooltipEl.style.left = `${Math.max(8, tx)}px`;
+    tooltipEl.style.top = `${Math.max(8, ty)}px`;
+  };
+
+  const hideTooltip = () => {
+    if (tooltipEl) tooltipEl.hidden = true;
+  };
+
+  const clearHover = () => {
+    for (const btn of nodeEls.values()) btn.classList.remove("hover-rel");
+    for (const e of edgeRecords) e.el.classList.remove("hover");
+    hideTooltip();
+  };
+
+  const applyHover = (nodeId, clientX, clientY) => {
+    const node = byId.get(nodeId);
+    if (!node) return;
+    const rel = getRelatedIds(nodeId);
+    for (const [id, btn] of nodeEls.entries()) {
+      btn.classList.toggle("hover-rel", id !== nodeId && rel.has(id));
+    }
+    for (const e of edgeRecords) {
+      if (e.from && e.to && rel.has(e.from) && rel.has(e.to)) {
+        e.el.classList.add("hover");
+      } else {
+        e.el.classList.remove("hover");
+      }
+    }
+    showTooltip(node, clientX, clientY);
+  };
+
+  const nodeMatchesSearch = (n, q) => {
+    if (!q) return false;
+    const reqNames = Array.isArray(n.requires)
+      ? n.requires.map(rid => byId.get(rid)?.name || rid).join(" ")
+      : "";
+    const catLabel = categories.find(c => c.id === n.category)?.label || "";
+    const rName = mapRarity(n.rarity);
+    const tName = n.tier ? `tier ${romanTier(n.tier)}` : "";
+    return [n.name, catLabel, rName, tName, reqNames].join(" ").toLowerCase().includes(q);
+  };
+
+  const buildMapDOM = () => {
+    wiresSvg.textContent = "";
+    layerEl.textContent = "";
+    nodeEls.clear();
+    catHubEls.clear();
+    edgeRecords = [];
+
+    // 1. Horizontal central trunk through Larry & all categories
+    const catXs = categories.map(c => c.x);
+    if (catXs.length) {
+      const trunkMin = Math.min(larry.x, ...catXs);
+      const trunkMax = Math.max(larry.x, ...catXs);
+      wiresSvg.append(
+        svgEl("path", {
+          d: `M ${trunkMin} 0 L ${trunkMax} 0`,
+          class: "ship-wire ship-wire-trunk"
+        })
+      );
+    }
+
+    // 2. Category trunks + root branch wires
+    for (const cat of categories) {
+      const busY = cat.up ? (layout.up?.bus ?? -170) : (layout.down?.bus ?? 228);
+      const stubPath = svgEl("path", {
+        d: `M ${cat.x} 0 L ${cat.x} ${busY}`,
+        class: "ship-wire ship-wire-cat"
+      });
+      wiresSvg.append(stubPath);
+
+      // Connect root nodes (close to the spine) to this category's bus line
+      const roots = nodes.filter(
+        n => n.category === cat.id && (!Array.isArray(n.requires) || !n.requires.length) && Math.abs(n.y) <= 460
+      );
+      if (roots.length) {
+        const minRx = Math.min(cat.x, ...roots.map(r => r.x));
+        const maxRx = Math.max(cat.x, ...roots.map(r => r.x));
+        wiresSvg.append(
+          svgEl("path", {
+            d: `M ${minRx} ${busY} L ${maxRx} ${busY}`,
+            class: "ship-wire ship-wire-cat"
+          })
+        );
+        for (const r of roots) {
+          const p = svgEl("path", {
+            d: `M ${r.x} ${busY} L ${r.x} ${r.y}`,
+            class: "ship-wire"
+          });
+          wiresSvg.append(p);
+          edgeRecords.push({ el: p, from: null, to: r.id });
+        }
+      }
+
+      // Category hub button on the map
+      const hub = el("button", "ship-cat-hub");
+      hub.type = "button";
+      hub.style.left = `${cat.x}px`;
+      hub.style.top = `${cat.up ? -96 : 112}px`;
+      if (cat.art) {
+        const iconUrl = safeHref(CAT_ICON_BASE + encodeURIComponent(cat.art) + ".webp");
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.onerror = () => { img.hidden = true; };
+          hub.append(img);
+        }
+      }
+      const txt = el("div");
+      txt.append(el("strong", "", cat.label));
+      const cnt = el("small", "", "");
+      txt.append(cnt);
+      hub.append(txt);
+      hub.addEventListener("click", e => {
+        e.stopPropagation();
+        activeCat = String(cat.id);
+        updateStates();
+        focusCategory(activeCat);
+      });
+      layerEl.append(hub);
+      catHubEls.set(cat.id, cnt);
+    }
+
+    // 3. Orthogonal dependency wires between nodes
+    for (const n of nodes) {
+      if (!Array.isArray(n.requires)) continue;
+      for (const reqId of n.requires) {
+        const req = byId.get(reqId);
+        if (!req) continue;
+        const midY = Math.round((req.y + n.y) / 2);
+        const d = req.x === n.x
+          ? `M ${req.x} ${req.y} L ${n.x} ${n.y}`
+          : `M ${req.x} ${req.y} L ${req.x} ${midY} L ${n.x} ${midY} L ${n.x} ${n.y}`;
+        const p = svgEl("path", { d, class: "ship-wire" });
+        wiresSvg.append(p);
+        edgeRecords.push({ el: p, from: req.id, to: n.id });
+      }
+    }
+
+    // 4. Larry central hub
+    const larryEl = el("div", "ship-larry");
+    larryEl.style.left = `${larry.x}px`;
+    larryEl.style.top = "0px";
+    const larryImg = el("img");
+    larryImg.src = CAT_ICON_BASE + encodeURIComponent(larry.art || "larry") + ".webp";
+    larryImg.alt = larry.name || "Larry";
+    larryImg.loading = "lazy";
+    larryImg.onerror = () => { larryImg.hidden = true; };
+    larryEl.append(larryImg);
+    larryEl.append(el("strong", "", larry.name || "Larry"));
+    larryEl.append(el("span", "", "Black Market Hub"));
+    layerEl.append(larryEl);
+
+    // 5. All shipment node tiles
+    for (const n of nodes) {
+      const btn = el("button", "ship-node");
+      btn.type = "button";
+      btn.style.left = `${n.x}px`;
+      btn.style.top = `${n.y}px`;
+      const rarity = mapRarity(n.rarity);
+      if (rarity) btn.dataset.rarity = rarity;
+
+      if (n.tier) {
+        btn.append(el("span", "ship-node-tier", romanTier(n.tier)));
+      }
+      const chk = el("span", "ship-node-chk", "✓");
+      chk.setAttribute("aria-hidden", "true");
+      btn.append(chk);
+
+      if (n.item) {
+        const iconUrl = safeHref(ITEM_ICON_BASE + encodeURIComponent(n.item) + ".webp");
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = n.name || "";
+          img.loading = "lazy";
+          img.onerror = () => { img.hidden = true; };
+          btn.append(img);
+        }
+      }
+      if (n.isNew) {
+        btn.append(el("span", "ship-node-new", "NEW"));
+      }
+      btn.append(el("span", "ship-node-name", n.name || n.id));
+
+      btn.addEventListener("pointerenter", e => {
+        if (!isDragging) applyHover(n.id, e.clientX, e.clientY);
+      });
+      btn.addEventListener("pointermove", e => {
+        if (!isDragging && tooltipEl && !tooltipEl.hidden) showTooltip(n, e.clientX, e.clientY);
+      });
+      btn.addEventListener("pointerleave", clearHover);
+      btn.addEventListener("focus", () => {
+        const r = btn.getBoundingClientRect();
+        applyHover(n.id, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      btn.addEventListener("blur", clearHover);
+      btn.addEventListener("click", () => {
+        if (dragMoved) return;
+        toggleNode(n.id);
+      });
+
+      layerEl.append(btn);
+      nodeEls.set(n.id, btn);
+    }
+  };
+
+  const toggleNode = id => {
+    if (selected.has(id)) {
+      lockCascade(id);
+    } else {
+      unlockCascade(id);
+    }
+    saveIds(selected);
+    updateStates();
+  };
+
+  const renderGrid = () => {
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const filtered = nodes.filter(n => {
+      if (activeCat !== "all" && String(n.category) !== activeCat) return false;
+      if (!q) return true;
+      return nodeMatchesSearch(n, q);
+    });
+    gridEl.textContent = "";
+    if (!filtered.length) {
+      gridEl.append(el("div", "ship-empty", "No shipments match your active filter."));
+      return;
+    }
+    for (const n of filtered) {
+      const isSelected = selected.has(n.id);
+      const card = el("button", isSelected ? "ship-card selected" : "ship-card");
+      card.type = "button";
+      card.setAttribute("aria-pressed", String(isSelected));
+      const rarity = mapRarity(n.rarity);
+      if (rarity) card.dataset.rarity = rarity;
+      card.addEventListener("click", () => toggleNode(n.id));
+
+      const head = el("div", "ship-card-head");
+      if (n.item) {
+        const iconUrl = safeHref(ITEM_ICON_BASE + encodeURIComponent(n.item) + ".webp");
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = n.name || "";
+          img.loading = "lazy";
+          img.onerror = () => { img.hidden = true; };
+          head.append(img);
+        }
+      }
+      const titleWrap = el("div", "ship-card-title");
+      titleWrap.append(el("h3", "", n.name || n.id));
+      const badges = el("div", "ship-badges");
+      if (n.tier) badges.append(el("span", "ship-badge ship-badge-tier", `Tier ${romanTier(n.tier)}`));
+      if (Number(n.years) > 0) badges.append(el("span", "ship-badge ship-badge-jail", `+${formatYears(Number(n.years))}`));
+      if (n.isNew) badges.append(el("span", "ship-badge ship-badge-new", "NEW"));
+      titleWrap.append(badges);
+
+      const chk = el("span", "ship-check", "✓");
+      chk.setAttribute("aria-hidden", "true");
+      head.append(titleWrap, chk);
+      card.append(head);
+
+      const prices = el("div", "ship-prices");
+      const rBox = el("div", "ship-price");
+      rBox.append(el("span", "", "Research Cost"), el("b", "", Number(n.cost) > 0 ? money(n.cost) : "Free"));
+      const bBox = el("div", "ship-price");
+      bBox.append(el("span", "", "Purchase Price"), el("b", "", Number(n.buy) > 0 ? money(n.buy) : "—"));
+      prices.append(rBox, bBox);
+      card.append(prices);
+
+      if (Array.isArray(n.requires) && n.requires.length) {
+        const reqWrap = el("div", "ship-reqs");
+        reqWrap.append(el("span", "ship-reqs-label", "Requires:"));
+        for (const reqId of n.requires) {
+          const reqNode = byId.get(reqId);
+          reqWrap.append(el("span", selected.has(reqId) ? "ship-req met" : "ship-req", reqNode ? reqNode.name : String(reqId)));
+        }
+        card.append(reqWrap);
+      }
+      gridEl.append(card);
+    }
+  };
+
+  const updateStates = () => {
+    updateSummary();
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+
+    for (const btn of catTabs.querySelectorAll(".pill")) {
+      const on = btn.dataset.cat === activeCat;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+
+    for (const cat of categories) {
+      const total = nodes.filter(n => n.category === cat.id).length;
+      const done = nodes.filter(n => n.category === cat.id && selected.has(n.id)).length;
+      const cntEl = catHubEls.get(cat.id);
+      if (cntEl) cntEl.textContent = `${done} / ${total}`;
+    }
+
+    let matchCount = 0;
+    for (const n of nodes) {
+      const btn = nodeEls.get(n.id);
+      if (!btn) continue;
+      const isSelected = selected.has(n.id);
+      btn.classList.toggle("selected", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+
+      const inCat = activeCat === "all" || String(n.category) === activeCat;
+      const matched = q ? nodeMatchesSearch(n, q) : true;
+      if (inCat && matched) matchCount++;
+
+      btn.classList.toggle("match", Boolean(q && matched && inCat));
+      btn.classList.toggle("dim", Boolean((q && !matched) || (!inCat)));
+    }
+
+    for (const e of edgeRecords) {
+      const active = e.from ? (selected.has(e.from) && selected.has(e.to)) : selected.has(e.to);
+      e.el.classList.toggle("active", active);
+    }
+
+    infoEl.textContent = q
+      ? `${matchCount} matching shipment${matchCount === 1 ? "" : "s"} highlighted · ${selected.size} unlocked`
+      : `${nodes.length} shipments across ${categories.length} categories · click any node to unlock or lock its branch`;
+
+    if (viewMode === "grid") renderGrid();
+  };
+
   const renderTabs = () => {
     catTabs.textContent = "";
     const allBtn = el("button", "pill", `All (${nodes.length})`);
@@ -2086,7 +2909,8 @@
     allBtn.dataset.cat = "all";
     allBtn.addEventListener("click", () => {
       activeCat = "all";
-      render();
+      updateStates();
+      if (viewMode === "map") focusCategory("all");
     });
     catTabs.append(allBtn);
 
@@ -2102,128 +2926,104 @@
           img.src = iconUrl;
           img.alt = "";
           img.loading = "lazy";
+          img.onerror = () => { img.hidden = true; };
           btn.append(img);
         }
       }
       btn.append(document.createTextNode(`${cat.label} (${count})`));
       btn.addEventListener("click", () => {
         activeCat = String(cat.id);
-        render();
+        updateStates();
+        if (viewMode === "map") focusCategory(activeCat);
       });
       catTabs.append(btn);
     }
   };
 
-  const render = () => {
-    updateSummary();
-
-    for (const btn of catTabs.querySelectorAll(".pill")) {
-      const active = btn.dataset.cat === activeCat;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
+  const setMode = mode => {
+    viewMode = mode;
+    const isMap = mode === "map";
+    mapWrap.hidden = !isMap;
+    gridEl.hidden = isMap;
+    if (modeMapBtn) {
+      modeMapBtn.classList.toggle("active", isMap);
+      modeMapBtn.setAttribute("aria-pressed", String(isMap));
     }
-
-    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
-    const filtered = nodes.filter(n => {
-      if (activeCat !== "all" && String(n.category) !== activeCat) return false;
-      if (!q) return true;
-      const reqNames = Array.isArray(n.requires)
-        ? n.requires.map(rid => byId.get(rid)?.name || rid).join(" ")
-        : "";
-      const catLabel = categories.find(c => c.id === n.category)?.label || "";
-      const rName = mapRarity(n.rarity);
-      const tName = n.tier ? `tier ${romanTier(n.tier)}` : "";
-      const hay = [n.name, catLabel, rName, tName, reqNames].join(" ").toLowerCase();
-      return hay.includes(q);
-    });
-
-    infoEl.textContent = `Showing ${filtered.length} of ${nodes.length} shipments · click a card to unlock or lock its branch`;
-    gridEl.textContent = "";
-
-    if (!filtered.length) {
-      gridEl.append(el("div", "ship-empty", "No shipments match your active filter."));
-      return;
+    if (modeGridBtn) {
+      modeGridBtn.classList.toggle("active", !isMap);
+      modeGridBtn.setAttribute("aria-pressed", String(!isMap));
     }
-
-    for (const n of filtered) {
-      const isSelected = selected.has(n.id);
-      const card = el("button", isSelected ? "ship-card selected" : "ship-card");
-      card.type = "button";
-      card.setAttribute("aria-pressed", String(isSelected));
-      const rarity = mapRarity(n.rarity);
-      if (rarity) card.dataset.rarity = rarity;
-
-      card.addEventListener("click", () => {
-        if (selected.has(n.id)) {
-          lockCascade(n.id);
-        } else {
-          unlockCascade(n.id);
-        }
-        saveIds(selected);
-        render();
-      });
-
-      const head = el("div", "ship-card-head");
-      if (n.item) {
-        const iconUrl = safeHref(ITEM_ICON_BASE + encodeURIComponent(n.item) + ".webp");
-        if (iconUrl) {
-          const img = el("img");
-          img.src = iconUrl;
-          img.alt = n.name || "";
-          img.loading = "lazy";
-          head.append(img);
-        }
-      }
-
-      const titleWrap = el("div", "ship-card-title");
-      titleWrap.append(el("h3", "", n.name || n.id));
-      const badges = el("div", "ship-badges");
-      if (n.tier) {
-        badges.append(el("span", "ship-badge ship-badge-tier", `Tier ${romanTier(n.tier)}`));
-      }
-      if (Number(n.years) > 0) {
-        badges.append(el("span", "ship-badge ship-badge-jail", `+${formatYears(Number(n.years))}`));
-      }
-      if (n.isNew) {
-        badges.append(el("span", "ship-badge ship-badge-new", "NEW"));
-      }
-      titleWrap.append(badges);
-
-      const check = el("span", "ship-check", "✓");
-      check.setAttribute("aria-hidden", "true");
-      head.append(titleWrap, check);
-      card.append(head);
-
-      const prices = el("div", "ship-prices");
-      const researchBox = el("div", "ship-price");
-      researchBox.append(el("span", "", "Research Cost"));
-      researchBox.append(el("b", "", Number(n.cost) > 0 ? money(n.cost) : "Free"));
-      const buyBox = el("div", "ship-price");
-      buyBox.append(el("span", "", "Purchase Price"));
-      buyBox.append(el("b", "", Number(n.buy) > 0 ? money(n.buy) : "—"));
-      prices.append(researchBox, buyBox);
-      card.append(prices);
-
-      if (Array.isArray(n.requires) && n.requires.length) {
-        const reqWrap = el("div", "ship-reqs");
-        reqWrap.append(el("span", "ship-reqs-label", "Requires:"));
-        for (const reqId of n.requires) {
-          const reqNode = byId.get(reqId);
-          const tag = el("span", selected.has(reqId) ? "ship-req met" : "ship-req", reqNode ? reqNode.name : String(reqId));
-          reqWrap.append(tag);
-        }
-        card.append(reqWrap);
-      }
-
-      gridEl.append(card);
+    if (isMap) {
+      requestAnimationFrame(() => focusCategory(activeCat));
+    } else {
+      renderGrid();
     }
   };
+
+  // Pointer drag-to-pan
+  let isDragging = false;
+  let dragMoved = false;
+  let startX = 0, startY = 0, origPanX = 0, origPanY = 0;
+
+  viewport.addEventListener("pointerdown", e => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    isDragging = true;
+    dragMoved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    origPanX = panX;
+    origPanY = panY;
+    viewport.classList.add("dragging");
+  });
+
+  window.addEventListener("pointermove", e => {
+    if (!isDragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.hypot(dx, dy) > 5) {
+      dragMoved = true;
+      hideTooltip();
+    }
+    if (dragMoved) {
+      panX = origPanX + dx;
+      panY = origPanY + dy;
+      applyTransform();
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (!isDragging) return;
+    isDragging = false;
+    viewport.classList.remove("dragging");
+    setTimeout(() => { dragMoved = false; }, 0);
+  });
+
+  viewport.addEventListener("wheel", e => {
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? 1.14 : 0.88, e.clientX, e.clientY);
+  }, { passive: false });
+
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener("click", () => {
+      const r = viewport.getBoundingClientRect();
+      zoomAt(1.22, r.left + r.width / 2, r.top + r.height / 2);
+    });
+  }
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener("click", () => {
+      const r = viewport.getBoundingClientRect();
+      zoomAt(0.82, r.left + r.width / 2, r.top + r.height / 2);
+    });
+  }
+  if (fitBtn) fitBtn.addEventListener("click", () => focusCategory(activeCat));
+  if (modeMapBtn) modeMapBtn.addEventListener("click", () => setMode("map"));
+  if (modeGridBtn) modeGridBtn.addEventListener("click", () => setMode("grid"));
 
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       selected.clear();
       saveIds(selected);
-      render();
+      updateStates();
       showToast("Shipments plan reset");
     });
   }
@@ -2248,9 +3048,11 @@
     });
   }
 
-  if (searchEl) {
-    searchEl.addEventListener("input", render);
-  }
+  if (searchEl) searchEl.addEventListener("input", updateStates);
+
+  window.addEventListener("resize", () => {
+    if (viewMode === "map" && nodes.length) focusCategory(activeCat);
+  });
 
   fetch(API)
     .then(res => {
@@ -2259,9 +3061,11 @@
     })
     .then(data => {
       if (!Array.isArray(data?.categories) || !Array.isArray(data?.nodes)) {
-        infoEl.textContent = "Shipments endpoint did not return { categories, nodes }. Add the /shipments route to your Worker.";
+        infoEl.textContent = "Shipments endpoint did not return { categories, nodes }.";
         return;
       }
+      if (data.layout) layout = { ...DEFAULT_LAYOUT, ...data.layout };
+      if (data.larry) larry = { ...DEFAULT_LARRY, ...data.larry };
       categories = data.categories;
       nodes = data.nodes;
       buildGraphs();
@@ -2270,11 +3074,11 @@
       selected = new Set([...saved].filter(id => byId.has(id)));
       saveIds(selected);
 
-      if (metaEl) {
-        metaEl.textContent = `${nodes.length} shipments · ${categories.length} categories · auto-saved`;
-      }
+      if (metaEl) metaEl.textContent = `${nodes.length} shipments · ${categories.length} categories · auto-saved`;
       renderTabs();
-      render();
+      buildMapDOM();
+      updateStates();
+      requestAnimationFrame(() => focusCategory("all"));
     })
     .catch(() => {
       infoEl.textContent = "Failed to load shipments data.";
