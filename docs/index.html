@@ -1172,10 +1172,9 @@
     /* ---------- Live browser-tab title: "(2 Empty) Hyped — ROB RUN…" visible from a pinned tab ---------- */
     const BASE_TITLE = document.title;
     function updateTitle() {
-      const empty = servers.filter(s => s.occupancy === 0).length;
       const hot = radar && Object.values(radar).some(r => r && liveRadar(r).status === "imminent");
-      const t = `${hot ? "🔥 " : ""}${empty ? `(${empty} Empty) ` : ""}${BASE_TITLE}`;
-      if (document.title !== t) document.title = t;
+      const title = `${hot ? "🔥 " : ""}${BASE_TITLE}`;
+      if (document.title !== title) document.title = title;
     }
 
 
