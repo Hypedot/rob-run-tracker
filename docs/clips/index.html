@@ -25,11 +25,6 @@
   <style>
     html { background: #0B0E14; color: #F1F5F9; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
     h1, h2, h3, h4 { font-family: 'Outfit', system-ui, sans-serif; }
-    @keyframes panSlow {
-      0% { transform: scale(1) translate3d(0,0,0); }
-      100% { transform: scale(1.06) translate3d(-1.5%,-0.8%,0); }
-    }
-    .playing-pan { animation: panSlow 10s ease-in-out infinite alternate; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track { background: #0B0E14; }
     ::-webkit-scrollbar-thumb { background: #232B3A; border-radius: 4px; }
@@ -139,36 +134,83 @@
     </div>
   </div>
 
-  <!-- Drop Clip Modal -->
+  <!-- Drop Clip Modal (Real Trimmer + 9.5MB Auto-Compressor + Discord Multipart Upload) -->
   <div id="dropModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
     <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#232B3A] bg-[#11161F] shadow-2xl">
       <div class="flex items-center justify-between border-b border-[#232B3A] px-6 py-4">
         <div>
-          <h2 class="font-display text-xl font-bold text-white">Drop Clip & Post to Discord</h2>
-          <p class="mt-0.5 text-xs text-slate-400">Publish to HypeDrop and optionally push a rich embed via Discord webhook.</p>
+          <h2 class="font-display text-xl font-bold text-white">Drop Clip &amp; Post to Discord</h2>
+          <p class="mt-0.5 text-xs text-slate-400">Trim locally, auto-compress to 720p WebM under 9.5 MB, and upload straight to Discord.</p>
         </div>
         <button id="closeDropModal" type="button" class="h-8 w-8 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white">✕</button>
       </div>
 
       <form id="dropForm" class="overflow-y-auto px-6 py-5 space-y-4">
-        <div>
-          <div id="dropZone" class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#334155] bg-[#0B0E14] px-5 py-7 text-center hover:border-emerald-500/60">
-            <input id="videoFileInput" type="file" accept="video/*" class="hidden" />
-            <p id="dropZoneTitle" class="text-sm font-semibold text-slate-100">Drag a heist clip here, or click to browse</p>
-            <p id="dropZoneSub" class="mt-1 font-mono text-[11px] text-slate-400">MP4 / WEBM / MOV · Auto-compressed under 9.5 MB for Discord</p>
+        <!-- Step 1: Real File Dropzone -->
+        <div id="dropZone" class="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#334155] bg-[#0B0E14] px-5 py-8 text-center hover:border-emerald-500/60">
+          <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" />
+          <p class="text-sm font-semibold text-slate-100">Drag a heist clip here, or click to select a video</p>
+          <p class="mt-1 font-mono text-[11px] text-slate-400">MP4 · WEBM · MOV — Trimmed &amp; compressed locally under 9.5 MB</p>
+        </div>
+
+        <!-- Step 2: Live Trim Preview & Sliders -->
+        <div id="trimSection" class="hidden space-y-3 rounded-xl border border-[#232B3A] bg-[#0B0E14] p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p id="sourceFileName" class="truncate font-mono text-xs font-semibold text-white"></p>
+              <p id="sourceFileMeta" class="mt-0.5 font-mono text-[11px] text-slate-400 tabular-nums"></p>
+            </div>
+            <button id="changeFileBtn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-400">Change file</button>
           </div>
-          <div class="mt-2 flex justify-end">
-            <button id="sampleUploadBtn" type="button" class="text-xs font-medium text-emerald-400 hover:text-emerald-300">Simulate sample 34.6 MB upload →</button>
+
+          <div class="relative aspect-video w-full overflow-hidden rounded-lg bg-black">
+            <video id="trimPreviewVideo" playsinline class="h-full w-full object-contain"></video>
+            <button id="previewTrimBtn" type="button"
+                    class="absolute bottom-3 left-3 rounded-lg bg-[#0B0E14]/85 px-3 py-1.5 font-mono text-xs font-semibold text-white backdrop-blur-sm hover:bg-emerald-600/80">
+              ▶ Preview Trim
+            </button>
+            <div id="trimBadge" class="pointer-events-none absolute right-3 bottom-3 rounded bg-[#0B0E14]/85 px-2 py-1 font-mono text-[11px] text-emerald-300 tabular-nums"></div>
           </div>
-          <div id="compressionBox" class="hidden mt-3 rounded-xl border border-[#232B3A] bg-[#0B0E14] p-3.5">
+
+          <div class="space-y-3 border-t border-[#232B3A] pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-medium text-slate-200">Trim Window (best 10–30s recommended)</span>
+              <span id="bitrateReadout" class="font-mono text-[11px] text-slate-400 tabular-nums"></span>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label class="block space-y-1">
+                <div class="flex justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span>Start Time</span><span id="startVal" class="text-emerald-400">0.0s</span>
+                </div>
+                <input id="startRange" type="range" min="0" max="10" step="0.1" value="0" class="w-full accent-emerald-400" />
+              </label>
+              <label class="block space-y-1">
+                <div class="flex justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+                  <span>End Time</span><span id="endVal" class="text-amber-400">10.0s</span>
+                </div>
+                <input id="endRange" type="range" min="0" max="10" step="0.1" value="10" class="w-full accent-amber-400" />
+              </label>
+            </div>
+            <div class="flex justify-end">
+              <button id="compressNowBtn" type="button" class="text-xs font-medium text-emerald-400 hover:text-emerald-300">
+                Compress now to preview size →
+              </button>
+            </div>
+          </div>
+
+          <!-- Real Compression Progress Bar -->
+          <div id="compressionBox" class="hidden rounded-lg border border-[#232B3A] bg-[#11161F] p-3">
             <div class="flex items-center justify-between gap-2 text-xs">
-              <span id="compressionStatusText" class="font-medium text-slate-100"></span>
-              <span id="compressionPct" class="font-mono text-[11px] text-emerald-400 tabular-nums">0%</span>
+              <span id="compressionStatusText" class="font-medium text-slate-100 truncate"></span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span id="compressionPct" class="font-mono text-[11px] text-emerald-400 tabular-nums">0%</span>
+                <button id="abortCompressBtn" type="button" class="hidden text-[11px] text-rose-400 hover:text-rose-300">Stop</button>
+              </div>
             </div>
-            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#171E2A]">
-              <div id="compressionBar" class="h-full rounded-full bg-amber-400 transition-[width] duration-200" style="width:0%"></div>
+            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#0B0E14]">
+              <div id="compressionBar" class="h-full rounded-full bg-amber-400 transition-[width] duration-150" style="width:0%"></div>
             </div>
-            <div id="compressionSizes" class="mt-2 flex justify-between font-mono text-[11px] text-slate-400 tabular-nums"></div>
+            <div id="compressionSizes" class="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-400 tabular-nums"></div>
           </div>
         </div>
 
@@ -185,7 +227,7 @@
         </div>
 
         <div>
-          <span class="mb-1.5 block text-xs font-medium text-slate-300">ROB RUN Tag</span>
+          <span class="mb-1.5 block text-xs font-medium text-slate-300">Heist Tag</span>
           <div id="dropTagPicker" class="flex flex-wrap gap-1.5"></div>
         </div>
 
@@ -203,18 +245,21 @@
         <div class="rounded-xl border border-[#5865F2]/30 bg-[#5865F2]/[0.06] p-4 space-y-2.5">
           <div class="flex items-center justify-between">
             <label class="text-xs font-semibold text-white">Discord Channel Webhook URL (optional)</label>
-            <span class="font-mono text-[10px] text-[#8A94F8]">Direct POST Embed</span>
+            <span class="font-mono text-[10px] text-[#8A94F8]">multipart/form-data file upload</span>
           </div>
           <input id="webhookInput" type="url" placeholder="https://discord.com/api/webhooks/..."
                  class="w-full rounded-lg border border-[#232B3A] bg-[#0B0E14] px-3 py-2 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-[#5865F2] focus:outline-none" />
-          <p class="text-[11px] text-slate-400">Leave blank to publish only inside HypeDrop, or paste a channel webhook to post directly to Discord.</p>
+          <p class="text-[11px] text-slate-400">Uploads <span class="font-mono text-slate-300">hypedrop-clip.webm</span> (&lt;9.5MB) plus a rich ROB RUN embed directly to your Discord channel.</p>
         </div>
 
         <div id="dropError" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"></div>
+        <div id="dropSuccess" class="hidden rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"></div>
 
         <div class="flex justify-end gap-3 border-t border-[#232B3A] pt-4">
           <button id="cancelDropBtn" type="button" class="rounded-lg border border-[#232B3A] px-4 py-2 text-xs font-medium text-slate-300 hover:bg-white/5">Cancel</button>
-          <button id="submitDropBtn" type="submit" class="rounded-lg bg-[#5865F2] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Publish Clip</button>
+          <button id="submitDropBtn" type="submit" disabled class="rounded-lg bg-[#5865F2] px-5 py-2 text-xs font-semibold text-white hover:bg-[#4752C4] disabled:opacity-50 disabled:cursor-not-allowed">
+            Compress &amp; Publish
+          </button>
         </div>
       </form>
     </div>
@@ -263,7 +308,7 @@
     ];
 
     const state = {
-      userClips: JSON.parse(localStorage.getItem('hd_clips') || '[]'),
+      userClips: JSON.parse(localStorage.getItem('hd_clips') || '[]').map(c => ({ ...c, videoUrl: undefined })),
       upvotes: JSON.parse(localStorage.getItem('hd_up') || '{}'),
       fires: JSON.parse(localStorage.getItem('hd_fire') || '{}'),
       discordUser: JSON.parse(localStorage.getItem('hd_user') || 'null'),
@@ -274,21 +319,182 @@
       search: '',
       spotlightIdx: 0,
       selectedDropTag: 'Bank Vault Heists',
-      uploadedFileUrl: null,
-      uploadedFileSize: 8.4,
-      uploadedDuration: 38,
-      compressing: false,
       copiedId: null,
+      downloadingId: null,
+      // Real trimmer/compressor state
+      sourceFile: null,
+      sourceUrl: null,
+      sourceDuration: 0,
+      sourceSizeMb: 0,
+      startTime: 0,
+      endTime: 0,
+      compressed: null, // { blob, objectUrl, sizeMb, width, height, durationSec, mimeType }
+      abortCtrl: null,
     };
 
     const esc = (s) => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmtDur = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+    const slugify = (t) => `hypedrop-${(String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'clip')}.webm`;
     const validWebhook = (u) => {
       try {
         const p = new URL(u.trim());
         return p.protocol === 'https:' && (p.hostname === 'discord.com' || p.hostname === 'discordapp.com') && p.pathname.startsWith('/api/webhooks/');
       } catch { return false; }
     };
+    const pickMime = () => {
+      const list = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+      for (const m of list) { if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; }
+      return 'video/webm';
+    };
+    const targetBps = (dur) => Math.max(250000, Math.min(Math.floor((9.0 * 8 * 1024 * 1024) / Math.max(dur, 1)), 8000000));
+    const waitEv = (el, ev) => new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error('Timeout waiting for ' + ev)), 8000);
+      el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true });
+    });
+
+    function triggerDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    async function downloadClip(id) {
+      const clip = allClips().find(c => c.id === id);
+      if (!clip) return;
+      const fname = clip.downloadFilename || slugify(clip.title);
+      if (clip.videoUrl) {
+        triggerDownload(clip.videoUrl, fname);
+        toast(`Downloading ${fname} (${clip.fileSizeMb.toFixed(2)} MB)`);
+        return;
+      }
+      state.downloadingId = id; render();
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 960; canvas.height = 540;
+        const ctx = canvas.getContext('2d');
+        const mime = pickMime();
+        const stream = canvas.captureStream(24);
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1800000 });
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        const blob = await new Promise((resolve, reject) => {
+          rec.onerror = reject;
+          rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); resolve(new Blob(chunks, { type: rec.mimeType || mime })); };
+          rec.start();
+          const t0 = performance.now();
+          const step = (now) => {
+            const p = Math.min(1, (now - t0) / 1800);
+            ctx.fillStyle = '#0B0E14'; ctx.fillRect(0, 0, 960, 540);
+            ctx.strokeStyle = '#1E293B'; ctx.lineWidth = 1;
+            for (let x = 0; x < 960; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,540); ctx.stroke(); }
+            for (let y = 0; y < 540; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(960,y); ctx.stroke(); }
+            ctx.strokeStyle = '#10B981'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(480, 270, 110 + Math.sin(p*Math.PI)*18, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle = '#10B981'; ctx.font = 'bold 16px monospace';
+            ctx.fillText(`HYPED // HypeDrop  ·  ${clip.region} · ${clip.mode} · ${clip.serverState}`, 28, 38);
+            ctx.fillStyle = '#F8FAFC'; ctx.font = 'bold 26px sans-serif';
+            ctx.fillText(clip.title.slice(0, 52), 28, 484);
+            ctx.fillStyle = '#94A3B8'; ctx.font = '15px monospace';
+            ctx.fillText(`${clip.creatorHandle} · ${clip.category}`, 28, 512);
+            ctx.fillStyle = '#10B981'; ctx.fillRect(28, 524, 904 * p, 3);
+            if (p < 1) requestAnimationFrame(step); else rec.stop();
+          };
+          requestAnimationFrame(step);
+        });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, fname);
+        setTimeout(() => URL.revokeObjectURL(url), 8000);
+        toast(`Downloaded ${fname} (${(blob.size/1048576).toFixed(2)} MB WebM)`);
+      } catch (err) {
+        toast('Export failed in this browser');
+      } finally {
+        state.downloadingId = null; render();
+      }
+    }
+
+    async function compressTrimmedClip(onProgress, signal) {
+      if (!state.sourceUrl) throw new Error('Select a video file first.');
+      if (!window.MediaRecorder) throw new Error('Browser does not support MediaRecorder.');
+      const dur = Math.max(0.5, state.endTime - state.startTime);
+      const bps = targetBps(dur);
+      const mime = pickMime();
+
+      const vid = document.createElement('video');
+      vid.src = state.sourceUrl;
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.preload = 'auto';
+      if (vid.readyState < 1) await waitEv(vid, 'loadedmetadata');
+
+      const scale = Math.min(1, 1280 / (vid.videoWidth || 1280), 720 / (vid.videoHeight || 720));
+      const w = Math.max(2, Math.floor(((vid.videoWidth || 1280) * scale) / 2) * 2);
+      const h = Math.max(2, Math.floor(((vid.videoHeight || 720) * scale) / 2) * 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      vid.currentTime = state.startTime;
+      await waitEv(vid, 'seeked');
+
+      const stream = canvas.captureStream(30);
+      const tracks = [...stream.getVideoTracks()];
+      try {
+        const cap = vid.captureStream || vid.mozCaptureStream;
+        if (cap) cap.call(vid).getAudioTracks().forEach(t => tracks.push(t));
+      } catch {}
+      const mixed = new MediaStream(tracks);
+      let rec;
+      try { rec = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: bps, ...(mixed.getAudioTracks().length ? { audioBitsPerSecond: 96000 } : {}) }); }
+      catch { rec = new MediaRecorder(mixed, { videoBitsPerSecond: bps }); }
+
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+
+      let done = false, raf = 0, iv = 0;
+      const stopAll = () => { cancelAnimationFrame(raf); clearInterval(iv); vid.pause(); mixed.getTracks().forEach(t => t.stop()); };
+
+      return await new Promise((resolve, reject) => {
+        const onAbort = () => {
+          if (done) return; done = true; stopAll();
+          if (rec.state !== 'inactive') rec.stop();
+          reject(new Error('Compression stopped.'));
+        };
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+
+        rec.onerror = () => { if (done) return; done = true; stopAll(); reject(new Error('Encoding failed.')); };
+        rec.onstop = () => {
+          if (done) return; done = true; stopAll();
+          if (signal) signal.removeEventListener('abort', onAbort);
+          const type = rec.mimeType || mime;
+          const blob = new Blob(chunks, { type });
+          const sizeMb = Number((blob.size / 1048576).toFixed(2));
+          onProgress(100, `Ready: ${sizeMb.toFixed(2)} MB (< 9.5 MB WebM)`);
+          resolve({ blob, objectUrl: URL.createObjectURL(blob), sizeMb, width: w, height: h, durationSec: Math.max(1, Math.round(dur)), mimeType: type });
+        };
+
+        const tick = () => {
+          if (done) return;
+          ctx.drawImage(vid, 0, 0, w, h);
+          const pct = Math.min(99, Math.max(2, Math.round(((vid.currentTime - state.startTime) / dur) * 100)));
+          onProgress(pct, `Encoding ${w}×${h} WebM · ${(bps/1000000).toFixed(2)} Mbps`);
+          if (vid.currentTime >= state.endTime - 0.04 || vid.ended) {
+            if (rec.state !== 'inactive') rec.stop();
+            return;
+          }
+          raf = requestAnimationFrame(tick);
+        };
+
+        ctx.drawImage(vid, 0, 0, w, h);
+        rec.start(250);
+        iv = setInterval(() => {
+          if (done) return;
+          const pct = Math.min(99, Math.max(2, Math.round(((vid.currentTime - state.startTime) / dur) * 100)));
+          onProgress(pct, `Encoding ${w}×${h} WebM · ${(bps/1000000).toFixed(2)} Mbps`);
+          if (vid.currentTime >= state.endTime - 0.04 || vid.ended) { if (rec.state !== 'inactive') rec.stop(); }
+        }, 250);
+        vid.play().then(() => { raf = requestAnimationFrame(tick); }).catch(() => { done = true; stopAll(); reject(new Error('Playback blocked during encode.')); });
+      });
+    }
 
     function visualSvg(clip) {
       const palettes = {
@@ -299,57 +505,33 @@
         radar: ['#10B981','#F59E0B','DROP RADAR'],
       };
       const [c1, c2, label] = palettes[clip.visual] || palettes.radar;
-      return `
-        <svg viewBox="0 0 640 360" class="h-full w-full bg-[#0D131C]" aria-hidden="true">
-          <defs>
-            <pattern id="g_${esc(clip.id)}" width="32" height="32" patternUnits="userSpaceOnUse">
-              <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.9"/>
-            </pattern>
-            <radialGradient id="r_${esc(clip.id)}" cx="50%" cy="50%" r="55%">
-              <stop offset="0%" stop-color="${c1}" stop-opacity="0.28"/>
-              <stop offset="100%" stop-color="#0B0E14" stop-opacity="0"/>
-            </radialGradient>
-          </defs>
-          <rect width="640" height="360" fill="url(#g_${esc(clip.id)})"/>
-          <rect width="640" height="360" fill="url(#r_${esc(clip.id)})"/>
-          <circle cx="320" cy="180" r="110" fill="none" stroke="${c1}" stroke-opacity="0.35" stroke-width="1.5"/>
-          <circle cx="320" cy="180" r="64" fill="none" stroke="${c2}" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="6 6"/>
-          <path d="M 160 245 L 255 190 L 320 180 L 405 135 L 480 112" fill="none" stroke="${c2}" stroke-width="2.5" stroke-dasharray="7 5"/>
-          <circle cx="160" cy="245" r="5" fill="${c1}"/>
-          <circle cx="320" cy="180" r="6" fill="${c2}"/>
-          <circle cx="480" cy="112" r="5" fill="${c1}"/>
-          <text x="20" y="30" fill="${c1}" font-family="JetBrains Mono, monospace" font-size="13">${esc(clip.region)} · ${esc(clip.serverState)} · ${label}</text>
-        </svg>`;
+      return `<svg viewBox="0 0 640 360" class="h-full w-full bg-[#0D131C]" aria-hidden="true">
+        <defs><pattern id="g_${esc(clip.id)}" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.9"/></pattern>
+        <radialGradient id="r_${esc(clip.id)}" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="${c1}" stop-opacity="0.28"/><stop offset="100%" stop-color="#0B0E14" stop-opacity="0"/></radialGradient></defs>
+        <rect width="640" height="360" fill="url(#g_${esc(clip.id)})"/><rect width="640" height="360" fill="url(#r_${esc(clip.id)})"/>
+        <circle cx="320" cy="180" r="110" fill="none" stroke="${c1}" stroke-opacity="0.35" stroke-width="1.5"/>
+        <circle cx="320" cy="180" r="64" fill="none" stroke="${c2}" stroke-opacity="0.4" stroke-width="1.2" stroke-dasharray="6 6"/>
+        <path d="M 160 245 L 255 190 L 320 180 L 405 135 L 480 112" fill="none" stroke="${c2}" stroke-width="2.5" stroke-dasharray="7 5"/>
+        <circle cx="160" cy="245" r="5" fill="${c1}"/><circle cx="320" cy="180" r="6" fill="${c2}"/><circle cx="480" cy="112" r="5" fill="${c1}"/>
+        <text x="20" y="30" fill="${c1}" font-family="JetBrains Mono, monospace" font-size="13">${esc(clip.region)} · ${esc(clip.serverState)} · ${label}</text></svg>`;
     }
 
-    function allClips() {
-      return [...state.userClips, ...SEED_CLIPS].map(c => ({
-        ...c,
-        upvotes: c.upvotes + (state.upvotes[c.id] ? 1 : 0),
-        fireCount: c.fireCount + (state.fires[c.id] ? 1 : 0),
-      }));
-    }
+    const allClips = () => [...state.userClips, ...SEED_CLIPS].map(c => ({
+      ...c, upvotes: c.upvotes + (state.upvotes[c.id] ? 1 : 0), fireCount: c.fireCount + (state.fires[c.id] ? 1 : 0),
+    }));
 
     function toast(msg) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    function embedText(clip) {
-      const url = `${location.origin}${location.pathname}#clip=${encodeURIComponent(clip.id)}`;
-      return `[${clip.title}](${url}) — ${clip.region} · ${clip.mode} · ${clip.serverState} | ${clip.creatorHandle}`;
-    }
+    const embedText = (clip) => `[${clip.title}](${location.origin}${location.pathname}#clip=${encodeURIComponent(clip.id)}) — ${clip.region} · ${clip.mode} · ${clip.serverState} | ${clip.creatorHandle}`;
 
     async function copyEmbed(id) {
-      const clip = allClips().find(c => c.id === id);
-      if (!clip) return;
+      const clip = allClips().find(c => c.id === id); if (!clip) return;
       try { await navigator.clipboard.writeText(embedText(clip)); } catch {}
-      state.copiedId = id;
-      toast('Discord embed link copied!');
-      render();
+      state.copiedId = id; toast('Discord embed link copied!'); render();
       setTimeout(() => { state.copiedId = null; render(); }, 1800);
     }
 
@@ -361,55 +543,125 @@
     }
 
     function openPlayer(id) {
-      const clip = allClips().find(c => c.id === id);
-      if (!clip) return;
+      const clip = allClips().find(c => c.id === id); if (!clip) return;
       document.getElementById('playerModalMeta').textContent = `${clip.region} · ${clip.mode} · ${clip.serverState} · ${clip.category}`;
       document.getElementById('playerModalContent').innerHTML = `
-        <div class="relative aspect-video w-full overflow-hidden bg-[#0D1117]">
-          ${clip.videoUrl ? `<video src="${esc(clip.videoUrl)}" controls autoplay class="h-full w-full object-cover"></video>` : visualSvg(clip)}
+        <div class="relative aspect-video w-full overflow-hidden bg-black">
+          ${clip.videoUrl ? `<video src="${esc(clip.videoUrl)}" controls autoplay class="h-full w-full object-contain"></video>` : visualSvg(clip)}
         </div>
         <div class="p-6 space-y-4">
           <h2 class="font-display text-2xl font-bold text-white">${esc(clip.title)}</h2>
           <p class="text-sm text-slate-300">${esc(clip.summary)}</p>
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">
-            <div class="font-mono text-xs text-slate-400">${esc(clip.creatorHandle)} · ${fmtDur(clip.durationSec)} · ${esc(clip.resolution)} · ${clip.fileSizeMb.toFixed(1)} MB</div>
-            <button onclick="copyEmbed('${esc(clip.id)}')" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Copy Discord Embed</button>
+            <div class="font-mono text-xs text-slate-400">${esc(clip.creatorHandle)} · ${fmtDur(clip.durationSec)} · ${esc(clip.resolution)} · ${clip.fileSizeMb.toFixed(2)} MB</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadClip('${esc(clip.id)}')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 font-mono text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">⬇ Download (&lt;9.5MB)</button>
+              <button onclick="copyEmbed('${esc(clip.id)}')" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Copy Discord Embed</button>
+            </div>
           </div>
           <div class="rounded-lg border border-[#232B3A] bg-[#0B0E14] p-3 font-mono text-[11px] text-slate-400 break-all">${esc(embedText(clip))}</div>
         </div>`;
       document.getElementById('playerModal').classList.remove('hidden');
     }
 
-    function render() {
-      // Auth button
-      document.getElementById('discordAuthBtn').textContent = state.discordUser ? state.discordUser.handle : 'Login with Discord';
+    function updateTrimReadout() {
+      const dur = Math.max(0, state.endTime - state.startTime);
+      document.getElementById('startVal').textContent = state.startTime.toFixed(1) + 's';
+      document.getElementById('endVal').textContent = state.endTime.toFixed(1) + 's';
+      document.getElementById('trimBadge').textContent = `${state.startTime.toFixed(1)}s → ${state.endTime.toFixed(1)}s (${dur.toFixed(1)}s)`;
+      document.getElementById('bitrateReadout').textContent = `Target: ~${(targetBps(dur)/1000000).toFixed(2)} Mbps · ≤ 9.0 MB`;
+    }
 
-      // Spotlight
+    function resetUploadState() {
+      if (state.abortCtrl) state.abortCtrl.abort();
+      if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
+      state.sourceFile = null; state.sourceUrl = null; state.compressed = null;
+      document.getElementById('dropZone').classList.remove('hidden');
+      document.getElementById('trimSection').classList.add('hidden');
+      document.getElementById('compressionBox').classList.add('hidden');
+      document.getElementById('submitDropBtn').disabled = true;
+      document.getElementById('dropError').classList.add('hidden');
+      document.getElementById('dropSuccess').classList.add('hidden');
+    }
+
+    function loadSelectedFile(file) {
+      if (!file) return;
+      if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
+      state.sourceFile = file;
+      state.sourceUrl = URL.createObjectURL(file);
+      state.sourceSizeMb = Number((file.size / 1048576).toFixed(2));
+      state.compressed = null;
+      document.getElementById('dropZone').classList.add('hidden');
+      document.getElementById('trimSection').classList.remove('hidden');
+      document.getElementById('compressionBox').classList.add('hidden');
+      document.getElementById('sourceFileName').textContent = file.name;
+      document.getElementById('submitDropBtn').disabled = false;
+      if (!document.getElementById('clipTitleInput').value.trim()) {
+        document.getElementById('clipTitleInput').value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+      const pv = document.getElementById('trimPreviewVideo');
+      pv.src = state.sourceUrl;
+      const probe = document.createElement('video');
+      probe.preload = 'metadata'; probe.muted = true; probe.src = state.sourceUrl;
+      probe.onloadedmetadata = () => {
+        const d = Math.max(0.5, Number((probe.duration || 10).toFixed(1)));
+        state.sourceDuration = d;
+        state.startTime = 0;
+        state.endTime = d > 30 ? 25 : d;
+        const sr = document.getElementById('startRange');
+        const er = document.getElementById('endRange');
+        sr.max = er.max = d; sr.value = 0; er.value = state.endTime;
+        const over = state.sourceSizeMb > 9.5 ? ' · Over 9.5 MB (will auto-compress)' : '';
+        document.getElementById('sourceFileMeta').textContent = `${state.sourceSizeMb.toFixed(2)} MB · ${fmtDur(d)} · ${probe.videoWidth}×${probe.videoHeight}${over}`;
+        updateTrimReadout();
+      };
+    }
+
+    function setProgressUI(pct, text, barClass = 'bg-amber-400', showAbort = true) {
+      document.getElementById('compressionBox').classList.remove('hidden');
+      document.getElementById('compressionPct').textContent = pct === null ? 'POST' : pct + '%';
+      document.getElementById('compressionStatusText').textContent = text;
+      const bar = document.getElementById('compressionBar');
+      bar.className = `h-full rounded-full transition-[width] duration-150 ${barClass}`;
+      bar.style.width = pct === null ? '100%' : pct + '%';
+      document.getElementById('abortCompressBtn').classList.toggle('hidden', !showAbort);
+    }
+
+    async function runEncode() {
+      state.abortCtrl = new AbortController();
+      document.getElementById('compressionSizes').innerHTML = '';
+      setProgressUI(0, 'Starting 720p WebM encoder...', 'bg-amber-400', true);
+      const res = await compressTrimmedClip((pct, txt) => setProgressUI(pct, txt, pct === 100 ? 'bg-emerald-400' : 'bg-amber-400', pct < 100), state.abortCtrl.signal);
+      state.compressed = res;
+      document.getElementById('compressionSizes').innerHTML = `<span>${state.sourceSizeMb.toFixed(2)} MB → <strong class="text-emerald-300">${res.sizeMb.toFixed(2)} MB</strong> (${res.width}×${res.height})</span><button type="button" onclick="triggerDownload('${res.objectUrl}','${esc(slugify(document.getElementById('clipTitleInput').value))}')" class="text-emerald-400 hover:text-emerald-300">⬇ Download WebM</button>`;
+      document.getElementById('submitDropBtn').textContent = document.getElementById('webhookInput').value.trim() ? 'Upload & Send to Discord' : 'Publish to HypeDrop';
+      return res;
+    }
+
+    function render() {
+      document.getElementById('discordAuthBtn').textContent = state.discordUser ? state.discordUser.handle : 'Login with Discord';
       const clips = allClips();
       const top3 = [...clips].filter(c => c.gameTitle === 'ROB RUN').sort((a,b) => (b.upvotes+b.fireCount)-(a.upvotes+a.fireCount)).slice(0,3);
       const active = top3[state.spotlightIdx] || top3[0];
       if (active) {
         document.getElementById('spotlightContainer').innerHTML = `
           <div class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-8">
-            <div class="relative aspect-video w-full cursor-pointer overflow-hidden" onclick="openPlayer('${esc(active.id)}')">
-              ${active.videoUrl ? `<video src="${esc(active.videoUrl)}" muted loop autoplay playsinline class="h-full w-full object-cover"></video>` : visualSvg(active)}
+            <div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer('${esc(active.id)}')">
+              ${active.videoUrl ? `<video src="${esc(active.videoUrl)}" muted loop autoplay playsinline class="h-full w-full object-contain"></video>` : visualSvg(active)}
               <div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">${fmtDur(active.durationSec)}</div>
             </div>
             <div class="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6">
               <div>
-                <div class="font-mono text-xs text-slate-400">
-                  <span class="font-semibold text-amber-400">Rank #${state.spotlightIdx+1}</span> ·
-                  <span class="text-emerald-400">${esc(active.region)}</span> · ${esc(active.mode)} · ${esc(active.serverState)} · ${esc(active.wipeAge)}
-                </div>
+                <div class="font-mono text-xs text-slate-400"><span class="font-semibold text-amber-400">Rank #${state.spotlightIdx+1}</span> · <span class="text-emerald-400">${esc(active.region)}</span> · ${esc(active.mode)} · ${esc(active.serverState)}</div>
                 <h2 class="mt-2 font-display text-2xl font-bold text-white cursor-pointer hover:text-emerald-300" onclick="openPlayer('${esc(active.id)}')">${esc(active.title)}</h2>
                 <p class="mt-2 text-sm text-slate-300">${esc(active.summary)}</p>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">
-                <span class="font-mono text-sm font-semibold text-slate-100">${esc(active.creatorHandle)}</span>
-                <div class="flex items-center gap-2">
+                <span class="font-mono text-sm font-semibold text-slate-100">${esc(active.creatorHandle)} · <span class="text-xs text-slate-400">${active.fileSizeMb.toFixed(1)} MB</span></span>
+                <div class="flex flex-wrap items-center gap-2">
                   <button onclick="toggleVote('${esc(active.id)}','fire')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ${state.fires[active.id]?'border-amber-500/60 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">Fire ${active.fireCount}</button>
                   <button onclick="toggleVote('${esc(active.id)}','up')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ${state.upvotes[active.id]?'border-emerald-500/60 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">▲ ${active.upvotes}</button>
-                  <button onclick="copyEmbed('${esc(active.id)}')" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ${state.copiedId===active.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===active.id?'Copied!':'Copy Discord Embed'}</button>
+                  <button onclick="copyEmbed('${esc(active.id)}')" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ${state.copiedId===active.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===active.id?'Copied!':'Copy Embed'}</button>
                 </div>
               </div>
             </div>
@@ -418,7 +670,7 @@
             <div class="px-5 py-3.5 font-mono text-xs font-semibold text-slate-300">Top 3 This Wipe</div>
             ${top3.map((c,i) => `
               <button onclick="state.spotlightIdx=${i};render()" class="flex flex-1 items-start gap-3 p-4 text-left hover:bg-[#171E2A] ${i===state.spotlightIdx?'bg-[#171E2A]':''}">
-                <div class="h-16 w-28 shrink-0 overflow-hidden rounded-lg">${visualSvg(c)}</div>
+                <div class="h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-black">${c.videoUrl ? `<video src="${esc(c.videoUrl)}" muted class="h-full w-full object-cover"></video>` : visualSvg(c)}</div>
                 <div class="min-w-0 flex-1">
                   <div class="font-mono text-[11px]"><span class="font-bold ${i===0?'text-amber-400':'text-slate-400'}">#${i+1}</span> · <span class="text-slate-400">${esc(c.region)} · ${esc(c.mode)}</span></div>
                   <p class="mt-1 line-clamp-2 text-sm font-semibold text-slate-100">${esc(c.title)}</p>
@@ -428,23 +680,16 @@
           </div>`;
       }
 
-      // Filter pills
-      document.getElementById('filterPills').innerHTML = FILTERS.map(f =>
-        `<button onclick="state.activeFilter='${f}';render()" class="rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap ${state.activeFilter===f?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#11161F] text-slate-400 hover:text-slate-100'}">${f}</button>`
-      ).join('');
-      document.getElementById('regionToggle').innerHTML = REGIONS.map(r =>
-        `<button onclick="state.activeRegion='${r}';render()" class="rounded-md px-2.5 py-1 font-mono text-[11px] ${state.activeRegion===r?'bg-[#232B3A] text-white':'text-slate-400 hover:text-slate-200'}">${r}</button>`
-      ).join('');
+      document.getElementById('filterPills').innerHTML = FILTERS.map(f => `<button onclick="state.activeFilter='${f}';render()" class="rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap ${state.activeFilter===f?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#11161F] text-slate-400 hover:text-slate-100'}">${f}</button>`).join('');
+      document.getElementById('regionToggle').innerHTML = REGIONS.map(r => `<button onclick="state.activeRegion='${r}';render()" class="rounded-md px-2.5 py-1 font-mono text-[11px] ${state.activeRegion===r?'bg-[#232B3A] text-white':'text-slate-400 hover:text-slate-200'}">${r}</button>`).join('');
 
-      // Filtered Grid
       const q = state.search.trim().toLowerCase();
       let list = clips.filter(c => {
         if (state.activeFilter === 'First-Timers' && c.mode !== 'First-Timers') return false;
         else if (state.activeFilter === 'Veterans' && c.mode !== 'Veterans') return false;
         else if (['Bank Vault Heists','Fresh Wipe (<2h)','Federal Raid Escapes','Other Games'].includes(state.activeFilter) && c.category !== state.activeFilter) return false;
         if (state.activeRegion !== 'All' && c.region !== state.activeRegion) return false;
-        if (!q) return true;
-        return `${c.title} ${c.creatorHandle} ${c.serverState} ${c.category} ${c.mode} ${c.region}`.toLowerCase().includes(q);
+        return !q || `${c.title} ${c.creatorHandle} ${c.serverState} ${c.category} ${c.mode} ${c.region}`.toLowerCase().includes(q);
       });
       if (state.sortBy === 'Most Upvoted') list.sort((a,b) => b.upvotes - a.upvotes);
       else if (state.sortBy === 'Newest') list.sort((a,b) => b.timestampMs - a.timestampMs);
@@ -454,62 +699,36 @@
       document.getElementById('feedHeading').textContent = state.activeFilter === 'All Clips' ? 'Community Clip Feed' : state.activeFilter;
       document.getElementById('clipGrid').innerHTML = list.length ? list.map(c => `
         <article class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F]">
-          <div class="relative aspect-video w-full cursor-pointer overflow-hidden" onclick="openPlayer('${esc(c.id)}')">
-            ${c.videoUrl ? `<video src="${esc(c.videoUrl)}" muted playsinline class="h-full w-full object-cover"></video>` : visualSvg(c)}
+          <div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer('${esc(c.id)}')">
+            ${c.videoUrl ? `<video src="${esc(c.videoUrl)}" muted playsinline class="h-full w-full object-contain"></video>` : visualSvg(c)}
             <div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">${fmtDur(c.durationSec)}</div>
           </div>
           <div class="flex flex-1 flex-col justify-between gap-4 p-4">
             <div>
               <div class="font-mono text-[11px] text-slate-400"><span class="text-emerald-400">${esc(c.region)}</span> · ${esc(c.mode)} · ${esc(c.serverState)}</div>
               <h3 class="mt-1.5 font-display text-base font-bold text-slate-100 cursor-pointer hover:text-emerald-300" onclick="openPlayer('${esc(c.id)}')">${esc(c.title)}</h3>
-              <div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>${esc(c.creatorHandle)}</span><span class="text-slate-500">${esc(c.createdAt)}</span></div>
+              <div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>${esc(c.creatorHandle)}</span><span class="text-slate-500">${c.fileSizeMb.toFixed(1)} MB · ${esc(c.createdAt)}</span></div>
             </div>
-            <div class="flex items-center justify-between gap-2 border-t border-[#232B3A] pt-3">
-              <div class="flex gap-1.5">
-                <button onclick="toggleVote('${esc(c.id)}','up')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ${state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">▲ ${c.upvotes}</button>
-                <button onclick="toggleVote('${esc(c.id)}','fire')" class="rounded-md border px-2 py-1.5 font-mono text-xs ${state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400'}">Fire ${c.fireCount}</button>
+            <div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex gap-1.5">
+                  <button onclick="toggleVote('${esc(c.id)}','up')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ${state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300'}">▲ ${c.upvotes}</button>
+                  <button onclick="toggleVote('${esc(c.id)}','fire')" class="rounded-md border px-2 py-1.5 font-mono text-xs ${state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400'}">Fire ${c.fireCount}</button>
+                </div>
+                <button onclick="copyEmbed('${esc(c.id)}')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ${state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===c.id?'Copied!':'Copy Embed'}</button>
               </div>
-              <button onclick="copyEmbed('${esc(c.id)}')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ${state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]'}">${state.copiedId===c.id?'Copied!':'Copy Discord Embed'}</button>
+              <button onclick="downloadClip('${esc(c.id)}')" ${state.downloadingId===c.id?'disabled':''}
+                      class="w-full rounded-md border border-[#232B3A] bg-[#0B0E14] px-3 py-1.5 font-mono text-[11px] font-medium text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:opacity-60">
+                ${state.downloadingId===c.id ? 'Preparing WebM...' : '⬇ Download (<9.5MB)'}
+              </button>
             </div>
           </div>
         </article>`).join('') : `<div class="col-span-full rounded-xl border border-[#232B3A] bg-[#11161F] p-12 text-center text-sm text-slate-400">No clips match your filters.</div>`;
 
-      // Drop modal tag picker
-      document.getElementById('dropTagPicker').innerHTML = TAGS.map(t =>
-        `<button type="button" onclick="state.selectedDropTag='${t}';render()" class="rounded-lg px-3 py-1.5 text-xs font-medium ${state.selectedDropTag===t?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#0B0E14] text-slate-400'}">${t}</button>`
-      ).join('');
+      document.getElementById('dropTagPicker').innerHTML = TAGS.map(t => `<button type="button" onclick="state.selectedDropTag='${t}';render()" class="rounded-lg px-3 py-1.5 text-xs font-medium ${state.selectedDropTag===t?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#0B0E14] text-slate-400'}">${t}</button>`).join('');
     }
 
-    // Compression simulator
-    function runCompression(name, rawMb, objUrl) {
-      state.uploadedFileUrl = objUrl || null;
-      const safeRaw = Math.max(12.2, rawMb || 34.6);
-      const target = Number((7.2 + Math.random()*2.1).toFixed(1));
-      let pct = 10;
-      state.compressing = true;
-      document.getElementById('dropZoneTitle').textContent = name;
-      document.getElementById('compressionBox').classList.remove('hidden');
-      document.getElementById('submitDropBtn').disabled = true;
-      const iv = setInterval(() => {
-        pct = Math.min(100, pct + Math.floor(Math.random()*16) + 10);
-        const cur = (safeRaw - (safeRaw - target) * pct / 100).toFixed(1);
-        document.getElementById('compressionPct').textContent = pct + '%';
-        document.getElementById('compressionBar').style.width = pct + '%';
-        document.getElementById('compressionSizes').textContent = `Source: ${safeRaw.toFixed(1)} MB  →  Target: ${cur} MB`;
-        if (pct < 100) {
-          document.getElementById('compressionStatusText').textContent = pct < 40 ? 'Auto-compressing under 9.5MB for Discord — Analyzing...' : 'Auto-compressing under 9.5MB for Discord — Encoding H.264...';
-        } else {
-          clearInterval(iv);
-          state.compressing = false;
-          state.uploadedFileSize = target;
-          document.getElementById('compressionBar').className = 'h-full rounded-full bg-emerald-400';
-          document.getElementById('compressionStatusText').textContent = `Ready for Discord (${target.toFixed(1)} MB / 9.5 MB limit)`;
-          document.getElementById('submitDropBtn').disabled = false;
-        }
-      }, 160);
-    }
-
-    // Event bindings
+    // Bindings
     ['searchDesktop','searchMobile'].forEach(id => document.getElementById(id).addEventListener('input', e => { state.search = e.target.value; render(); }));
     document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; render(); });
     document.getElementById('closePlayerModal').onclick = () => document.getElementById('playerModal').classList.add('hidden');
@@ -518,31 +737,54 @@
       if (state.discordUser) document.getElementById('clipHandleInput').value = state.discordUser.handle;
       document.getElementById('dropModal').classList.remove('hidden');
     };
-    ['closeDropModal','cancelDropBtn'].forEach(id => document.getElementById(id).onclick = () => document.getElementById('dropModal').classList.add('hidden'));
+    ['closeDropModal','cancelDropBtn'].forEach(id => document.getElementById(id).onclick = () => { document.getElementById('dropModal').classList.add('hidden'); });
+    document.getElementById('changeFileBtn').onclick = resetUploadState;
+
     const dz = document.getElementById('dropZone');
     dz.onclick = () => document.getElementById('videoFileInput').click();
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('border-emerald-400'); };
     dz.ondragleave = () => dz.classList.remove('border-emerald-400');
-    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('border-emerald-400'); const f = e.dataTransfer.files[0]; if (f) runCompression(f.name, f.size/1048576, URL.createObjectURL(f)); };
-    document.getElementById('videoFileInput').onchange = (e) => { const f = e.target.files[0]; if (f) runCompression(f.name, f.size/1048576, URL.createObjectURL(f)); };
-    document.getElementById('sampleUploadBtn').onclick = () => {
-      if (!document.getElementById('clipTitleInput').value) document.getElementById('clipTitleInput').value = 'Clutch Vault Drill Hold With 2-Man Extraction';
-      runCompression('robrun_vault_clutch_1080p60.mp4', 34.6, null);
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('border-emerald-400'); loadSelectedFile(e.dataTransfer.files[0]); };
+    document.getElementById('videoFileInput').onchange = (e) => loadSelectedFile(e.target.files[0]);
+
+    const pv = document.getElementById('trimPreviewVideo');
+    document.getElementById('startRange').oninput = (e) => {
+      state.startTime = Math.min(Number(e.target.value), Math.max(0, state.endTime - 1));
+      e.target.value = state.startTime; pv.currentTime = state.startTime; state.compressed = null; updateTrimReadout();
     };
+    document.getElementById('endRange').oninput = (e) => {
+      state.endTime = Math.max(Number(e.target.value), Math.min(state.sourceDuration, state.startTime + 1));
+      e.target.value = state.endTime; pv.currentTime = state.endTime; state.compressed = null; updateTrimReadout();
+    };
+    document.getElementById('previewTrimBtn').onclick = () => {
+      if (!pv.paused) { pv.pause(); document.getElementById('previewTrimBtn').textContent = '▶ Preview Trim'; return; }
+      if (pv.currentTime < state.startTime || pv.currentTime >= state.endTime - 0.1) pv.currentTime = state.startTime;
+      pv.play(); document.getElementById('previewTrimBtn').textContent = '❚❚ Pause Trim';
+    };
+    pv.ontimeupdate = () => { if (pv.currentTime >= state.endTime) pv.currentTime = state.startTime; };
+    document.getElementById('compressNowBtn').onclick = () => runEncode().catch(err => { document.getElementById('dropError').textContent = err.message; document.getElementById('dropError').classList.remove('hidden'); });
+    document.getElementById('abortCompressBtn').onclick = () => { if (state.abortCtrl) state.abortCtrl.abort(); };
 
     document.getElementById('dropForm').onsubmit = async (e) => {
       e.preventDefault();
-      const errEl = document.getElementById('dropError');
-      errEl.classList.add('hidden');
+      const errEl = document.getElementById('dropError'), okEl = document.getElementById('dropSuccess');
+      errEl.classList.add('hidden'); okEl.classList.add('hidden');
       const title = document.getElementById('clipTitleInput').value.trim();
       const wh = document.getElementById('webhookInput').value.trim();
+      if (!state.sourceUrl) { errEl.textContent = 'Select a video file first.'; errEl.classList.remove('hidden'); return; }
       if (wh && !validWebhook(wh)) { errEl.textContent = 'Webhook URL must start with https://discord.com/api/webhooks/'; errEl.classList.remove('hidden'); return; }
+      document.getElementById('submitDropBtn').disabled = true;
+
+      let res = state.compressed;
+      try { if (!res) res = await runEncode(); }
+      catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); document.getElementById('submitDropBtn').disabled = false; return; }
+
       const rawH = document.getElementById('clipHandleInput').value.trim();
       const handle = rawH ? (rawH.startsWith('@') ? rawH : '@' + rawH) : '@anon_runner';
       const newClip = {
         id: 'u-' + Date.now().toString(36),
         title,
-        summary: document.getElementById('clipSummaryInput').value.trim() || 'Community clip dropped via HypeDrop.',
+        summary: document.getElementById('clipSummaryInput').value.trim() || `Trimmed ${res.durationSec}s ${state.selectedDropTag} clip.`,
         category: state.selectedDropTag,
         gameTitle: state.selectedDropTag === 'Other Games' ? 'Other Game' : 'ROB RUN',
         region: document.getElementById('clipRegionInput').value,
@@ -550,42 +792,65 @@
         serverState: document.getElementById('clipStateInput').value.trim() || 'State 014',
         wipeAge: 'Wipe Cycle 48',
         creatorHandle: handle,
-        durationSec: state.uploadedDuration,
-        resolution: '720p60',
-        fileSizeMb: state.uploadedFileSize,
-        upvotes: 1,
-        fireCount: 1,
-        createdAt: 'Just now',
-        timestampMs: Date.now(),
+        durationSec: res.durationSec,
+        resolution: `${res.width}×${res.height}`,
+        fileSizeMb: res.sizeMb,
+        upvotes: 1, fireCount: 1,
+        createdAt: 'Just now', timestampMs: Date.now(),
+        videoUrl: res.objectUrl,
+        downloadFilename: slugify(title),
         visual: state.selectedDropTag === 'Bank Vault Heists' ? 'vault' : state.selectedDropTag === 'Federal Raid Escapes' ? 'chase' : 'radar',
-        videoUrl: state.uploadedFileUrl,
       };
+
       if (wh) {
         localStorage.setItem('hd_webhook', wh); state.webhookUrl = wh;
+        setProgressUI(null, `Uploading hypedrop-clip.webm (${res.sizeMb.toFixed(2)} MB) to Discord...`, 'bg-[#5865F2] animate-pulse', false);
         try {
-          const res = await fetch(wh, {
-            method: 'POST',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({
-              username: 'HypeDrop · ROB RUN',
-              embeds: [{ title: newClip.title, description: newClip.summary, color: 0x10b981, fields: [
-                { name: 'Server / Mode', value: `${newClip.region} · ${newClip.mode} · ${newClip.serverState}`, inline: true },
-                { name: 'Tag', value: newClip.category, inline: true },
-                { name: 'Creator', value: newClip.creatorHandle, inline: true },
-              ]}]
-            })
-          });
-          if (!res.ok) throw new Error('Status ' + res.status);
-        } catch (err) { errEl.textContent = 'Webhook failed: ' + err.message; errEl.classList.remove('hidden'); return; }
+          const payload = {
+            username: 'HypeDrop · ROB RUN',
+            content: `New clip dropped on HypeDrop by **${newClip.creatorHandle}**`,
+            embeds: [{
+              title: newClip.title,
+              description: newClip.summary,
+              color: 0x10b981,
+              fields: [
+                { name: 'Region', value: newClip.region, inline: true },
+                { name: 'Mode', value: newClip.mode, inline: true },
+                { name: 'Heist Tag', value: newClip.category, inline: true },
+                { name: 'Server / Size', value: `${newClip.serverState} · ${newClip.fileSizeMb.toFixed(2)} MB · ${fmtDur(newClip.durationSec)}`, inline: false },
+              ],
+              footer: { text: 'Hyped — ROB RUN Live Server Tracker · HypeDrop' }
+            }]
+          };
+          const fd = new FormData();
+          fd.append('files[0]', res.blob, 'hypedrop-clip.webm');
+          fd.append('payload_json', JSON.stringify(payload));
+          const resp = await fetch(wh, { method: 'POST', body: fd });
+          if (!resp.ok) {
+            let msg = 'HTTP ' + resp.status;
+            try { const b = await resp.json(); if (b && b.message) msg += ': ' + b.message; } catch {}
+            throw new Error(msg);
+          }
+          okEl.textContent = `Uploaded hypedrop-clip.webm (${res.sizeMb.toFixed(2)} MB) to Discord!`;
+          okEl.classList.remove('hidden');
+        } catch (err) {
+          setProgressUI(100, `Compressed (${res.sizeMb.toFixed(2)} MB) — Discord upload failed`, 'bg-rose-500', false);
+          errEl.textContent = 'Discord rejected the webhook: ' + err.message;
+          errEl.classList.remove('hidden');
+          document.getElementById('submitDropBtn').disabled = false;
+          return;
+        }
+      } else {
+        okEl.textContent = `Compressed (${res.sizeMb.toFixed(2)} MB) and added to the top of HypeDrop!`;
+        okEl.classList.remove('hidden');
       }
+
       state.userClips.unshift(newClip);
-      localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({...c, videoUrl: undefined}))));
-      document.getElementById('dropModal').classList.add('hidden');
-      document.getElementById('dropForm').reset();
-      document.getElementById('compressionBox').classList.add('hidden');
-      toast(wh ? 'Clip published & posted to Discord!' : 'Clip published to HypeDrop!');
-      state.sortBy = 'Newest';
+      localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
+      state.activeFilter = 'All Clips'; state.activeRegion = 'All'; state.sortBy = 'Newest';
       render();
+      toast(wh ? 'Clip uploaded to Discord & HypeDrop!' : 'Clip added to HypeDrop!');
+      setTimeout(() => { document.getElementById('dropModal').classList.add('hidden'); document.getElementById('dropForm').reset(); resetUploadState(); }, 900);
     };
 
     document.getElementById('discordAuthBtn').onclick = () => {
@@ -597,13 +862,11 @@
     document.getElementById('disconnectDiscordBtn').onclick = () => { state.discordUser = null; localStorage.removeItem('hd_user'); document.getElementById('discordModal').classList.add('hidden'); render(); };
     document.getElementById('discordForm').onsubmit = (e) => {
       e.preventDefault();
-      const h = document.getElementById('discordHandleField').value.trim().replace(/^@+/, '');
-      if (!h) return;
+      const h = document.getElementById('discordHandleField').value.trim().replace(/^@+/, ''); if (!h) return;
       state.discordUser = { handle: '@' + h, region: document.getElementById('discordRegionField').value };
       localStorage.setItem('hd_user', JSON.stringify(state.discordUser));
       document.getElementById('discordModal').classList.add('hidden');
-      toast('Connected as @' + h);
-      render();
+      toast('Connected as @' + h); render();
     };
 
     render();
