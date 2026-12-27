@@ -882,7 +882,18 @@
   };
   const toRarity = v => RARITY[String(v ?? "").trim().toLowerCase()] || "";
   const tierRarity = tier => toRarity(tier.rarity) || TIER_RARITY[tier.key] || "green";
-  const itemRarity = item => toRarity(item?.rarity);
+  // Items whose API rarity is mislabeled — add lowercase names here to force default white/grey styling
+  // e.g. "example item",
+  const FORCE_COMMON = new Set([
+    "weapon parts",
+    "costume jewelry",
+    "medications"
+  ]);
+  const itemRarity = item => {
+    const name = String(item?.name ?? "").trim().toLowerCase();
+    if (FORCE_COMMON.has(name)) return "";
+    return toRarity(item?.rarity);
+  };
 
   let toastTimer;
   const showToast = (msg, ms = 1800) => {
