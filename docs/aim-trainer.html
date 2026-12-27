@@ -220,7 +220,7 @@
 
     <div class="label">Weapon &amp; sensitivity</div>
     <div class="grid">
-      <label class="f"><span>Weapon</span><select id="sWeapon"><option value="kl545">KL-545 (AK)</option><option value="pistol">Pistol</option></select></label>
+      <label class="f"><span>Weapon</span><select id="sWeapon"><optgroup label="Assault rifles &amp; LMG"><option value="kl545">KL-545 Mk3</option><option value="starh">STAR-H Mk3</option><option value="rc556">RC 5.56 Mk3</option><option value="srreaper">SR Reaper Mk3</option><option value="lm249">LM 249 Mk2</option><option value="drm14">DRM-14 Mk3</option></optgroup><optgroup label="SMGs"><option value="mc10">MC-10 Mk3</option><option value="cb45">CB45 Mk3</option><option value="jp7">JP-7 Mk3</option><option value="pdw90">PDW90 Mk3</option><option value="apscalar">AP Scalar Mk3</option></optgroup><optgroup label="Pistols"><option value="dp9">DP-9 Mk2</option><option value="lbr44">LBR-44 Mk2</option><option value="vulture50">Vulture 50 Mk2</option></optgroup><optgroup label="Shotguns"><option value="harris500">Harris 500 Mk3</option><option value="ordr12">ORDR-12 Mk3</option><option value="tag12k">TAG-12K Mk3</option></optgroup></select></label>
       <label class="f"><span>Hipfire sens</span><input id="sHip" type="number" step="0.01" min="0.01" max="5" value="0.37"></label>
       <label class="f"><span>ADS sens</span><input id="sAds" type="number" step="0.01" min="0.01" max="5" value="0.21"></label>
       <label class="f"><span>Right-click aim</span><select id="sAim"><option value="shoulder">3rd-person shoulder (1.2x)</option><option value="scope">1st-person sights (1.45x)</option></select></label>
@@ -278,14 +278,38 @@
 
   /* ---------- weapons: recoil patterns from the alpha (screen px per shot -> degrees) ---------- */
   const PX = 0.04;   // degrees per alpha pixel (keeps the alpha's feel)
+  // damage / rpm / mag / full-damage range / reload: robrun.info weapon pages (fan site), Dec 2026.
+  // Recoil, spread, bloom and falloff shape are trainer tuning, not game data.
+  const pat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
+  const climb = (up, late, side) => pat(32, i => [i < 3 ? side * 0.35 : i < 16 ? side : (i % 2 ? -side * 0.45 : side * 1.35), -(i < 4 ? up : i < 15 ? up * 0.82 : late)]);
+  const jitter = (up, side) => pat(24, i => [i % 2 ? -side : side * 0.8, -(i < 5 ? up : up * 0.75)]);
+  const W = (name, vmType, body, rpm, mag, fullRange, reload, o) => Object.assign(
+    { name, vmType, rpm, mag, fullRange, reload, auto: true, pellets: 1, dmg: { body, head: Math.round(body * 1.5) } }, o);
+  const AR = (hip, ads, pattern) => ({ hip, ads, decay: 18, bloom: 0.16, pattern });
+  const SMG = (ads, pattern) => ({ hip: 9, ads, decay: 26, bloom: 0.1, pattern });
+  const PISTOL_F = (hip, ads, decay, bloom, up) => ({ auto: false, hip, ads, decay, bloom, pattern: [[0.6, -up]] });
+  const SHOT = (up, o) => Object.assign({ auto: false, pellets: 8, hip: 90, ads: 65, decay: 14, bloom: 0.2, pattern: [[1.2, -up], [-1.2, -up]] }, o);
   const WEAPONS = {
-    // damage: pistol 18 body / 27 head measured from in-game footage (headshot = 1.5x); KL-545 uses the same 1.5x rule (estimate)
-    kl545: { name: "KL-545", mag: 30, rpm: 600, auto: true, hip: 11, ads: 3.5, decay: 18, reload: 1.1, bloom: 0.16, dmg: { body: 26, head: 39 },
-      pattern: Array.from({ length: 30 }, (_, i) => [i < 3 ? 1.2 : i < 16 ? 3.2 : (i % 2 === 0 ? 4.5 : -1.5), i < 4 ? -16 : i < 15 ? -13 : -9]) },
-    // pistol recoil from the clip: small quick kick that recovers fast; accuracy comes from crosshair spread (bloom) instead
-    pistol: { name: "Pistol", mag: 12, rpm: 420, auto: false, hip: 6, ads: 2, decay: 42, reload: 0.9, bloom: 0.42, dmg: { body: 18, head: 27 },
-      pattern: [[0.4, -6], [-0.5, -5.5], [0.6, -5], [-0.4, -5], [0.5, -4.5], [-0.5, -4.5], [0.4, -4], [-0.4, -4], [0.3, -4], [-0.3, -4], [0.3, -3.5], [-0.3, -3.5]] },
+    kl545:     W("KL-545 Mk3",    "rifle",   15,  600,  45,  50, 2.4, AR(11, 3.5, climb(15, 9, 3.2))),
+    starh:     W("STAR-H Mk3",    "rifle",   21,  500,  40,  55, 2.4, AR(11, 2.5, climb(18, 11, 2.6))),
+    rc556:     W("RC 5.56 Mk3",   "rifle",   16,  667,  50,  60, 2.3, AR(10, 3.2, climb(12, 8, 2.2))),
+    srreaper:  W("SR Reaper Mk3", "rifle",   17,  750,  40,  70, 2.3, AR(10, 3.0, climb(12, 8, 2.4))),
+    lm249:     W("LM 249 Mk2",    "lmg",     18,  706, 200,  75, 5.0, AR(16, 4.5, climb(16, 13, 3.8))),
+    drm14:     W("DRM-14 Mk3",    "rifle",   34,  240,  20, 100, 2.5, PISTOL_F(10, 0.8, 16, 0.35, 19)),
+    mc10:      W("MC-10 Mk3",     "smg",     12,  667,  40,  29, 2.4, SMG(4.0, jitter(7, 2.2))),
+    cb45:      W("CB45 Mk3",      "smg",     14,  545,  40,  40, 2.4, SMG(3.2, jitter(9, 1.8))),
+    jp7:       W("JP-7 Mk3",      "smg",     15,  750,  40,  31, 2.2, SMG(4.0, jitter(9, 2.4))),
+    pdw90:     W("PDW90 Mk3",     "smg",     13,  857,  50,  35, 2.4, SMG(3.0, jitter(6.5, 1.8))),
+    apscalar:  W("AP Scalar Mk3", "smg",     14, 1000,  45,  34, 2.3, SMG(3.5, jitter(7, 2.6))),
+    dp9:       W("DP-9 Mk2",      "pistol",  18,  333,  14,  20, 2.2, PISTOL_F(6, 2, 42, 0.42, 6)),
+    lbr44:     W("LBR-44 Mk2",    "pistol",  34,  200,   6,  35, 2.5, PISTOL_F(7, 1.5, 14, 0.7, 24)),
+    vulture50: W("Vulture 50 Mk2","pistol",  36,  240,   7,  40, 2.3, PISTOL_F(8, 1.8, 16, 0.65, 20)),
+    harris500: W("Harris 500 Mk3","shotgun",  9,  120,   7,   9, 0.35, SHOT(24, { perShell: true })),
+    ordr12:    W("ORDR-12 Mk3",   "shotgun",  9,  171,   8,   9, 0.35, SHOT(20, { perShell: true })),
+    tag12k:    W("TAG-12K Mk3",   "shotgun",  9,  240,   8,  10, 2.3, SHOT(16, { auto: true })),
   };
+  // full damage up to fullRange, then linear down to 50% at 2.5 x fullRange
+  const falloff = (w, dist) => 1 - 0.5 * Math.min(1, Math.max(0, (dist - w.fullRange) / (w.fullRange * 1.5)));
 
   /* ---------- drills ---------- */
   const DRILLS = {
@@ -310,6 +334,13 @@
   /* ---------- settings (saved) ---------- */
   const FIELDS = ["sWeapon", "sHip", "sAds", "sAim", "sDpi", "sScale", "sFov", "sDist", "sLen", "sCross", "sAlerts", "sAlertPop", "sSize", "sMark"];
   FIELDS.forEach(id => { const v = store.get("set:" + id, null); if (v != null) $(id).value = v; });
+  // a saved weapon that no longer exists (e.g. the old "pistol") falls back to KL-545
+  if (!WEAPONS[$("sWeapon").value]) { $("sWeapon").value = "kl545"; store.set("set:sWeapon", "kl545"); }
+  // carry the old "Pistol" bests and history over to the DP-9 (the old entries are left in place)
+  Object.keys(DRILLS).forEach(d => ["pb", "hist"].forEach(t => {
+    const old = store.get(`${t}:${d}:pistol`, null);
+    if (old != null && store.get(`${t}:${d}:dp9`, null) == null) store.set(`${t}:${d}:dp9`, old);
+  }));
   const num = (id, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v > 0 ? v : d; };
   // degrees per mouse count: alpha used camX += count * sens * 2.2 px, and 1 px = PX degrees
   const degPerCount = ads => (ads ? num("sAds", 0.21) : num("sHip", 0.37)) * 2.2 * PX * num("sScale", 1);
@@ -321,7 +352,7 @@
     const c = $("cross").style;
     c.setProperty("--c", $("sCross").value);
   }
-  FIELDS.forEach(id => $(id).addEventListener("input", () => { store.set("set:" + id, $(id).value); updateCm(); applyCross(); if (id === "sWeapon") renderDrills(); }));
+  FIELDS.forEach(id => $(id).addEventListener("input", () => { store.set("set:" + id, $(id).value); updateCm(); applyCross(); if (id === "sWeapon") { renderDrills(); $("startBtn").textContent = "Click to start"; } }));
   updateCm(); applyCross(); renderDrills();
 
   /* ================= 3D SCENE ================= */
@@ -573,13 +604,86 @@
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.03, 14), VMAT.pad); cuff.rotation.x = Math.PI / 2; cuff.position.set(0, -0.004, 0.045); h.add(cuff);
     h.position.set(x, y, z); h.rotation.set(rx, ry, rz); return h;
   }
-  const RIFLE = buildRifle(), PISTOL = buildPistol();
-  RIFLE.g.add(hand(0.012, -0.055, -0.075, 0.55, 0.4, 0.1));     // right hand on the grip
-  RIFLE.g.add(hand(-0.02, -0.035, -0.42, 0.5, -0.65, 0.35));   // left hand under the handguard
-  PISTOL.g.add(hand(0.012, -0.05, -0.02, 0.55, 0.35, 0.1));
-  PISTOL.g.add(hand(-0.03, -0.062, -0.01, 0.5, -0.55, -0.2));
+  function redDot(g, y) {
+    g.add(bx(0.03, 0.012, 0.06, VMAT.blued, 0, y - 0.027, -0.13));
+    const mat = VMAT.blued.clone(); mat.side = THREE.DoubleSide;
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.045, 24, 1, true), mat);
+    hood.rotation.x = Math.PI / 2; hood.position.set(0, y, -0.13); g.add(hood);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0011, 12), new THREE.MeshBasicMaterial({ color: 0xff2a2a, depthTest: false }));
+    dot.position.set(0, y, -0.15); dot.renderOrder = 10; g.add(dot);
+  }
+  // shared shell for the SMG and shotgun models: receiver, grip, trigger, sight, port, muzzle
+  function gunBase(len, muzzleZ) {
+    const g = new THREE.Group(), mag = new THREE.Group(), bolt = new THREE.Group();
+    g.add(prof([[0, 0], [len, 0], [len, 0.058], [0.01, 0.062], [0, 0.046]], 0.044, VMAT.blued));
+    g.add(prof([[0.045, 0.002], [0.088, 0.002], [0.07, -0.108], [0.028, -0.114]], 0.034, VMAT.polymer, 0.005));
+    g.add(bx(0.004, 0.02, 0.006, VMAT.steel, 0, -0.008, -0.118));
+    redDot(g, 0.096);
+    const port = new THREE.Object3D(); port.position.set(0.024, 0.045, -0.15); g.add(port);
+    const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.034, -muzzleZ); g.add(muzzle);
+    g.add(mag, bolt);
+    return { g, mag, bolt, port, muzzle, magHome: mag.position.clone(), sightY: 0.096 };
+  }
+  function buildSMG() {
+    const m = gunBase(0.25, 0.42);
+    m.g.add(tube(0.009, 0.1, VMAT.steel, 0.25, 0.034));                                  // short barrel
+    m.g.add(tube(0.018, 0.07, VMAT.polymer, 0.25, 0.034));                               // shroud
+    m.g.add(tube(0.005, 0.15, VMAT.steel, -0.15, 0.04));                                 // wire stock
+    m.g.add(bx(0.03, 0.07, 0.01, VMAT.polymer, 0, 0.015, 0.15));
+    m.mag.add(prof([[0.14, 0.004], [0.175, 0.004], [0.185, -0.16], [0.15, -0.162]], 0.024, VMAT.polymer, 0.003));
+    m.bolt.add(tube(0.004, 0.018, VMAT.steel, 0.19, 0.048, 0.03));
+    return m;
+  }
+  function buildShotgun(perShell) {
+    const m = gunBase(0.22, 0.73);
+    m.g.add(tube(0.016, 0.5, VMAT.blued, 0.22, 0.04));                                   // wide barrel
+    m.g.add(tube(0.012, 0.4, VMAT.steel, 0.22, 0.01));                                   // tube under the barrel
+    m.g.add(prof([[0, 0.046], [0, 0.004], [-0.24, -0.05], [-0.27, -0.048], [-0.27, 0.032]], 0.04, perShell ? VMAT.wood : VMAT.polymer, 0.006));
+    if (perShell) m.bolt.add(prof([[0.3, -0.012], [0.44, -0.012], [0.44, 0.022], [0.3, 0.022]], 0.05, VMAT.wood, 0.006));   // pump
+    else {
+      m.mag.add(prof([[0.13, 0.004], [0.195, 0.004], [0.205, -0.12], [0.14, -0.122]], 0.04, VMAT.polymer, 0.004));
+      m.bolt.add(tube(0.005, 0.02, VMAT.steel, 0.18, 0.052, 0.03));
+    }
+    return m;
+  }
+  function buildLMG() {
+    const m = buildRifle();
+    m.g.remove(m.mag);
+    m.mag = new THREE.Group();
+    m.mag.add(bx(0.085, 0.11, 0.12, VMAT.pad, -0.012, -0.075, -0.165));                  // box magazine
+    m.mag.add(bx(0.088, 0.012, 0.123, VMAT.blued, -0.012, -0.02, -0.165));
+    m.magHome = m.mag.position.clone(); m.g.add(m.mag);
+    m.g.add(tube(0.017, 0.2, VMAT.blued, 0.5, 0.034));                                   // heavy barrel
+    [-1, 1].forEach(x => { const leg = bx(0.007, 0.13, 0.007, VMAT.steel, x * 0.028, -0.03, -0.66); leg.rotation.z = x * 0.35; m.g.add(leg); });
+    return m;
+  }
+  const MODELS = {};   // built on first use, one per weapon
+  function modelFor(key) {
+    if (MODELS[key]) return MODELS[key];
+    const w = WEAPONS[key], type = w.vmType;
+    const m = type === "smg" ? buildSMG() : type === "shotgun" ? buildShotgun(w.perShell) : type === "lmg" ? buildLMG() : type === "pistol" ? buildPistol() : buildRifle();
+    if (key === "lbr44") {             // revolver: cylinder + long barrel, no magazine drop
+      m.g.add(tube(0.024, 0.05, VMAT.steel, 0.045, 0.028));
+      m.g.add(tube(0.01, 0.09, VMAT.blued, 0.18, 0.036));
+      m.muzzle.position.z = -0.28; m.noMagAnim = true;
+    }
+    if (key === "vulture50") { m.g.scale.setScalar(1.18); m.bolt.children.forEach(c => { c.material = VMAT.steel; }); m.sightY *= 1.18; }
+    if (key === "drm14") m.g.add(tube(0.017, 0.1, VMAT.blued, 0.73, 0.034));             // long muzzle device
+    if (key === "starh" || key === "rc556" || key === "srreaper") {                      // recolour the wood furniture
+      const mat = key === "starh" ? VMAT.pad : key === "rc556" ? VMAT.polymer : VMAT.steel;
+      m.g.traverse(o => { if (o.material === VMAT.wood) o.material = mat; });
+    }
+    if (type === "pistol") {
+      m.g.add(hand(0.012, -0.05, -0.02, 0.55, 0.35, 0.1));
+      m.g.add(hand(-0.03, -0.062, -0.01, 0.5, -0.55, -0.2));
+    } else {
+      m.g.add(hand(0.012, -0.055, -0.075, 0.55, 0.4, 0.1));                              // right hand on the grip
+      m.g.add(hand(-0.02, -0.035, type === "smg" ? -0.25 : -0.42, 0.5, -0.65, 0.35));    // left hand forward
+    }
+    m.g.visible = false; vmRoot.add(m.g);
+    return (MODELS[key] = m);
+  }
   const vmRoot = new THREE.Group(); vmScene.add(vmRoot);
-  vmRoot.add(RIFLE.g); vmRoot.add(PISTOL.g);
 
   // muzzle flash (two crossed additive planes) + ejected casings
   const flashTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,230,1)"); gr.addColorStop(0.25, "rgba(255,190,80,0.95)"); gr.addColorStop(0.6, "rgba(255,110,20,0.5)"); gr.addColorStop(1, "rgba(255,80,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -600,7 +704,7 @@
     return {
       fire() {
         kick = 1; flashT = 0.045;
-        const W = $("sWeapon").value === "pistol" ? PISTOL : RIFLE;
+        const W = modelFor($("sWeapon").value);
         // eject a casing from the port
         const c = casings[caseI++ % casings.length];
         W.port.getWorldPosition(c.position); c.visible = true; c.userData.life = 0.7;
@@ -609,8 +713,8 @@
       sway(mx, my) { swX = Math.max(-0.06, Math.min(0.06, swX + mx * 0.00012)); swY = Math.max(-0.05, Math.min(0.05, swY + my * 0.0001)); },
       startReload(d) { reloadDur = d; lastP = -1; },
       update(dt, now, ads, weapon, p) {
-        const isP = weapon === "pistol", W = isP ? PISTOL : RIFLE;
-        RIFLE.g.visible = !isP; PISTOL.g.visible = isP;
+        const W = modelFor(weapon), stats = WEAPONS[weapon], isP = stats.vmType === "pistol";
+        for (const k in MODELS) MODELS[k].g.visible = k === weapon;
         adsT += ((ads && p < 0 ? 1 : 0) - adsT) * Math.min(1, dt * 16);
         // hip -> ADS: line the sights up with the screen centre
         const adsPos = tmp.set(0, -W.sightY, isP ? -0.34 : -0.36);
@@ -622,14 +726,16 @@
         vmRoot.position.set(pos.x + Math.sin(now / 900) * 0.0025 * calm, pos.y + Math.sin(now / 450) * 0.0018 * calm, pos.z + kick * (isP ? 0.04 : 0.03));
         vmRoot.rotation.set(-swY * calm + kick * (isP ? 0.12 : 0.045), -swX * calm + (1 - adsT) * 0.04, swX * 0.5 * calm);
         // slide / bolt blowback when firing
-        const slideBack = kick * (isP ? 0.028 : 0.012);
+        const slideBack = kick * (isP ? 0.028 : stats.perShell ? 0.07 : 0.012);
         // ---- reload animation ----
         W.mag.position.copy(W.magHome); W.mag.rotation.set(0, 0, 0); W.mag.visible = true;
         let rack = 0;
         if (p >= 0) {
           const tilt = smooth(0, 0.18, p) * (1 - smooth(0.82, 1, p));
           vmRoot.rotation.z += tilt * (isP ? 0.35 : 0.6); vmRoot.rotation.x += tilt * 0.22; vmRoot.position.y -= tilt * 0.05; vmRoot.position.x -= tilt * 0.02;
-          if (p > 0.16 && p < 0.46) {            // old mag drops away
+          if (stats.perShell || W.noMagAnim) {
+            // tilt only
+          } else if (p > 0.16 && p < 0.46) {            // old mag drops away
             const t = (p - 0.16) / 0.3; W.mag.position.y -= t * t * 0.5; W.mag.rotation.x = t * 0.6; W.mag.visible = t < 0.95;
           } else if (p >= 0.46 && p < 0.72) {    // new mag comes up and seats
             const t = smooth(0.46, 0.72, p); W.mag.position.y -= (1 - t) * 0.22; W.mag.position.z += (1 - t) * 0.03; W.mag.rotation.x = (1 - t) * 0.25;
@@ -851,7 +957,7 @@
 
   /* ---------- shooting ---------- */
   const ray = new THREE.Raycaster();
-  function reload() { const w = drillWeapon(); if (S.reloading || S.ammo === w.mag) return; S.reloading = true; S.reloadT = w.reload; S.firing = false; endSpray(); VM.startReload(w.reload); }
+  function reload() { const w = drillWeapon(); if (S.reloading || S.ammo === w.mag) return; S.reloading = true; S.reloadDur = S.reloadT = w.perShell ? w.reload * (w.mag - S.ammo) : w.reload; S.firing = false; endSpray(); VM.startReload(S.reloadDur); }
   function flashText(t) { const f = $("flash"); f.textContent = t; f.classList.remove("show"); void f.offsetWidth; f.classList.add("show"); }
   function hitMarker(head) { const h = $("hitm"); h.classList.toggle("head", !!head); h.classList.remove("show"); void h.offsetWidth; h.classList.add("show"); }
   function tryShoot(now) {
@@ -863,10 +969,18 @@
     // bullet goes where the (recoil-kicked) view points, plus a small random spread
     const spread = (S.ads ? w.ads : w.hip) * PX * DEG * 0.5 * (1 + S.bloom * 1.6);
     S.bloom = Math.min(1.6, S.bloom + (w.bloom || 0.2));
-    const dir = new THREE.Vector3(rand(-1, 1) * spread, rand(-1, 1) * spread, -1).normalize().applyQuaternion(camera.quaternion);
-    ray.set(camera.getWorldPosition(new THREE.Vector3()), dir);
-    const hit = ray.intersectObjects([targetsGroup, backWall, ground, ...scene.children.filter(o => o.geometry && o.geometry.type === "BoxGeometry")], true)[0];
-    const landed = onHit(hit, now);
+    const origin = camera.getWorldPosition(new THREE.Vector3());
+    const solids = [targetsGroup, backWall, ground, ...scene.children.filter(o => o.geometry && o.geometry.type === "BoxGeometry")];
+    // cast every pellet first, then apply the results, so a kill doesn't let later pellets pass through
+    const hits = [];
+    for (let i = 0; i < w.pellets; i++) {
+      let x = rand(-1, 1) * spread, y = rand(-1, 1) * spread;
+      if (w.pellets > 1) { const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * spread; x = Math.cos(a) * r; y = Math.sin(a) * r; }
+      ray.set(origin, new THREE.Vector3(x, y, -1).normalize().applyQuaternion(camera.quaternion));
+      const hit = ray.intersectObjects(solids, true)[0];
+      if (hit) hits.push(hit);
+    }
+    const landed = resolveShot(hits, w, now);
     if (landed) comboHit(now); else comboBreak();
     // recoil kick for the NEXT shot (pattern from the alpha); ADS reduces it a bit
     const step = w.pattern[Math.min(S.shotIndex, w.pattern.length - 1)];
@@ -877,56 +991,69 @@
     sfx("shot");
     if (S.ammo === 0) setTimeout(reload, 120);
   }
-  function onHit(hit, now) {
-    if (!hit) return false;
-    const obj = hit.object, kind = obj.userData.kind;
-    const n = hit.face ? hit.face.normal.clone().transformDirection(obj.matrixWorld) : new THREE.Vector3(0, 0, 1);
-    const w = drillWeapon();
-    if (kind === "board") {
-      S.hits++; addHole(hit.point, n, null);
-      // spray tightness: angular distance from the anchor dot
-      const anchor = board.getWorldPosition(new THREE.Vector3());
-      const off = hit.point.clone().sub(anchor); off.z = 0;
-      S.sprayHits.push(off.length());
-      const ringScore = Math.max(0, 10 - Math.floor(off.length() / (0.1 * board.scale.x)));
-      const pts = addScore(ringScore * 10);
-      if (ringScore >= 9) { burst(hit.point, 0xffd23a, 4); dmgNum(hit.point, `+${pts}`, ringScore === 10); }
-      return ringScore > 0;
+  // one trigger pull = one shot in the stats, however many pellets it fires
+  function resolveShot(hits, w, now) {
+    const board_ = [], orbs = new Map(), people = new Map();
+    for (const hit of hits) {
+      const obj = hit.object, kind = obj.userData.kind;
+      const n = hit.face ? hit.face.normal.clone().transformDirection(obj.matrixWorld) : new THREE.Vector3(0, 0, 1);
+      if (kind === "board") { addHole(hit.point, n, null); board_.push(hit); continue; }
+      if (kind === "orb") { orbs.set(obj, hit); continue; }
+      if (kind === "body" || kind === "head") {
+        const bandit = SH.on ? SH.find(obj) : null;
+        if (SH.on && !bandit) continue;
+        const who = bandit || obj.parent, head = kind === "head";
+        const p = people.get(who) || { bandit, parent: obj.parent, dmg: 0, head: false, point: hit.point };
+        p.dmg += w.dmg[head ? "head" : "body"] * falloff(w, hit.distance);
+        if (head) { p.head = true; p.point = hit.point; }
+        people.set(who, p);
+        continue;
+      }
+      if (kind !== "gear") addHole(hit.point, n, null);   // walls, ground, crates, cover
     }
-    if (kind === "orb") {
-      const t = targets.find(x => x.obj === obj); if (!t) return;
-      S.hits++; S.kills++; const ms = now - t.born; S.ttk.push(ms);
+    let landed = false;
+    if (board_.length) {
+      S.hits++;
+      // spray tightness: mean distance from the anchor dot
+      const anchor = board.getWorldPosition(new THREE.Vector3());
+      const off = board_.reduce((sum, h) => sum + Math.hypot(h.point.x - anchor.x, h.point.y - anchor.y), 0) / board_.length;
+      S.sprayHits.push(off);
+      const ringScore = Math.max(0, 10 - Math.floor(off / (0.1 * board.scale.x)));
+      const pts = addScore(ringScore * 10);
+      if (ringScore >= 9) { burst(board_[0].point, 0xffd23a, 4); dmgNum(board_[0].point, `+${pts}`, ringScore === 10); }
+      landed = ringScore > 0;
+    }
+    for (const obj of orbs.keys()) {
+      const t = targets.find(x => x.obj === obj); if (!t) continue;
+      if (!landed) S.hits++;
+      landed = true; S.kills++; const ms = now - t.born; S.ttk.push(ms);
       const pts = addScore(100 + Math.max(0, Math.round(150 - ms / 6)));
       burst(obj.position, 0xff8a2a, 14); sfx("kill"); hitMarker(false); dmgNum(obj.position, `+${pts}`, ms < 400); streakKill(now, false);
       targetsGroup.remove(obj); targets = targets.filter(x => x !== t); spawnOrb();
-      return true;
     }
-    if ((kind === "body" || kind === "head") && SH.on) {
-      const e = SH.find(obj); if (!e) return false;
-      const head = kind === "head"; S.hits++; if (head) S.heads++;
-      hitMarker(head); sfx(head ? "head" : "hit");
-      SH.hit(e, head, hit.point, now);
-      return true;
+    if (people.size) {
+      const head = [...people.values()].some(p => p.head);
+      if (!landed) S.hits++;
+      if (head) S.heads++;
+      landed = true; hitMarker(head); sfx(head ? "head" : "hit");
     }
-    if (kind === "body" || kind === "head") {
-      const head = kind === "head";
-      S.hits++; if (head) S.heads++;
-      hitMarker(head); sfx(head ? "head" : "hit"); burst(hit.point, 0x9a0b0b, head ? 14 : 7); burst(hit.point, 0x4a0303, head ? 6 : 3);
-      if (enemy && obj.parent === enemy.obj) {
-        addScore(head ? 40 : 15); dmgNum(hit.point, `${w.dmg[head ? "head" : "body"]}`, head);
-        enemy.hp -= w.dmg[head ? "head" : "body"];
+    for (const p of people.values()) {
+      const dmg = Math.round(p.dmg), head = p.head;
+      if (p.bandit) { SH.hit(p.bandit, dmg, head, p.point, now); continue; }
+      burst(p.point, 0x9a0b0b, head ? 14 : 7); burst(p.point, 0x4a0303, head ? 6 : 3);
+      if (enemy && p.parent === enemy.obj) {
+        addScore(head ? 40 : 15); dmgNum(p.point, `${dmg}`, head);
+        enemy.hp -= dmg;
         if (enemy.hp <= 0) { S.kills++; const pts = addScore(head ? 300 : 150); sfx("kill"); streakKill(now, head); feed(`${head ? "🎯 <b>HEADSHOT</b>" : "💀 <b>KILL</b>"} · strafer · <span class="pts">+${pts}</span>`); enemy.hp = 100; enemy.obj.position.x = rand(-6, 6); }
       }
-      if (peek && obj.parent === peek.obj && peek.state === "show") {
+      if (peek && p.parent === peek.obj && peek.state === "show") {
         const ms = now - peek.shownAt; S.react.push(ms); S.kills++;
         const pts = addScore(Math.max(50, Math.round(600 - ms)) + (head ? 150 : 0));
-        flashText(`${Math.round(ms)} ms${head ? " · HEAD" : ""}`); dmgNum(hit.point, `+${pts}`, head);
+        flashText(`${Math.round(ms)} ms${head ? " · HEAD" : ""}`); dmgNum(p.point, `+${pts}`, head);
         peek.state = "hide"; peek.t = now; peek.show = Math.max(380, peek.show - 25);
       }
-      return true;
     }
-    if (kind !== "gear") addHole(hit.point, n, null);   // walls, ground, crates, cover
-    return false;
+    return landed;
   }
   function endSpray() {
     if (drill !== "spray" || S.sprayHits.length < 5) { S.sprayHits = []; return; }
@@ -1122,8 +1249,7 @@
     },
     hpUI() { $("hpFill").style.width = `${Math.max(0, this.hp)}%`; $("hpNum").textContent = Math.ceil(Math.max(0, this.hp)); $("health").classList.toggle("low", this.hp < 35); },
     find(obj) { let o = obj; while (o && !o.userData.bandit) o = o.parent; return o ? this.alive.find(e => e.g === o) : null; },
-    hit(e, head, point, now) {
-      const w = drillWeapon(), dmg = w.dmg[head ? "head" : "body"];
+    hit(e, dmg, head, point, now) {
       e.hp -= dmg; e.flinch = 1;
       dmgNum(point, head ? `${dmg} ✦` : `${dmg}`, head);
       burst(point, 0x9a0b0b, head ? 16 : 9); burst(point, 0x4a0303, head ? 8 : 4);
@@ -1276,7 +1402,7 @@
     if (drill === "shootout") { const hs = S.hits ? S.heads / S.hits : 0; return SH.wave <= 2 ? "Stay crouched behind the barricade between peeks; only stand up when you have a target." : hs < 0.25 ? "You survive well. Aim for heads: they take 1.5x damage, so fights end faster." : "Great fight. Push for a higher wave; enemies get faster and more accurate each wave."; }
     if (drill === "spray") { const g = avg(S.groups); if (g == null) return "Hold the trigger for a full spray (5+ shots) to get a group score."; return g * 100 < 25 ? "Tight spray. Your pull-down matches the pattern well, now try a longer distance." : g * 100 < 50 ? "Decent control. The gun still climbs late in the spray: pull down harder after ~15 shots." : "The spray is getting away from you. Pull down from the very first shots and ease off the last third."; }
     if (drill === "flick") { const t = avg(S.ttk); return acc < 60 ? "You're clicking before you're on target. Slow down a little; accuracy first, speed follows." : t && t > 700 ? "Accurate but slow. Try to snap straight to the target in one motion." : "Fast and accurate flicks. Try the Long distance next."; }
-    if (drill === "track") { const p = S.totT ? S.onT / S.totT : 0; return p < 0.4 ? "You lose him on direction changes. Watch his body, not the crosshair, and react to the strafe." : p < 0.65 ? "Good tracking. Aim for the chest and keep it steady during the stop-start." : "Excellent tracking. Switch to Far distance or the Pistol for a challenge."; }
+    if (drill === "track") { const p = S.totT ? S.onT / S.totT : 0; return p < 0.4 ? "You lose him on direction changes. Watch his body, not the crosshair, and react to the strafe." : p < 0.65 ? "Good tracking. Aim for the chest and keep it steady during the stop-start." : "Excellent tracking. Switch to Far distance or a pistol for a challenge."; }
     const r = avg(S.react); return !r ? "Pre-aim the crate edge at head height and click as soon as he appears." : r < 350 ? "Very fast reactions. Go for the head: it's worth extra points." : r < 500 ? "Solid reactions. Pre-aiming the right spot will shave off more time." : "Keep your crosshair parked where he'll appear so you only need to click.";
   }
 
@@ -1387,14 +1513,14 @@
     if (Math.abs(zoom - targetZoom) > 0.001) { zoom += (targetZoom - zoom) * Math.min(1, dt * 14); applyFov(); }
     camera.rotation.set(S.pitch + S.rPitch, S.yaw + S.rYaw, 0);
 
-    VM.update(dt, now, S.ads, $("sWeapon").value, S.reloading ? 1 - S.reloadT / w.reload : -1);
+    VM.update(dt, now, S.ads, $("sWeapon").value, S.reloading ? 1 - S.reloadT / S.reloadDur : -1);
     gunLight.intensity = Math.max(0, gunLight.intensity - dt * 40);
 
     if (S.playing) SH.update(dt, now);
     updateDmg(dt); updateMarkers();
     S.bloom = Math.max(0, S.bloom - dt * (drillWeapon().auto ? 2.2 : 3.4));
     const gap = 5 + S.bloom * 14; if (Math.abs(gap - (S._gap || 0)) > 0.3) { S._gap = gap; $("cross").style.setProperty("--g", `${gap.toFixed(1)}px`); }
-    $("cross").classList.toggle("ads", S.ads && $("sWeapon").value === "kl545");
+    $("cross").classList.toggle("ads", S.ads && (w.vmType !== "pistol" || $("sAim").value === "scope"));
     // drills
     if (S.playing && enemy) {
       const e = enemy;
