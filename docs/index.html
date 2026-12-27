@@ -623,7 +623,6 @@
       .sirens i { opacity: 0.15; }
     }
   </style>
-</head>
 <body>
   <div id="refreshProgressBar"></div>
   <div class="container">
@@ -805,18 +804,42 @@
     <span class="sec-meta">34 sets · smuggler payouts</span>
   </div>
   <div class="filter-group" id="colTabs" style="margin-bottom:12px"></div>
+  <div class="search-box" style="margin-bottom:12px">
+  <input id="colSearch" type="text" placeholder="Search item name..." />
+  </div>
   <p id="colInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:14px">Loading...</p>
   <div id="colGrid" class="col-grid"></div>
 </section>
 
 <style>
   .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-  .col-card { padding: 14px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
-  .col-card h3 { font: 700 .85rem var(--cond); letter-spacing: .06em; color: rgb(var(--sig)); text-transform: uppercase; margin-bottom: 8px; }
+  /* neon rarity colours: cards, tabs and rarity items pick one through data-rarity */
+  [data-rarity="green"]  { --neon-rgb: 65, 255, 110; }
+  [data-rarity="purple"] { --neon-rgb: 190, 75, 255; }
+  [data-rarity="gold"]   { --neon-rgb: 255, 200, 50; }
+  .col-card {
+    padding: 14px; border-radius: 6px; border: 1px solid var(--line); border-top: 2px solid rgb(var(--neon-rgb));
+    background: linear-gradient(180deg, rgba(var(--neon-rgb), 0.14), transparent 48px), var(--panel);
+    box-shadow: 0 -4px 16px -6px rgba(var(--neon-rgb), 0.75);
+  }
+  .col-card h3 {
+    font: 700 .85rem var(--cond); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px;
+    color: rgb(var(--neon-rgb)); text-shadow: 0 0 10px rgba(var(--neon-rgb), 0.55);
+  }
+  #colTabs .pill.active {
+    color: rgb(var(--neon-rgb)); border-color: rgb(var(--neon-rgb)); background: rgba(var(--neon-rgb), 0.12);
+    box-shadow: 0 0 16px -4px rgba(var(--neon-rgb), 0.85); text-shadow: 0 0 10px rgba(var(--neon-rgb), 0.55);
+  }
   .col-item { display: flex; align-items: center; gap: 10px; padding: 5px 0; color: var(--text); text-decoration: none; font-size: .84rem; }
   .col-item img { width: 36px; height: 36px; object-fit: contain; flex: none; }
   .col-item b { margin-left: auto; font-family: 'JetBrains Mono', monospace; }
   .col-item small { display: block; color: var(--muted); font-size: .68rem; }
+  /* only items that carry their own rarity in the API */
+  .col-item[data-rarity] span { color: rgb(var(--neon-rgb)); text-shadow: 0 0 8px rgba(var(--neon-rgb), 0.5); }
+  .col-item[data-rarity] img { filter: drop-shadow(0 0 5px rgba(var(--neon-rgb), 0.7)); }
+  .col-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .col-head h3 { margin-bottom: 0; }
+  .col-card.hide { display: none; }
 </style>
 
 <script>
@@ -829,49 +852,254 @@
     if (text !== undefined) n.textContent = text;
     return n;
   };
-  const money = n => "$" + n.toLocaleString("en-US");
+  const money = n => "$" + Number(n || 0).toLocaleString("en-US");
+  const safeHref = url => {
+    if (!url) return "";
+    try {
+      const u = new URL(url, location.href);
+      return (u.protocol === "https:" || u.protocol === "http:") ? u.href : "";
+    } catch {
+      return "";
+    }
+  };
 
-  function show(data, tier) {
-    document.querySelectorAll("#colTabs .pill").forEach(b => b.classList.toggle("active", b.dataset.tier === tier.key));
-    const u = data.upgrades.find(x => x.key === tier.unlocked_by);
-    $("colInfo").textContent =
-      `${u.name}: research ${money(u.research)}, price ${money(u.price)}, Tier ${u.tier}. ` +
-      `Crate payout: ${tier.payouts.map(p => `L${p.level} ${money(p.reward)}`).join(" · ")}`;
-    $("colGrid").replaceChildren(...tier.sets.map(set => {
+  // explicit rarity from the API wins; otherwise the tier key decides
+  const RARITY = {
+    green: "green",
+    uncommon: "green",
+    purple: "purple",
+    epic: "purple",
+    gold: "gold",
+    yellow: "gold",
+    legendary: "gold"
+  };
+  const ITEM_COLORS = {
+    // Purple items
+    "severka bottle": "purple",
+    "car headlight": "purple",
+    "dw-04": "purple",
+    "laser rangefinder": "purple",
+    "binoculars": "purple",
+    "air-p laptop": "purple",
+    // Gold items
+    "spark plugs": "gold",
+    "sugi earrings": "gold",
+    "pegiuet watch": "gold",
+    "chipardi necklace": "gold",
+    "costume jewelry": "gold",
+    "weapon parts": "gold",
+    // Green items
+    "alcohol": "green",
+    "gun cleaning kit": "green",
+    "gun grease": "green",
+    "basic gunpowder kit": "green",
+    "vial with supplements": "green",
+    "vial with vaccine": "green",
+    "electronics": "green",
+    "medications": "green"
+  };
+  const TIER_RARITY = {
+    basic: "green",
+    additional: "purple",
+    special: "gold",
+    unique: "gold"
+  };
+  const toRarity = v => RARITY[String(v ?? "").toLowerCase()] || "";
+  const tierRarity = tier => toRarity(tier.rarity) || TIER_RARITY[tier.key] || "green";
+  const itemRarity = item =>
+    toRarity(item.rarity) || ITEM_COLORS[String(item.name ?? "").trim().toLowerCase()] || "";
+
+  let toastTimer;
+  const showToast = (msg, ms = 1800) => {
+    const t = $("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  };
+
+  const legacyCopy = text => {
+    const prev = document.activeElement;
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    try { prev?.focus?.({ preventScroll: true }); } catch {}
+    return ok;
+  };
+
+  const copyText = async text => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    return legacyCopy(text);
+  };
+
+  const formatSource = src => {
+    if (!src) return "";
+    if (typeof src === "string") return src;
+    if (src.label) return String(src.label);
+    if (src.type === "shop") {
+      return src.shop ? `Shop: ${String(src.shop).replace(/_/g, " ")}` : "Shop";
+    }
+    if (src.type === "map") return "Map";
+    return src.type ? String(src.type) : "";
+  };
+
+  const applySearch = () => {
+    const input = $("colSearch");
+    const q = input ? input.value.trim().toLowerCase() : "";
+    for (const c of document.querySelectorAll("#colGrid .col-card")) {
+      c.classList.toggle("hide", Boolean(q && !c.textContent.toLowerCase().includes(q)));
+    }
+  };
+
+  const tabsEl = $("colTabs");
+  const infoEl = $("colInfo");
+  const gridEl = $("colGrid");
+  const searchEl = $("colSearch");
+
+  if (!tabsEl || !infoEl || !gridEl) return;
+
+  let tiers = [];
+  let upgrades = [];
+
+  const renderInfo = tier => {
+    const parts = [];
+    const up = upgrades.find(u => u.id === tier.unlocked_by || u.key === tier.unlocked_by);
+    if (up) {
+      parts.push(
+        `${up.name} (Tier ${up.tier}) · Research ${money(up.research)} · Price ${money(up.price)}`
+      );
+    }
+    const crateName = tier.crate?.name || "Crate";
+    if (Array.isArray(tier.payouts) && tier.payouts.length) {
+      const levels = tier.payouts.map(p => `L${p.level}: ${money(p.reward)}`).join(" · ");
+      parts.push(`${crateName}: ${levels}`);
+    } else if (tier.base_reward !== undefined) {
+      parts.push(`${crateName}: ${money(tier.base_reward)}`);
+    }
+    infoEl.textContent = parts.join(" — ");
+  };
+
+  const showTier = key => {
+    const tier = tiers.find(t => t.key === key);
+    if (!tier) return;
+
+    for (const btn of tabsEl.querySelectorAll(".pill")) {
+      const active = btn.dataset.tier === key;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+
+    renderInfo(tier);
+    gridEl.textContent = "";
+
+    const fallbackRarity = tierRarity(tier);
+    const sets = Array.isArray(tier.sets) ? tier.sets : [];
+
+    for (const set of sets) {
       const card = el("div", "col-card");
-      card.append(el("h3", "", `${tier.name} set ${set.number}`));
-      for (const item of set.items) {
+      card.dataset.rarity = toRarity(set.rarity) || fallbackRarity;
+
+      const head = el("div", "col-head");
+      const titleText = set.name || set.title || `Set ${set.number}`;
+      const title = el("h3", "", titleText);
+      const copyBtn = el("button", "copy-id", "Copy");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        const items = Array.isArray(set.items) ? set.items : [];
+        const text = items.map(it => `${it.name} x${it.quantity}`).join("\n");
+        const ok = await copyText(text);
+        showToast(ok ? `Copied ${titleText} (${items.length} items)` : "Copy failed — select items manually");
+      });
+      head.append(title, copyBtn);
+      card.append(head);
+
+      const items = Array.isArray(set.items) ? set.items : [];
+      for (const item of items) {
         const a = el("a", "col-item");
-        a.href = item.url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        const img = el("img");
-        img.src = item.icon;
-        img.alt = "";
-        img.loading = "lazy";
-        const label = el("span", "", item.name);
-        const src = item.source;
-        if (src) label.append(el("small", "", src.type === "map" ? "On the map" : "Shop"));
-        a.append(img, label, el("b", "", `×${item.quantity}`));
+        const href = safeHref(item.url || item.source?.url);
+        if (href) {
+          a.href = href;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        }
+        const r = itemRarity(item);
+        if (r) a.dataset.rarity = r;
+
+        const iconUrl = safeHref(item.icon);
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = item.name || "";
+          img.loading = "lazy";
+          a.append(img);
+        }
+
+        const labelWrap = el("div");
+        labelWrap.append(el("span", "", item.name || ""));
+        const srcText = formatSource(item.source);
+        if (srcText) {
+          labelWrap.append(el("small", "", srcText));
+        }
+        a.append(labelWrap);
+
+        a.append(el("b", "", `×${item.quantity}`));
         card.append(a);
       }
-      return card;
-    }));
+
+      gridEl.append(card);
+    }
+
+    applySearch();
+  };
+
+  if (searchEl) {
+    searchEl.addEventListener("input", applySearch);
   }
 
   fetch(API)
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(data => {
-      $("colTabs").replaceChildren(...data.tiers.map(tier => {
-        const b = el("button", "pill", `${tier.name} (${tier.sets.length})`);
-        b.type = "button";
-        b.dataset.tier = tier.key;
-        b.addEventListener("click", () => show(data, tier));
-        return b;
-      }));
-      show(data, data.tiers[0]);
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
     })
-    .catch(() => { $("colInfo").textContent = "Couldn't load collections. Refresh to try again."; });
+    .then(data => {
+      tiers = Array.isArray(data?.tiers) ? data.tiers : [];
+      upgrades = Array.isArray(data?.upgrades) ? data.upgrades : [];
+      if (!tiers.length) {
+        infoEl.textContent = "No collections available.";
+        return;
+      }
+
+      tabsEl.textContent = "";
+      for (const tier of tiers) {
+        const count = Array.isArray(tier.sets) ? tier.sets.length : 0;
+        const btn = el("button", "pill", `${tier.name} (${count})`);
+        btn.type = "button";
+        btn.dataset.tier = tier.key;
+        btn.dataset.rarity = tierRarity(tier);
+        btn.addEventListener("click", () => showTier(tier.key));
+        tabsEl.append(btn);
+      }
+
+      showTier(tiers[0].key);
+    })
+    .catch(() => {
+      infoEl.textContent = "Failed to load collections.";
+    });
 })();
 </script>
 
