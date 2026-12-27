@@ -868,35 +868,11 @@
     green: "green",
     uncommon: "green",
     purple: "purple",
+    rare: "purple",
     epic: "purple",
     gold: "gold",
     yellow: "gold",
     legendary: "gold"
-  };
-  const ITEM_COLORS = {
-    // Purple items
-    "severka bottle": "purple",
-    "car headlight": "purple",
-    "dw-04": "purple",
-    "laser rangefinder": "purple",
-    "binoculars": "purple",
-    "air-p laptop": "purple",
-    // Gold items
-    "spark plugs": "gold",
-    "sugi earrings": "gold",
-    "pegiuet watch": "gold",
-    "chipardi necklace": "gold",
-    "costume jewelry": "gold",
-    "weapon parts": "gold",
-    // Green items
-    "alcohol": "green",
-    "gun cleaning kit": "green",
-    "gun grease": "green",
-    "basic gunpowder kit": "green",
-    "vial with supplements": "green",
-    "vial with vaccine": "green",
-    "electronics": "green",
-    "medications": "green"
   };
   const TIER_RARITY = {
     basic: "green",
@@ -904,10 +880,9 @@
     special: "gold",
     unique: "gold"
   };
-  const toRarity = v => RARITY[String(v ?? "").toLowerCase()] || "";
+  const toRarity = v => RARITY[String(v ?? "").trim().toLowerCase()] || "";
   const tierRarity = tier => toRarity(tier.rarity) || TIER_RARITY[tier.key] || "green";
-  const itemRarity = item =>
-    toRarity(item.rarity) || ITEM_COLORS[String(item.name ?? "").trim().toLowerCase()] || "";
+  const itemRarity = item => toRarity(item?.rarity);
 
   let toastTimer;
   const showToast = (msg, ms = 1800) => {
