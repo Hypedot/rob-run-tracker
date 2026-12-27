@@ -1599,12 +1599,13 @@
         <strong class="ship-stat-v ship-stat-tier" id="shipTier">—</strong>
       </div>
       <div class="ship-stat">
-        <span class="ship-stat-k">Jail Time / Run</span>
+        <span class="ship-stat-k">Jail Time Earned</span>
         <strong class="ship-stat-v ship-stat-jail" id="shipYears">0 yrs</strong>
-        <span class="ship-stat-sub" id="shipYearsSub" hidden></span>
+        <span class="ship-stat-sub" id="shipYearsSub">$500K to next yr · $20M to 40-yr cap</span>
       </div>
     </div>
     <div class="ship-plan-actions">
+      <button type="button" class="pill ship-lenny-btn" id="shipLenny" aria-pressed="false" title="Paying Lenny's $1M debt in clean money adds +10 bonus years on top of the 40-year cap">Lenny's Debt (+10y)</button>
       <div class="ship-mode-toggle" role="group" aria-label="View mode">
         <button type="button" class="pill active" id="shipModeMap" aria-pressed="true">Map</button>
         <button type="button" class="pill" id="shipModeGrid" aria-pressed="false">Grid</button>
@@ -1709,6 +1710,7 @@
     border-color: rgb(var(--amber, 255, 190, 90));
     background: rgba(var(--amber, 255, 190, 90), 0.15);
   }
+  .ship-lenny-btn.active { color: #ff9c9c; border-color: rgba(255, 110, 110, 0.75); background: rgba(255, 80, 80, 0.16); box-shadow: 0 0 14px -4px rgba(255, 80, 80, 0.75); }
   .ship-reset-btn:hover {
     border-color: rgba(255, 90, 90, 0.65);
     color: #ff9c9c;
@@ -2405,7 +2407,18 @@
   const tierEl = $("shipTier");
   const yearsEl = $("shipYears");
   const yearsSubEl = $("shipYearsSub");
-  const MAX_JAIL_YEARS = 40;
+  const lennyBtn = $("shipLenny");
+  const PER_JAIL_YEAR = 500000;      // robruncalc.com: $500,000 counted = 1 full year (floored)
+  const MAX_JAIL_YEARS = 40;         // $20,000,000 = 40-year cap per raid/cycle
+  const LENNY_BONUS_YEARS = 10;      // $1,000,000 clean debt paid to Lenny = +10 yrs on top of cap
+  const MAX_JAIL_CASH = PER_JAIL_YEAR * MAX_JAIL_YEARS;
+  const LENNY_STORAGE_KEY = "hyped_shipments_lenny";
+  const itemJailAdd = cost => {
+    const v = Number(cost || 0) / PER_JAIL_YEAR;
+    if (v <= 0) return "0 yrs";
+    const r = Number(v.toFixed(2));
+    return `+${r} ${r === 1 ? "yr" : "yrs"}`;
+  };
   const resetBtn = $("shipReset");
   const copyBtn = $("shipCopy");
   const modeMapBtn = $("shipModeMap");
@@ -2426,6 +2439,8 @@
   let selected = new Set();
   let activeCat = "all";
   let viewMode = "map";
+  let lennyPaid = false;
+  try { lennyPaid = localStorage.getItem(LENNY_STORAGE_KEY) === "1"; } catch {}
 
   // Map transform state (world coords -> viewport px)
   let scale = 0.35;
@@ -2560,36 +2575,39 @@
   };
 
   const getSummary = () => {
-    let cash = 0, maxTier = 0, years = 0;
+    let cash = 0, maxTier = 0;
     const picked = [];
     for (const n of nodes) {
       if (!selected.has(n.id)) continue;
       picked.push(n);
       cash += Number(n.cost || 0);
-      const y = Number(n.years || 0);
-      if (y > years) years = y;
       const t = Number(n.tier || 0);
       if (t > maxTier) maxTier = t;
     }
-    return { picked, cash, maxTier, years };
+    const baseYears = Math.min(MAX_JAIL_YEARS, Math.floor(cash / PER_JAIL_YEAR));
+    const bonusYears = lennyPaid ? LENNY_BONUS_YEARS : 0;
+    const totalYears = baseYears + bonusYears;
+    const toNextYear = baseYears >= MAX_JAIL_YEARS ? 0 : (PER_JAIL_YEAR - (cash % PER_JAIL_YEAR));
+    const toCap = Math.max(0, MAX_JAIL_CASH - cash);
+    return { picked, cash, maxTier, baseYears, bonusYears, totalYears, toNextYear, toCap };
   };
 
   const updateSummary = () => {
-    const { cash, maxTier, years } = getSummary();
+    const { cash, maxTier, baseYears, bonusYears, totalYears, toNextYear, toCap } = getSummary();
     cashEl.textContent = money(cash);
     countEl.textContent = `${selected.size} / ${nodes.length}`;
     tierEl.textContent = maxTier > 0 ? romanTier(maxTier) : "—";
-    const cappedYears = Math.min(years, MAX_JAIL_YEARS);
-    yearsEl.textContent = years > MAX_JAIL_YEARS
-      ? `${MAX_JAIL_YEARS} yrs (max)`
-      : `${cappedYears} ${cappedYears === 1 ? "yr" : "yrs"}`;
+    yearsEl.textContent = `${totalYears} ${totalYears === 1 ? "yr" : "yrs"}`;
+    if (lennyBtn) {
+      lennyBtn.classList.toggle("active", lennyPaid);
+      lennyBtn.setAttribute("aria-pressed", String(lennyPaid));
+    }
     if (yearsSubEl) {
-      if (years > MAX_JAIL_YEARS) {
-        yearsSubEl.hidden = false;
-        yearsSubEl.textContent = `${Number(years).toLocaleString("en-US")} yrs total · ${Math.ceil(years / MAX_JAIL_YEARS)}×40 runs`;
+      yearsSubEl.hidden = false;
+      if (baseYears >= MAX_JAIL_YEARS) {
+        yearsSubEl.textContent = bonusYears ? "40-yr cap hit + 10 Lenny" : "40-yr cap hit ($20M)";
       } else {
-        yearsSubEl.hidden = true;
-        yearsSubEl.textContent = "";
+        yearsSubEl.textContent = `${money(toNextYear)} to next yr · ${money(toCap)} to cap`;
       }
     }
   };
@@ -2641,7 +2659,8 @@
       ["Research", Number(node.cost) > 0 ? money(node.cost) : "Free"],
       ["Purchase", Number(node.buy) > 0 ? money(node.buy) : "—"],
       ["Settlement", node.tier ? `Tier ${romanTier(node.tier)}` : "—"],
-      ["Jail Time", Number(node.years) > 0 ? `+${formatYears(Number(node.years))}` : "0 yrs"],
+      ["Adds Jail Time", itemJailAdd(node.cost)],
+      ["Unlock Req.", Number(node.years) > 0 ? `${Number(node.years).toLocaleString("en-US")} lifetime yrs` : "None"],
       ["Status", selected.has(node.id) ? "Unlocked in plan" : "Locked (click to unlock)"]
     ];
     for (const [k, v] of rows) {
@@ -2919,7 +2938,8 @@
       titleWrap.append(el("h3", "", n.name || n.id));
       const badges = el("div", "ship-badges");
       if (n.tier) badges.append(el("span", "ship-badge ship-badge-tier", `Tier ${romanTier(n.tier)}`));
-      if (Number(n.years) > 0) badges.append(el("span", "ship-badge ship-badge-jail", `+${formatYears(Number(n.years))}`));
+      if (Number(n.cost) > 0) badges.append(el("span", "ship-badge ship-badge-jail", `${itemJailAdd(n.cost)}`));
+      if (Number(n.years) > 0) badges.append(el("span", "ship-badge", `Req ${Number(n.years).toLocaleString("en-US")}y`));
       if (n.isNew) badges.append(el("span", "ship-badge ship-badge-new", "NEW"));
       titleWrap.append(badges);
 
@@ -3111,9 +3131,20 @@
   if (modeMapBtn) modeMapBtn.addEventListener("click", () => setMode("map"));
   if (modeGridBtn) modeGridBtn.addEventListener("click", () => setMode("grid"));
 
+  if (lennyBtn) {
+    lennyBtn.addEventListener("click", () => {
+      lennyPaid = !lennyPaid;
+      try { localStorage.setItem(LENNY_STORAGE_KEY, lennyPaid ? "1" : "0"); } catch {}
+      updateSummary();
+      showToast(lennyPaid ? "Lenny's debt marked paid (+10 yrs)" : "Lenny's debt unmarked");
+    });
+  }
+
   if (resetBtn) {
     resetBtn.addEventListener("click", () => {
       selected.clear();
+      lennyPaid = false;
+      try { localStorage.setItem(LENNY_STORAGE_KEY, "0"); } catch {}
       saveIds(selected);
       updateStates();
       showToast("Shipments plan reset");
@@ -3123,17 +3154,19 @@
   if (copyBtn) {
     copyBtn.addEventListener("click", async e => {
       e.stopPropagation();
-      const { picked, cash, maxTier, years } = getSummary();
-      if (!picked.length) {
+      const { picked, cash, maxTier, baseYears, bonusYears, totalYears, toNextYear, toCap } = getSummary();
+      if (!picked.length && !lennyPaid) {
         showToast("Select at least one shipment first");
         return;
       }
       const lines = [
-        "ROB RUN Shipments Plan",
-        `Shipments (${picked.length}/${nodes.length}): ${picked.map(n => n.name).join(", ")}`,
+        "ROB RUN Shipments Plan (robruncalc formula: $500K = 1 yr, cap 40 yrs)",
         `Cash for Research: ${money(cash)}`,
+        `Jail Time Earned: ${totalYears} ${totalYears === 1 ? "yr" : "yrs"}${bonusYears ? ` (${baseYears} + 10 Lenny)` : ""}`,
+        baseYears >= MAX_JAIL_YEARS ? "Cap: 40-yr cap reached ($20M)" : `To next year: ${money(toNextYear)} | To 40-yr cap: ${money(toCap)}`,
         `Settlement Tier: ${maxTier > 0 ? romanTier(maxTier) : "—"}`,
-        `Jail Time: ${years > MAX_JAIL_YEARS ? `${MAX_JAIL_YEARS} yrs max (${Number(years).toLocaleString("en-US")} yrs total, ${Math.ceil(years / MAX_JAIL_YEARS)}×40 runs)` : `${years} ${years === 1 ? "yr" : "yrs"}`}`
+        `Shipments (${picked.length}/${nodes.length}):`,
+        ...picked.map(n => `- ${n.name}: ${Number(n.cost) > 0 ? money(n.cost) : "Free"} (${itemJailAdd(n.cost)})`)
       ];
       const ok = await copyText(lines.join("\n"));
       showToast(ok ? `Copied plan (${picked.length} shipments)` : "Copy failed — select plan manually");
