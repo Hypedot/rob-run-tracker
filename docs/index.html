@@ -1576,6 +1576,712 @@
 })();
 </script>
 
+<section id="shipSection">
+  <div class="sec-head">
+    <span class="sec-n">06</span>
+    <h2 class="sec-t">Shipments Planner</h2>
+    <span class="sec-line"></span>
+    <span class="sec-meta" id="shipMeta">live dependency tree · auto-saved</span>
+  </div>
+
+  <div class="ship-plan-bar" id="shipPlanBar" aria-label="My Shipment Plan summary">
+    <div class="ship-stats">
+      <div class="ship-stat">
+        <span class="ship-stat-k">Cash for Research</span>
+        <strong class="ship-stat-v ship-stat-cash" id="shipCash">$0</strong>
+      </div>
+      <div class="ship-stat">
+        <span class="ship-stat-k">Shipments Selected</span>
+        <strong class="ship-stat-v" id="shipCount">0 / 0</strong>
+      </div>
+      <div class="ship-stat">
+        <span class="ship-stat-k">Settlement Tier</span>
+        <strong class="ship-stat-v ship-stat-tier" id="shipTier">—</strong>
+      </div>
+      <div class="ship-stat">
+        <span class="ship-stat-k">Jail Time</span>
+        <strong class="ship-stat-v ship-stat-jail" id="shipYears">0 yrs</strong>
+      </div>
+    </div>
+    <div class="ship-plan-actions">
+      <button type="button" class="pill ship-reset-btn" id="shipReset">Reset Plan</button>
+      <button type="button" class="copy-id" id="shipCopy">Copy Plan</button>
+    </div>
+  </div>
+
+  <div class="ship-controls">
+    <div class="filter-group" id="shipCatTabs" role="group" aria-label="Filter shipments by category"></div>
+    <div class="search-box">
+      <input id="shipSearch" type="text" placeholder="Search shipment name, prerequisite, tier, or rarity..." />
+    </div>
+  </div>
+
+  <p id="shipInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:14px">Loading shipments...</p>
+  <div id="shipGrid" class="ship-grid"></div>
+</section>
+
+<style>
+  [data-rarity="green"]  { --neon-rgb: 65, 255, 110; }
+  [data-rarity="purple"] { --neon-rgb: 190, 75, 255; }
+  [data-rarity="gold"]   { --neon-rgb: 255, 200, 50; }
+  [data-rarity="red"]    { --neon-rgb: 255, 64, 64; }
+
+  #shipSection { margin-top: 42px; }
+
+    .ship-plan-bar {
+    position: sticky;
+    top: 76px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-left: 3px solid rgb(var(--amber, 255, 190, 90));
+    background: linear-gradient(180deg, rgba(20, 14, 11, 0.96), rgba(14, 10, 8, 0.95));
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.85);
+  }
+  .ship-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    min-width: 0;
+  }
+  .ship-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ship-stat-k {
+    font: 600 0.66rem var(--cond);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ship-stat-v {
+    font: 800 1.05rem/1.15 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .ship-stat-cash { color: #7dffb0; }
+  .ship-stat-tier { color: #ffd38a; }
+  .ship-stat-jail { color: #ff9c9c; }
+
+  .ship-plan-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+  .ship-reset-btn:hover {
+    border-color: rgba(255, 90, 90, 0.65);
+    color: #ff9c9c;
+  }
+
+  .ship-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  #shipCatTabs .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #shipCatTabs .pill img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    flex: none;
+  }
+  #shipCatTabs .pill.active {
+    color: rgb(var(--amber, 255, 190, 90));
+    border-color: rgb(var(--amber, 255, 190, 90));
+    background: rgba(var(--amber, 255, 190, 90), 0.14);
+    box-shadow: 0 0 16px -4px rgba(var(--amber, 255, 190, 90), 0.8);
+    text-shadow: 0 0 10px rgba(var(--amber, 255, 190, 90), 0.45);
+  }
+
+  .ship-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 12px;
+  }
+  .ship-card {
+    appearance: none;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-top: 2px solid rgb(var(--neon-rgb, 180, 180, 180));
+    background: linear-gradient(180deg, rgba(var(--neon-rgb, 180, 180, 180), 0.1), transparent 54px), var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    position: relative;
+  }
+  .ship-card:hover {
+    transform: translateY(-1.5px);
+    border-color: rgba(var(--neon-rgb, 180, 180, 180), 0.65);
+  }
+  .ship-card:focus-visible {
+    outline: 2px solid rgb(var(--neon-rgb, 255, 190, 90));
+    outline-offset: 2px;
+  }
+  .ship-card.selected {
+    border-color: rgb(var(--neon-rgb, 65, 255, 110));
+    border-top-width: 3px;
+    background: linear-gradient(180deg, rgba(var(--neon-rgb, 65, 255, 110), 0.22), rgba(var(--neon-rgb, 65, 255, 110), 0.05) 70px), var(--panel);
+    box-shadow: 0 0 0 1px rgba(var(--neon-rgb, 65, 255, 110), 0.45), 0 0 20px -6px rgba(var(--neon-rgb, 65, 255, 110), 0.85);
+  }
+
+  .ship-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .ship-card-head img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    flex: none;
+    filter: drop-shadow(0 0 6px rgba(var(--neon-rgb, 180, 180, 180), 0.5));
+  }
+  .ship-card-title {
+    min-width: 0;
+    flex: 1;
+  }
+  .ship-card-title h3 {
+    margin: 0 0 4px;
+    font: 700 0.9rem/1.15 var(--cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgb(var(--neon-rgb, 240, 232, 220));
+    text-shadow: 0 0 10px rgba(var(--neon-rgb, 240, 232, 220), 0.35);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ship-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.35);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font: 700 0.78rem var(--mono);
+    color: transparent;
+    flex: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .ship-card.selected .ship-check {
+    border-color: rgb(var(--neon-rgb, 65, 255, 110));
+    background: rgb(var(--neon-rgb, 65, 255, 110));
+    color: #0b0807;
+  }
+
+  .ship-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .ship-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.28);
+    font: 600 0.68rem var(--mono);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .ship-badge-tier {
+    border-color: rgba(255, 200, 80, 0.45);
+    color: #ffd38a;
+  }
+  .ship-badge-jail {
+    border-color: rgba(255, 80, 80, 0.45);
+    color: #ff9c9c;
+  }
+  .ship-badge-new {
+    border-color: rgba(65, 255, 110, 0.55);
+    color: #7dffb0;
+  }
+
+  .ship-prices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.24);
+  }
+  .ship-price {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ship-price span {
+    font: 600 0.64rem var(--cond);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ship-price b {
+    font: 700 0.82rem var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .ship-reqs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    font: 0.68rem var(--mono);
+    color: var(--muted);
+  }
+  .ship-reqs-label {
+    font-family: var(--cond);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-right: 2px;
+  }
+  .ship-req {
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(0, 0, 0, 0.25);
+    color: #d9c7ab;
+  }
+  .ship-req.met {
+    border-color: rgba(65, 255, 110, 0.45);
+    color: #8dffad;
+    background: rgba(65, 255, 110, 0.1);
+  }
+  .ship-empty {
+    grid-column: 1 / -1;
+    padding: 20px;
+    text-align: center;
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+    font: 0.82rem var(--mono);
+    color: var(--muted);
+  }
+</style>
+
+<script>
+(() => {
+  const API = "https://rob-run-tracker.benel14.workers.dev/shipments";
+  const CAT_ICON_BASE = "https://static.metaforge.app/rob-run/shipments/";
+  const ITEM_ICON_BASE = "https://static.metaforge.app/rob-run/items/";
+  const STORAGE_KEY = "hyped_shipments_plan";
+
+  const RARITY_MAP = { 2: "green", 4: "purple", 5: "gold", 6: "red" };
+  const TIER_MAP = { 1: "I", 2: "II", 3: "III" };
+
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const money = n => "$" + Number(n || 0).toLocaleString("en-US");
+  const safeHref = url => {
+    if (!url) return "";
+    try {
+      const u = new URL(url, location.href);
+      return (u.protocol === "https:" || u.protocol === "http:") ? u.href : "";
+    } catch {
+      return "";
+    }
+  };
+  const mapRarity = r => {
+    if (RARITY_MAP[r]) return RARITY_MAP[r];
+    const s = String(r ?? "").toLowerCase();
+    if (s === "green" || s === "purple" || s === "gold" || s === "red") return s;
+    return "";
+  };
+  const formatYears = y => `${y} ${y === 1 ? "yr" : "yrs"}`;
+  const romanTier = t => TIER_MAP[t] || (t ? String(t) : "—");
+
+  let toastTimer;
+  const showToast = (msg, ms = 1800) => {
+    const t = $("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  };
+
+  const legacyCopy = text => {
+    const prev = document.activeElement;
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    try { prev?.focus?.({ preventScroll: true }); } catch {}
+    return ok;
+  };
+
+  const copyText = async text => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    return legacyCopy(text);
+  };
+
+  const loadSavedIds = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return new Set();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed) : new Set();
+    } catch {
+      return new Set();
+    }
+  };
+
+  const saveIds = set => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+    } catch {}
+  };
+
+  const catTabs = $("shipCatTabs");
+  const searchEl = $("shipSearch");
+  const infoEl = $("shipInfo");
+  const metaEl = $("shipMeta");
+  const gridEl = $("shipGrid");
+  const cashEl = $("shipCash");
+  const countEl = $("shipCount");
+  const tierEl = $("shipTier");
+  const yearsEl = $("shipYears");
+  const resetBtn = $("shipReset");
+  const copyBtn = $("shipCopy");
+
+  if (!catTabs || !infoEl || !gridEl || !cashEl || !countEl || !tierEl || !yearsEl) return;
+
+  let categories = [];
+  let nodes = [];
+  let byId = new Map();
+  let dependents = new Map();
+  let selected = new Set();
+  let activeCat = "all";
+
+  const buildGraphs = () => {
+    byId = new Map(nodes.map(n => [n.id, n]));
+    dependents = new Map(nodes.map(n => [n.id, new Set()]));
+    for (const n of nodes) {
+      if (Array.isArray(n.unlocks)) {
+        for (const uid of n.unlocks) {
+          if (byId.has(uid)) dependents.get(n.id).add(uid);
+        }
+      }
+      if (Array.isArray(n.requires)) {
+        for (const rid of n.requires) {
+          if (byId.has(rid)) dependents.get(rid).add(n.id);
+        }
+      }
+    }
+  };
+
+  const unlockCascade = startId => {
+    const visited = new Set();
+    const stack = [startId];
+    while (stack.length) {
+      const id = stack.pop();
+      if (visited.has(id) || !byId.has(id)) continue;
+      visited.add(id);
+      selected.add(id);
+      const node = byId.get(id);
+      if (Array.isArray(node.requires)) {
+        for (const reqId of node.requires) {
+          if (!visited.has(reqId) && byId.has(reqId)) stack.push(reqId);
+        }
+      }
+    }
+  };
+
+  const lockCascade = startId => {
+    const visited = new Set();
+    const stack = [startId];
+    while (stack.length) {
+      const id = stack.pop();
+      if (visited.has(id) || !byId.has(id)) continue;
+      visited.add(id);
+      selected.delete(id);
+      const deps = dependents.get(id);
+      if (deps) {
+        for (const depId of deps) {
+          if (!visited.has(depId)) stack.push(depId);
+        }
+      }
+    }
+  };
+
+  const getSummary = () => {
+    let cash = 0;
+    let maxTier = 0;
+    let years = 0;
+    const picked = [];
+    for (const n of nodes) {
+      if (!selected.has(n.id)) continue;
+      picked.push(n);
+      cash += Number(n.cost || 0);
+      years += Number(n.years || 0);
+      const t = Number(n.tier || 0);
+      if (t > maxTier) maxTier = t;
+    }
+    return { picked, cash, maxTier, years };
+  };
+
+  const updateSummary = () => {
+    const { cash, maxTier, years } = getSummary();
+    cashEl.textContent = money(cash);
+    countEl.textContent = `${selected.size} / ${nodes.length}`;
+    tierEl.textContent = maxTier > 0 ? romanTier(maxTier) : "—";
+    yearsEl.textContent = formatYears(years);
+  };
+
+  const renderTabs = () => {
+    catTabs.textContent = "";
+    const allBtn = el("button", "pill", `All (${nodes.length})`);
+    allBtn.type = "button";
+    allBtn.dataset.cat = "all";
+    allBtn.addEventListener("click", () => {
+      activeCat = "all";
+      render();
+    });
+    catTabs.append(allBtn);
+
+    for (const cat of categories) {
+      const count = nodes.filter(n => n.category === cat.id).length;
+      const btn = el("button", "pill");
+      btn.type = "button";
+      btn.dataset.cat = String(cat.id);
+      if (cat.art) {
+        const iconUrl = safeHref(CAT_ICON_BASE + encodeURIComponent(cat.art) + ".webp");
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          btn.append(img);
+        }
+      }
+      btn.append(document.createTextNode(`${cat.label} (${count})`));
+      btn.addEventListener("click", () => {
+        activeCat = String(cat.id);
+        render();
+      });
+      catTabs.append(btn);
+    }
+  };
+
+  const render = () => {
+    updateSummary();
+
+    for (const btn of catTabs.querySelectorAll(".pill")) {
+      const active = btn.dataset.cat === activeCat;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const filtered = nodes.filter(n => {
+      if (activeCat !== "all" && String(n.category) !== activeCat) return false;
+      if (!q) return true;
+      const reqNames = Array.isArray(n.requires)
+        ? n.requires.map(rid => byId.get(rid)?.name || rid).join(" ")
+        : "";
+      const catLabel = categories.find(c => c.id === n.category)?.label || "";
+      const rName = mapRarity(n.rarity);
+      const tName = n.tier ? `tier ${romanTier(n.tier)}` : "";
+      const hay = [n.name, catLabel, rName, tName, reqNames].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    infoEl.textContent = `Showing ${filtered.length} of ${nodes.length} shipments · click a card to unlock or lock its branch`;
+    gridEl.textContent = "";
+
+    if (!filtered.length) {
+      gridEl.append(el("div", "ship-empty", "No shipments match your active filter."));
+      return;
+    }
+
+    for (const n of filtered) {
+      const isSelected = selected.has(n.id);
+      const card = el("button", isSelected ? "ship-card selected" : "ship-card");
+      card.type = "button";
+      card.setAttribute("aria-pressed", String(isSelected));
+      const rarity = mapRarity(n.rarity);
+      if (rarity) card.dataset.rarity = rarity;
+
+      card.addEventListener("click", () => {
+        if (selected.has(n.id)) {
+          lockCascade(n.id);
+        } else {
+          unlockCascade(n.id);
+        }
+        saveIds(selected);
+        render();
+      });
+
+      const head = el("div", "ship-card-head");
+      if (n.item) {
+        const iconUrl = safeHref(ITEM_ICON_BASE + encodeURIComponent(n.item) + ".webp");
+        if (iconUrl) {
+          const img = el("img");
+          img.src = iconUrl;
+          img.alt = n.name || "";
+          img.loading = "lazy";
+          head.append(img);
+        }
+      }
+
+      const titleWrap = el("div", "ship-card-title");
+      titleWrap.append(el("h3", "", n.name || n.id));
+      const badges = el("div", "ship-badges");
+      if (n.tier) {
+        badges.append(el("span", "ship-badge ship-badge-tier", `Tier ${romanTier(n.tier)}`));
+      }
+      if (Number(n.years) > 0) {
+        badges.append(el("span", "ship-badge ship-badge-jail", `+${formatYears(Number(n.years))}`));
+      }
+      if (n.isNew) {
+        badges.append(el("span", "ship-badge ship-badge-new", "NEW"));
+      }
+      titleWrap.append(badges);
+
+      const check = el("span", "ship-check", "✓");
+      check.setAttribute("aria-hidden", "true");
+      head.append(titleWrap, check);
+      card.append(head);
+
+      const prices = el("div", "ship-prices");
+      const researchBox = el("div", "ship-price");
+      researchBox.append(el("span", "", "Research Cost"));
+      researchBox.append(el("b", "", Number(n.cost) > 0 ? money(n.cost) : "Free"));
+      const buyBox = el("div", "ship-price");
+      buyBox.append(el("span", "", "Purchase Price"));
+      buyBox.append(el("b", "", Number(n.buy) > 0 ? money(n.buy) : "—"));
+      prices.append(researchBox, buyBox);
+      card.append(prices);
+
+      if (Array.isArray(n.requires) && n.requires.length) {
+        const reqWrap = el("div", "ship-reqs");
+        reqWrap.append(el("span", "ship-reqs-label", "Requires:"));
+        for (const reqId of n.requires) {
+          const reqNode = byId.get(reqId);
+          const tag = el("span", selected.has(reqId) ? "ship-req met" : "ship-req", reqNode ? reqNode.name : String(reqId));
+          reqWrap.append(tag);
+        }
+        card.append(reqWrap);
+      }
+
+      gridEl.append(card);
+    }
+  };
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      selected.clear();
+      saveIds(selected);
+      render();
+      showToast("Shipments plan reset");
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async e => {
+      e.stopPropagation();
+      const { picked, cash, maxTier, years } = getSummary();
+      if (!picked.length) {
+        showToast("Select at least one shipment first");
+        return;
+      }
+      const lines = [
+        "ROB RUN Shipments Plan",
+        `Shipments (${picked.length}/${nodes.length}): ${picked.map(n => n.name).join(", ")}`,
+        `Cash for Research: ${money(cash)}`,
+        `Settlement Tier: ${maxTier > 0 ? romanTier(maxTier) : "—"}`,
+        `Jail Time: ${formatYears(years)}`
+      ];
+      const ok = await copyText(lines.join("\n"));
+      showToast(ok ? `Copied plan (${picked.length} shipments)` : "Copy failed — select plan manually");
+    });
+  }
+
+  if (searchEl) {
+    searchEl.addEventListener("input", render);
+  }
+
+  fetch(API)
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then(data => {
+      if (!Array.isArray(data?.categories) || !Array.isArray(data?.nodes)) {
+        infoEl.textContent = "Shipments endpoint did not return { categories, nodes }. Add the /shipments route to your Worker.";
+        return;
+      }
+      categories = data.categories;
+      nodes = data.nodes;
+      buildGraphs();
+
+      const saved = loadSavedIds();
+      selected = new Set([...saved].filter(id => byId.has(id)));
+      saveIds(selected);
+
+      if (metaEl) {
+        metaEl.textContent = `${nodes.length} shipments · ${categories.length} categories · auto-saved`;
+      }
+      renderTabs();
+      render();
+    })
+    .catch(() => {
+      infoEl.textContent = "Failed to load shipments data.";
+    });
+})();
+</script>
+
     <footer>
       Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a><br>
       Fan-made tool. Not affiliated with or endorsed by Kefir or ROB RUN.
