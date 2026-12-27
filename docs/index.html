@@ -1083,6 +1083,499 @@
 })();
 </script>
 
+<section id="keySection">
+  <div class="sec-head">
+    <span class="sec-n">05</span>
+    <h2 class="sec-t">Key &amp; Breaching Guide</h2>
+    <span class="sec-line"></span>
+    <span class="sec-meta">19 keys &amp; ID cards · drill &amp; USB loadouts</span>
+  </div>
+
+  <div class="key-rules" role="note" aria-label="Breaching rules and tools">
+    <div class="key-rule">
+      <img src="https://static.metaforge.app/rob-run/items/mini_drill_1.webp" alt="Mini Drill" loading="lazy" />
+      <div>
+        <strong>1 Mini Drill = 1 Safe</strong>
+        <span>Mini Drill · $7,200</span>
+      </div>
+    </div>
+    <div class="key-rule key-rule-safe" data-rarity="green">
+      <span class="key-rule-dot" aria-hidden="true"></span>
+      <div>
+        <strong>Green Safe Keys</strong>
+        <span>Need 0 drills to open</span>
+      </div>
+    </div>
+    <div class="key-rule key-rule-vault" data-rarity="red">
+      <img src="https://static.metaforge.app/rob-run/items/vip_key_5.webp" alt="Bank ID Card" loading="lazy" />
+      <img src="https://static.metaforge.app/rob-run/items/drill_1.webp" alt="Big Drill" loading="lazy" />
+      <div>
+        <strong>Bank Vault Loadout</strong>
+        <span>Bank ID Card ($8,200) + 3 Mini Drills + Big Drill ($32,800)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="key-controls">
+    <div class="filter-group" id="keyRarityTabs" role="group" aria-label="Filter keys by rarity"></div>
+    <div class="filter-group" id="keyDistrictTabs" role="group" aria-label="Filter keys by district"></div>
+    <div class="search-box">
+      <input id="keySearch" type="text" placeholder="Search key, location, room, drill, or USB..." />
+    </div>
+  </div>
+
+  <p id="keyInfo" class="muted" style="font:0.8rem var(--mono);margin-bottom:14px">Loading keys...</p>
+  <div id="keyGrid" class="key-grid"></div>
+</section>
+
+<style>
+  [data-rarity="green"]  { --neon-rgb: 65, 255, 110; }
+  [data-rarity="purple"] { --neon-rgb: 190, 75, 255; }
+  [data-rarity="gold"]   { --neon-rgb: 255, 200, 50; }
+  [data-rarity="red"]    { --neon-rgb: 255, 64, 64; }
+
+  #keySection { margin-top: 42px; }
+
+  .key-rules {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent), var(--panel);
+  }
+  .key-rule {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.22);
+    min-width: 0;
+  }
+  .key-rule img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    flex: none;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+  }
+  .key-rule-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex: none;
+    margin: 0 6px;
+    background: rgb(var(--neon-rgb));
+    box-shadow: 0 0 10px rgba(var(--neon-rgb), 0.75);
+  }
+  .key-rule strong {
+    display: block;
+    font: 700 0.78rem var(--cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .key-rule[data-rarity] strong {
+    color: rgb(var(--neon-rgb));
+  }
+  .key-rule span {
+    display: block;
+    font: 0.72rem var(--mono);
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .key-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  #keyRarityTabs .pill.active,
+  #keyDistrictTabs .pill.active {
+    color: rgb(var(--neon-rgb, 255, 190, 90));
+    border-color: rgb(var(--neon-rgb, 255, 190, 90));
+    background: rgba(var(--neon-rgb, 255, 190, 90), 0.14);
+    box-shadow: 0 0 16px -4px rgba(var(--neon-rgb, 255, 190, 90), 0.85);
+    text-shadow: 0 0 10px rgba(var(--neon-rgb, 255, 190, 90), 0.5);
+  }
+  #keyRarityTabs .pill[data-rarity="all"].active {
+    --neon-rgb: 255, 190, 90;
+  }
+
+  .key-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    gap: 12px;
+  }
+  .key-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-top: 2px solid rgb(var(--neon-rgb));
+    background: linear-gradient(180deg, rgba(var(--neon-rgb), 0.14), transparent 56px), var(--panel);
+    box-shadow: 0 -4px 16px -6px rgba(var(--neon-rgb), 0.75);
+  }
+  .key-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .key-card-head img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    flex: none;
+    filter: drop-shadow(0 0 6px rgba(var(--neon-rgb), 0.55));
+  }
+  .key-card-title {
+    min-width: 0;
+    flex: 1;
+  }
+  .key-card-title h3 {
+    margin: 0 0 3px;
+    font: 700 0.92rem var(--cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgb(var(--neon-rgb));
+    text-shadow: 0 0 10px rgba(var(--neon-rgb), 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .key-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font: 0.72rem var(--mono);
+    color: var(--muted);
+  }
+  .key-value {
+    color: var(--text);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .key-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text);
+    opacity: 0.92;
+  }
+  .key-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .key-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    background: rgba(0, 0, 0, 0.28);
+    font: 600 0.7rem var(--mono);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .key-badge-drill {
+    border-color: rgba(255, 190, 90, 0.45);
+    color: #ffd38a;
+  }
+  .key-badge-big {
+    border-color: rgba(255, 64, 64, 0.55);
+    color: #ff9c9c;
+  }
+  .key-badge-zero {
+    border-color: rgba(65, 255, 110, 0.45);
+    color: #96ffb0;
+  }
+  .key-badge-usb {
+    border-color: rgba(110, 200, 255, 0.45);
+    color: #9ad8ff;
+  }
+  .key-badge-none {
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--muted);
+  }
+  .key-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .key-tier-tag {
+    font: 600 0.68rem var(--cond);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgb(var(--neon-rgb));
+  }
+  .key-empty {
+    grid-column: 1 / -1;
+    padding: 20px;
+    text-align: center;
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+    font: 0.82rem var(--mono);
+    color: var(--muted);
+  }
+</style>
+
+<script>
+(() => {
+  const ICON_BASE = "https://static.metaforge.app/rob-run/items/";
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const money = n => "$" + Number(n || 0).toLocaleString("en-US");
+
+  const KEYS = [
+    // Epic (purple) — 11 entries
+    { name: "Cottage No. 5", district: "Loraine Hills", area: "Loraine Hills", rarity: "purple", drills: 1, bigDrill: false, usb: 2, value: 2340, icon: "room_key_7.webp", desc: "Unlocks Cottage No. 5 backroom." },
+    { name: "Gas Station, left", district: "Downtown", area: "Downtown", rarity: "purple", drills: 1, bigDrill: false, usb: 1, value: 2700, icon: "room_key_5.webp", desc: "Unlocks left hidden room in Downtown Gas Station." },
+    { name: "Pharmacy", district: "Downtown", area: "Downtown", rarity: "purple", drills: 1, bigDrill: false, usb: 1, value: 2450, icon: "room_key_8.webp", desc: "Unlocks Downtown Pharmacy backroom." },
+    { name: "Pharmacy", district: "Sunny Beach", area: "Sunny Beach", rarity: "purple", drills: 1, bigDrill: false, usb: 1, value: 2570, icon: "room_key_9.webp", desc: "Unlocks Sunny Beach Pharmacy backroom." },
+    { name: "Convenience Store", district: "Downtown, north", area: "Downtown", rarity: "purple", drills: 1, bigDrill: false, usb: 1, value: 2350, icon: "room_key_10.webp", desc: "Unlocks Downtown Convenience Store backroom." },
+    { name: "Convenience Store", district: "Sunny Beach", area: "Sunny Beach", rarity: "purple", drills: 1, bigDrill: false, usb: 1, value: 2880, icon: "room_key_11.webp", desc: "Unlocks Sunny Beach Convenience Store backroom." },
+    { name: "Reef Hotel", district: "Sunny Beach", area: "Sunny Beach", rarity: "purple", drills: 2, bigDrill: false, usb: 1, value: 2370, icon: "room_key_12.webp", desc: "Unlocks Reef Hotel locked room." },
+    { name: "Gun Shop West", district: "Sunny Beach", area: "Sunny Beach", rarity: "purple", drills: 2, bigDrill: false, usb: 1, value: 2250, icon: "room_key_1.webp", desc: "Unlocks Sunny Beach Gun Shop backroom." },
+    { name: "Gun Shop East", district: "Downtown", area: "Downtown", rarity: "purple", drills: 2, bigDrill: false, usb: 1, value: 2650, icon: "room_key_3.webp", desc: "Unlocks Downtown Gun Shop backroom." },
+    { name: "Equipment Store W", district: "Sunny Beach", area: "Sunny Beach", rarity: "purple", drills: 2, bigDrill: false, usb: 1, value: 2100, icon: "room_key_2.webp", desc: "Unlocks Sunny Beach Equipment Store room." },
+    { name: "Equipment Store E", district: "Downtown", area: "Downtown", rarity: "purple", drills: 2, bigDrill: false, usb: 1, value: 2250, icon: "room_key_4.webp", desc: "Unlocks Downtown Equipment Store room." },
+    // Legendary (gold) — 6 entries
+    { name: "Gas Station, right", district: "Downtown", area: "Downtown", rarity: "gold", drills: 2, bigDrill: false, usb: 1, value: 5820, icon: "room_key_6.webp", desc: "Unlocks right hidden room in Downtown Gas Station." },
+    { name: "Strip Club VIP", district: "Sunny Beach", area: "Sunny Beach", rarity: "gold", drills: 2, bigDrill: false, usb: 2, value: 2570, icon: "room_key_13.webp", desc: "Unlocks Strip Club VIP room." },
+    { name: "Grand Hotel", district: "Sunny Beach", area: "Sunny Beach", rarity: "gold", drills: 2, bigDrill: false, usb: 2, value: 5620, icon: "vip_key_1.webp", desc: "Unlocks Grand Hotel secret warehouse." },
+    { name: "Cottage No. 3", district: "Loraine Hills", area: "Loraine Hills", rarity: "gold", drills: 2, bigDrill: false, usb: 1, value: 5100, icon: "vip_key_3.webp", desc: "Unlocks Cottage No. 3 locked room." },
+    { name: "Art Gallery", district: "Parkside", area: "Parkside", rarity: "gold", drills: 2, bigDrill: false, usb: 2, value: 4320, icon: "vip_key_6.webp", desc: "Unlocks Art Gallery vault." },
+    { name: "Police Station", district: "Parkside", area: "Parkside", rarity: "gold", drills: 3, bigDrill: false, usb: 2, value: 4620, icon: "vip_key_2.webp", desc: "Unlocks Police Station locked room." },
+    // Exotic & Special (red) — 2 entries
+    { name: "Bank ID Card", district: "Downtown", area: "Downtown", rarity: "red", drills: 3, bigDrill: true, usb: 0, value: 8200, icon: "vip_key_5.webp", desc: "Opens Bank gold vault (3 Mini Drills + Big Drill)." },
+    { name: "Police Armory ID Card", district: "Parkside", area: "Parkside", rarity: "red", drills: 0, bigDrill: false, usb: 0, value: 7200, icon: "vip_key_4.webp", desc: "Opens Police Station armory." }
+  ];
+
+  const RARITY_LABEL = {
+    purple: "Epic · Purple",
+    gold: "Legendary · Gold",
+    red: "Exotic · ID Card"
+  };
+
+  const countByRarity = r => KEYS.filter(k => k.rarity === r).length;
+  const RARITY_FILTERS = [
+    { key: "all", label: `All (${KEYS.length})` },
+    { key: "purple", label: `Epic · Purple (${countByRarity("purple")})` },
+    { key: "gold", label: `Legendary · Gold (${countByRarity("gold")})` },
+    { key: "red", label: `Exotic & Special (${countByRarity("red")})` }
+  ];
+  const DISTRICT_FILTERS = [
+    { key: "all", label: "All Areas" },
+    { key: "Downtown", label: "Downtown" },
+    { key: "Sunny Beach", label: "Sunny Beach" },
+    { key: "Loraine Hills", label: "Loraine Hills" },
+    { key: "Parkside", label: "Parkside" }
+  ];
+
+  let toastTimer;
+  const showToast = (msg, ms = 1800) => {
+    const t = $("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  };
+
+  const legacyCopy = text => {
+    const prev = document.activeElement;
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    try { prev?.focus?.({ preventScroll: true }); } catch {}
+    return ok;
+  };
+
+  const copyText = async text => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    return legacyCopy(text);
+  };
+
+  const formatDrillText = k => {
+    const mini = `${k.drills} Mini ${k.drills === 1 ? "Drill" : "Drills"}`;
+    return k.bigDrill ? `${mini} + Big Drill` : mini;
+  };
+
+  const formatLoadout = k => {
+    const parts = [formatDrillText(k)];
+    if (k.usb > 0) parts.push(`USB ${k.usb}`);
+    return `${k.name} (${k.district}) — ${parts.join(" + ")}`;
+  };
+
+  const rarityTabs = $("keyRarityTabs");
+  const districtTabs = $("keyDistrictTabs");
+  const searchEl = $("keySearch");
+  const infoEl = $("keyInfo");
+  const gridEl = $("keyGrid");
+
+  if (!rarityTabs || !districtTabs || !infoEl || !gridEl) return;
+
+  let activeRarity = "all";
+  let activeDistrict = "all";
+
+  const render = () => {
+    for (const b of rarityTabs.querySelectorAll(".pill")) {
+      const on = b.dataset.rarity === activeRarity;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    for (const b of districtTabs.querySelectorAll(".pill")) {
+      const on = b.dataset.district === activeDistrict;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+
+    const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+    const filtered = KEYS.filter(k => {
+      if (activeRarity !== "all" && k.rarity !== activeRarity) return false;
+      if (activeDistrict !== "all" && k.area !== activeDistrict) return false;
+      if (!q) return true;
+      const hay = [
+        k.name,
+        k.district,
+        k.rarity,
+        RARITY_LABEL[k.rarity],
+        k.desc,
+        formatDrillText(k),
+        k.usb > 0 ? `usb ${k.usb}` : "no usb",
+        money(k.value)
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    infoEl.textContent = `Showing ${filtered.length} of ${KEYS.length} keys & ID cards`;
+    gridEl.textContent = "";
+
+    if (!filtered.length) {
+      gridEl.append(el("div", "key-empty", "No keys match your active filters."));
+      return;
+    }
+
+    for (const k of filtered) {
+      const card = el("article", "key-card");
+      card.dataset.rarity = k.rarity;
+
+      const head = el("div", "key-card-head");
+      const img = el("img");
+      img.src = ICON_BASE + k.icon;
+      img.alt = k.name;
+      img.loading = "lazy";
+
+      const titleWrap = el("div", "key-card-title");
+      titleWrap.append(el("h3", "", k.name));
+      const meta = el("div", "key-card-meta");
+      meta.append(el("span", "", k.district));
+      meta.append(el("span", "key-value", money(k.value)));
+      titleWrap.append(meta);
+
+      head.append(img, titleWrap);
+      card.append(head);
+
+      card.append(el("p", "key-desc", k.desc));
+
+      const badges = el("div", "key-badges");
+      badges.append(
+        el(
+          "span",
+          k.drills === 0 ? "key-badge key-badge-zero" : "key-badge key-badge-drill",
+          `${k.drills} Mini ${k.drills === 1 ? "Drill" : "Drills"}`
+        )
+      );
+      if (k.bigDrill) {
+        badges.append(el("span", "key-badge key-badge-big", "+ Big Drill"));
+      }
+      if (k.usb > 0) {
+        badges.append(el("span", "key-badge key-badge-usb", `USB ${k.usb}`));
+      } else {
+        badges.append(el("span", "key-badge key-badge-none", "No USB"));
+      }
+      card.append(badges);
+
+      const foot = el("div", "key-card-foot");
+      foot.append(el("span", "key-tier-tag", RARITY_LABEL[k.rarity] || k.rarity));
+      const copyBtn = el("button", "copy-id", "Copy Loadout");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        const loadout = formatLoadout(k);
+        const ok = await copyText(loadout);
+        showToast(ok ? `Copied: ${loadout}` : "Copy failed — select loadout manually");
+      });
+      foot.append(copyBtn);
+      card.append(foot);
+
+      gridEl.append(card);
+    }
+  };
+
+  for (const r of RARITY_FILTERS) {
+    const btn = el("button", "pill", r.label);
+    btn.type = "button";
+    btn.dataset.rarity = r.key;
+    btn.addEventListener("click", () => {
+      activeRarity = r.key;
+      render();
+    });
+    rarityTabs.append(btn);
+  }
+
+  for (const d of DISTRICT_FILTERS) {
+    const btn = el("button", "pill", d.label);
+    btn.type = "button";
+    btn.dataset.district = d.key;
+    btn.addEventListener("click", () => {
+      activeDistrict = d.key;
+      render();
+    });
+    districtTabs.append(btn);
+  }
+
+  if (searchEl) {
+    searchEl.addEventListener("input", render);
+  }
+
+  render();
+})();
+</script>
+
     <footer>
       Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a><br>
       Fan-made tool. Not affiliated with or endorsed by Kefir or ROB RUN.
