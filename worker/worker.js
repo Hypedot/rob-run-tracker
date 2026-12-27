@@ -32,7 +32,9 @@ const DROP_HISTORY_SECONDS = 7 * 86400; // learn from the last 7 days
 const DROP_HISTORY_MAX = 800; // per mode, keeps the KV value small
 const DROP_BURST_SECONDS = 30; // servers opening within 30s of each other = one "drop"
 const DROP_GAP_MAX = DROP_MAX_ETA_SECONDS; // gaps longer than 4h (night / maintenance) are not learned from
-const DROP_RECENT_GAPS = 15; // ETA is based on the last 15 gaps, so it adapts to time of day
+const WAVE_WINDOW_SECONDS = 300; // drops within +/-5 min of 17:00 London are the scheduled wave, not organic
+const RECENCY_DECAY_SECONDS = 3 * 86400; // newer gaps weigh more: exp(-age / 3 days)
+const CAL_HISTORY_MAX = 25; // scored forecasts kept per mode
 const SEEN_TTL_SECONDS = 6 * 3600; // how long a server stays "already alerted"
 const OCC_MAP = { 0: "🟢 Empty", 1: "🟡 Low / Medium", 2: "🔴 High" };
 const OCC_LABEL = { 0: "empty", 1: "low_medium", 2: "high" };
@@ -113,24 +115,61 @@ const adminAlertCost = env => (env.ADMIN_WEBHOOK ? 1 : 0);
 // =====================================================================
 // DROP RADAR: learns from every real server drop and predicts the next one per mode
 // =====================================================================
+// 17:00 London per UTC day, cached so hundreds of history entries don't each cost an Intl call (Free-tier CPU)
+const waveByDay = new Map();
+function isNearLondon1700(tsSec) {
+  const day = Math.floor(tsSec / 86400);
+  let wave = waveByDay.get(day);
+  if (wave === undefined) {
+    // clock changes happen at 01:00 UTC, so the offset at 16:00 UTC is the one in force at 17:00 London
+    wave = day * 86400 + 17 * 3600 - londonOffsetSec(day * 86400 + 16 * 3600);
+    if (waveByDay.size > 32) waveByDay.clear();
+    waveByDay.set(day, wave);
+  }
+  return Math.abs(tsSec - wave) <= WAVE_WINDOW_SECONDS;
+}
+// Score the stored forecast against a new drop, then clear it so computeRadar stores the next one
+function scoreForecast(meta, endpointKey, ts, isWave) {
+  const cal = meta.radar_cal?.[endpointKey];
+  const a = cal?.active;
+  if (!a || ts <= a.last_drop + DROP_BURST_SECONDS) return;
+  // wave drops and night / maintenance gaps reset the forecast without being scored
+  if (!isWave && ts - a.last_drop <= DROP_GAP_MAX) {
+    cal.history.push({ hit: ts >= a.lo - 60 && ts <= a.hi + 60, err: Math.abs(ts - a.eta) });
+    if (cal.history.length > CAL_HISTORY_MAX) cal.history.splice(0, cal.history.length - CAL_HISTORY_MAX);
+  }
+  cal.active = null;
+}
 function recordDrop(meta, endpointKey, ts) {
-  if (!meta.drops) meta.drops = {};
-  const list = meta.drops[endpointKey] || (meta.drops[endpointKey] = []);
-  if (list.includes(ts)) return false;
+  const isWave = isNearLondon1700(ts);
+  const store = isWave ? (meta.wave_drops || (meta.wave_drops = {})) : (meta.drops || (meta.drops = {}));
+  const list = store[endpointKey] || (store[endpointKey] = []);
+  if (list.includes(ts) || meta.drops?.[endpointKey]?.includes(ts)) return false;
   list.push(ts);
   list.sort((a, b) => a - b);
   if (list.length > DROP_HISTORY_MAX) list.splice(0, list.length - DROP_HISTORY_MAX);
+  if (!meta.drops) meta.drops = {}; // /nextdrop checks for this object
+  scoreForecast(meta, endpointKey, ts, isWave);
   return true;
 }
 function pruneDrops(meta, now) {
-  for (const k of Object.keys(meta.drops || {})) {
-    meta.drops[k] = meta.drops[k].filter(t => now - t <= DROP_HISTORY_SECONDS);
+  for (const store of [meta.drops, meta.wave_drops]) {
+    for (const k of Object.keys(store || {})) {
+      store[k] = store[k].filter(t => now - t <= DROP_HISTORY_SECONDS);
+    }
   }
 }
-function median(arr) {
-  const s = [...arr].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+// Value at quantile q of [{ val, w }, ...]
+function weightedQuantile(weightedItems, q) {
+  if (!weightedItems.length) return null;
+  const sorted = [...weightedItems].sort((a, b) => a.val - b.val);
+  const target = q * sorted.reduce((sum, i) => sum + i.w, 0);
+  let acc = 0;
+  for (const i of sorted) {
+    acc += i.w;
+    if (acc >= target) return i.val;
+  }
+  return sorted[sorted.length - 1].val;
 }
 // Clamp a forecast so that eta and hi never go further than anchorSec + 4h (keeps lo <= eta <= hi).
 function capForecast(etaSec, loSec, hiSec, anchorSec) {
@@ -185,57 +224,108 @@ function getNextLondon1700(nowSec) {
   }
   return ts;
 }
-function computeRadar(meta, now, hotLabels = []) {
+// merge bursts: several servers opening together count as one drop
+function mergeBursts(list) {
+  const out = [];
+  for (const t of list) {
+    if (!out.length || t - out[out.length - 1] > DROP_BURST_SECONDS) out.push(t);
+  }
+  return out;
+}
+function computeRadar(meta, now, hotLabels = [], endpoints = null) {
   const out = {};
   const dailyTs = getNextLondon1700(now);
+  const nowHour = Math.floor(now / 3600) % 24;
+  if (!meta.radar_cal) meta.radar_cal = {};
   for (const [label, info] of Object.entries(ENDPOINTS)) {
-    const raw = (meta.drops?.[info.key] || []).filter(t => now - t <= DROP_HISTORY_SECONDS);
-    // merge bursts: several servers opening together count as one drop
-    const drops = [];
-    for (const t of raw) {
-      if (!drops.length || t - drops[drops.length - 1] > DROP_BURST_SECONDS) drops.push(t);
-    }
-    const gaps = [];
-    for (let i = 1; i < drops.length; i++) {
-      const g = drops[i] - drops[i - 1];
-      if (g <= DROP_GAP_MAX) gaps.push(g);
-    }
-    const recent = gaps.slice(-DROP_RECENT_GAPS);
+    const recentOnly = list => (list || []).filter(t => now - t <= DROP_HISTORY_SECONDS);
+    const stored = recentOnly(meta.drops?.[info.key]);
+    // history saved before this version may still contain wave drops, so filter here too
+    const organic = mergeBursts(stored.filter(t => !isNearLondon1700(t)));
+    const drops = mergeBursts([...stored, ...recentOnly(meta.wave_drops?.[info.key])].sort((a, b) => a - b));
     const last = drops.length ? drops[drops.length - 1] : null;
-    const gap = recent.length ? Math.round(median(recent)) : null;
-    let eta = last && gap ? last + gap : null;
-    // Cap the learned prediction at 4h from now (an overdue ETA in the past is left untouched)
-    if (eta !== null) eta = capForecast(eta, eta, eta, now).eta;
+
+    const gaps = [];
+    let nearby = 0; // gaps from a similar time of day, used for confidence
+    for (let i = 1; i < organic.length; i++) {
+      const t = organic[i], val = t - organic[i - 1];
+      if (val > DROP_GAP_MAX) continue;
+      const d = Math.abs((Math.floor(t / 3600) % 24) - nowHour);
+      const dh = Math.min(d, 24 - d);
+      if (dh <= 2) nearby++;
+      gaps.push({ val, w: (dh <= 2 ? 3 : dh <= 4 ? 1.5 : 0.5) * Math.exp(-(now - t) / RECENCY_DECAY_SECONDS) });
+    }
+    const enough = gaps.length >= 2 && last !== null;
+    gaps.sort((a, b) => a.val - b.val); // sort once: the three quantile calls then re-sort in linear time
+    let q25 = enough ? weightedQuantile(gaps, 0.25) : null;
+    let gap = enough ? weightedQuantile(gaps, 0.5) : null;
+    let q75 = enough ? weightedQuantile(gaps, 0.75) : null;
+
+    // live occupancy pressure from the 5 newest servers
+    const five = newestFive(endpoints?.[info.key]?.servers);
+    if (enough && five.length) {
+      const empty = five.filter(s => s.occupancy === 0).length;
+      const high = five.filter(s => s.occupancy === 2).length;
+      const factor = empty >= 2 ? 1.25 : empty === 0 && high === 4 ? 0.8 : 1;
+      q25 *= factor; gap *= factor; q75 *= factor;
+    }
+
+    let eta = null, lo = null, hi = null;
+    const cal = meta.radar_cal[info.key] || (meta.radar_cal[info.key] = { active: null, history: [] });
+    if (enough) {
+      ({ eta, lo, hi } = capForecast(Math.round(last + gap), Math.round(last + q25), Math.round(last + q75), now));
+      // freeze the first forecast after each drop; the next organic drop scores it
+      if (!cal.active || last > cal.active.last_drop + DROP_BURST_SECONDS) cal.active = { eta, lo, hi, last_drop: last };
+    }
+
+    let status;
+    if (hotLabels.includes(label)) {
+      status = "imminent";
+      eta = Math.max(now, Math.min(eta || now + 300, now + 420));
+      lo = now;
+      hi = now + 600;
+    } else if (!enough) status = "learning";
+    else if (now <= hi) status = "on_track";
+    else if (now - hi <= Math.max(gap, 900)) status = "overdue"; // same grace as the website
+    else status = "quiet";
+
+    // DAILY WAVE: wins when there is no organic forecast, or the forecast would land after it
+    const isScheduled = eta === null || eta > dailyTs;
+    if (isScheduled) {
+      eta = dailyTs;
+      lo = dailyTs - WAVE_WINDOW_SECONDS;
+      hi = dailyTs + WAVE_WINDOW_SECONDS;
+      if (status !== "imminent") status = "scheduled";
+    }
+
     // 24 buckets (UTC hour) of drops over the history -> "busiest hours" chart
     const hourly = new Array(24).fill(0);
-    for (const t of drops) hourly[new Date(t * 1000).getUTCHours()]++;
+    for (const t of drops) hourly[Math.floor(t / 3600) % 24]++;
     const days = drops.length ? Math.max(1, (now - drops[0]) / 86400) : 1;
-    let status;
-    if (recent.length < 2) status = "learning"; // 2 gaps (3 drops) are enough to start predicting
-    else if (hotLabels.includes(label)) status = "imminent"; // capacity signal + history agree
-    else if (now <= eta) status = "on_track";
-    else if (now - eta <= Math.max(2 * gap, 900)) status = "overdue";
-    else status = "quiet";
-    // DAILY WAVE: the fixed 17:00 London drop wins whenever there is no prediction,
-    // or the learned cycle would land after it. (It is a fixed schedule, so it is not subject to the 4h cap.)
-    let isScheduled = false;
-    if (eta === null || eta > dailyTs) {
-      eta = dailyTs;
-      isScheduled = true;
-      if (status === "learning" || status === "quiet") status = "scheduled";
-    }
+    const n = cal.history.length;
+
     out[info.key] = {
       label,
       status,
+      source: isScheduled ? "wave" : "stat",
       is_scheduled_drop: isScheduled,
-      confidence: recent.length >= 10 ? "high" : recent.length >= 5 ? "medium" : "low",
-      samples: recent.length,
+      confidence: nearby >= 10 ? "high" : nearby >= 5 ? "medium" : "low",
+      samples: gaps.length,
       last_drop: last,
-      typical_gap: gap,
+      typical_gap: gap === null ? null : Math.round(gap),
       next_eta: eta,
+      raw_eta: eta,
+      raw_lo: lo,
+      raw_hi: hi,
+      wave_eta: dailyTs,
       drops_1h: drops.filter(t => now - t <= 3600).length,
       drops_24h: drops.filter(t => now - t <= 86400).length,
       hourly_avg: hourly.map(c => Math.round((c / days) * 10) / 10), // avg drops per UTC hour per day
+      calibration: {
+        n,
+        hits: cal.history.filter(h => h.hit).length,
+        mae: n ? Math.round(cal.history.reduce((sum, h) => sum + h.err, 0) / n) : null,
+      },
     };
   }
   return out;
@@ -244,8 +334,7 @@ function fmtGap(sec) {
   if (!sec) return "?";
   return sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`;
 }
-function radarLine(r) {
-  if (!r) return "—";
+function radarStatusText(r) {
   const conf = { high: "🟢", medium: "🟡", low: "🟠" }[r.confidence] || "";
   if (r.status === "scheduled" || (r.is_scheduled_drop === true && r.status !== "imminent")) {
     return `📅 **Scheduled Wave** — **<t:${r.next_eta}:R>** (<t:${r.next_eta}:t> · 17:00 London)`;
@@ -257,6 +346,16 @@ function radarLine(r) {
     case "overdue": return `⚠️ **Overdue** (due <t:${r.next_eta}:R>) — any moment ${conf}`;
     default: return `💤 Quiet — last drop <t:${r.last_drop}:R>`;
   }
+}
+function radarLine(r) {
+  if (!r) return "—";
+  const extra = [];
+  if (r.source === "stat" && (r.status === "on_track" || r.status === "imminent") && r.raw_lo && r.raw_hi) {
+    extra.push(`🪟 <t:${r.raw_lo}:t>–<t:${r.raw_hi}:t>`);
+  }
+  const c = r.calibration;
+  if (c && c.n >= 5) extra.push(`🎯 ${c.hits}/${c.n} hits · ±${Math.round(c.mae / 60)}m`);
+  return radarStatusText(r) + (extra.length ? `\n${extra.join(" · ")}` : "");
 }
 function busiestHoursText(r) {
   if (!r?.hourly_avg?.some(v => v > 0)) return null;
@@ -553,7 +652,8 @@ async function updateStatusBoard(env, meta, okCount, maintInfo, counts, nowTs, r
 // The 5 newest servers by start time (the API's own order is not by age).
 // Used by both the drop predictor and /testdrop so they always agree.
 function newestFive(servers) {
-  return [...(servers || [])].sort((a, b) => (b.startTs || 0) - (a.startTs || 0)).slice(0, 5);
+  const age = s => s.startTs || s.wipe_ts || 0; // raw API has startTs; the stored payload has wipe_ts
+  return [...(servers || [])].sort((a, b) => age(b) - age(a)).slice(0, 5);
 }
 // Cache-busted MetaForge fetch: unique ?t= on every call + no-cache headers + no-store,
 // so no edge cache can serve a stale list during the polling loop.
@@ -748,7 +848,7 @@ async function runScanInner(env, budget, scanIdx) {
   }
   // DROP RADAR: prune old history, compute predictions
   pruneDrops(meta, now);
-  const radar = computeRadar(meta, now, dropWatchActive);
+  const radar = computeRadar(meta, now, dropWatchActive, endpointsOut);
   // DAILY WAVE ALERT: one heads-up per London day, sent between 16:50:00 and 16:54:59 London time.
   // Without budget the day is NOT claimed, so the next scan inside the window retries.
   {
@@ -1617,7 +1717,7 @@ export default {
           return Response.json({
             type: 4,
             data: {
-              embeds: [buildRadarEmbed(computeRadar(meta, nowTs, hot), nowTs)],
+              embeds: [buildRadarEmbed(computeRadar(meta, nowTs, hot, meta.status?.endpoints), nowTs)],
               components: [{ type: 1, components: [{ type: 2, style: 5, label: "Open Live Tracker", url: "https://hyped-rob-run-tracker.pages.dev/" }] }],
             },
           });
