@@ -56,10 +56,7 @@
                 class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 whitespace-nowrap">
           + Drop Clip
         </button>
-        <button id="discordAuthBtn" type="button"
-                class="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#5865F2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4752C4] whitespace-nowrap">
-          Login with Discord
-        </button>
+        <div id="authSlot" class="flex items-center gap-2 shrink-0"></div>
       </div>
     </div>
 
@@ -234,7 +231,7 @@
             <option value="Veterans">Veterans</option><option value="First-Timers">First-Timers</option><option value="Standard">Standard</option>
           </select>
           <input id="clipStateInput" type="text" value="State 014" class="rounded-lg border border-[#232B3A] bg-[#0B0E14] px-2.5 py-2 font-mono text-xs text-white" />
-          <input id="clipHandleInput" type="text" placeholder="@your_handle" class="rounded-lg border border-[#232B3A] bg-[#0B0E14] px-2.5 py-2 font-mono text-xs text-white placeholder:text-slate-500" />
+          <input id="clipHandleInput" type="text" readonly title="Locked to your verified Discord username" placeholder="@verified_discord" class="rounded-lg border border-emerald-500/30 bg-[#0B0E14]/70 px-2.5 py-2 font-mono text-xs text-emerald-300 placeholder:text-slate-500 cursor-not-allowed" />
         </div>
 
         <div class="rounded-xl border border-[#5865F2]/30 bg-[#5865F2]/[0.06] p-4 space-y-2.5">
@@ -260,38 +257,13 @@
     </div>
   </div>
 
-  <!-- Discord Handle Modal -->
-  <div id="discordModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-    <div class="w-full max-w-md overflow-hidden rounded-2xl border border-[#232B3A] bg-[#11161F] shadow-2xl">
-      <div class="flex items-center justify-between border-b border-[#232B3A] px-6 py-4">
-        <h2 class="font-display text-lg font-bold text-white">Connect Discord Handle</h2>
-        <button id="closeDiscordModal" type="button" class="h-8 w-8 rounded-lg text-slate-400 hover:bg-white/10 hover:text-white">✕</button>
-      </div>
-      <form id="discordForm" class="space-y-4 p-6">
-        <p class="text-xs text-slate-400">Saved locally so your clip uploads default to your Discord handle and region.</p>
-        <input id="discordHandleField" type="text" required placeholder="vex_heist"
-               class="w-full rounded-lg border border-[#232B3A] bg-[#0B0E14] px-3 py-2 font-mono text-sm text-white placeholder:text-slate-600 focus:border-[#5865F2] focus:outline-none" />
-        <select id="discordRegionField" class="w-full rounded-lg border border-[#232B3A] bg-[#0B0E14] px-3 py-2 font-mono text-xs text-white">
-          <option value="EU">EU</option><option value="NA">NA</option><option value="APAC">APAC</option>
-        </select>
-        <div class="flex items-center justify-between border-t border-[#232B3A] pt-4">
-          <button id="disconnectDiscordBtn" type="button" class="hidden text-xs font-medium text-rose-400 hover:text-rose-300">Disconnect</button>
-          <div class="ml-auto flex gap-2">
-            <button id="cancelDiscordBtn" type="button" class="rounded-lg border border-[#232B3A] px-3.5 py-2 text-xs text-slate-300">Cancel</button>
-            <button type="submit" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Save Handle</button>
-          </div>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- Toast -->
   <div id="toast" class="hidden fixed right-5 bottom-5 z-50 rounded-lg border border-emerald-500/50 bg-[#0F1E1A]/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-xl"></div>
 
   <script>
-    // --- Supabase Setup (replace with your real project URL & anon key) ---
-    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    // --- Supabase Setup ---
+    const SUPABASE_URL = 'https://tleofeyinfkwdlcfwhtx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_U66zt7rDIpTYrnWuFZN7LA_KIt1ZyO_';
     const isSupabaseConfigured = Boolean(
       window.supabase &&
       SUPABASE_URL &&
@@ -370,7 +342,7 @@
       userClips: JSON.parse(localStorage.getItem('hd_clips') || '[]').map(c => ({ ...c, videoUrl: undefined })),
       upvotes: JSON.parse(localStorage.getItem('hd_up') || '{}'),
       fires: JSON.parse(localStorage.getItem('hd_fire') || '{}'),
-      discordUser: JSON.parse(localStorage.getItem('hd_user') || 'null'),
+      session: null,
       webhookUrl: localStorage.getItem('hd_webhook') || '',
       activeFilter: 'All Clips',
       activeRegion: 'All',
@@ -444,6 +416,7 @@
         fireCount: Number(row.fire_count) || 0,
         createdAt: formatRelativeTime(row.created_at),
         timestampMs: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+        userId: row.user_id || null,
         videoUrl: row.video_url || '',
         downloadFilename: slugify(row.title || 'clip'),
         isUserSubmitted: true,
@@ -473,12 +446,130 @@
       return false;
     }
 
+    function safeAvatarUrl(u) {
+      try {
+        const p = new URL(String(u || ''));
+        return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : '';
+      } catch { return ''; }
+    }
+
+    function getDiscordProfile(session) {
+      if (!session || !session.user) return null;
+      const meta = session.user.user_metadata || {};
+      const custom = meta.custom_claims || {};
+      const rawName = String(meta.full_name || meta.name || custom.global_name || 'runner').trim().replace(/^@+/, '');
+      const username = rawName || 'runner';
+      const handle = '@' + username;
+      const avatarUrl = safeAvatarUrl(meta.avatar_url);
+      const initials = username.slice(0, 2).toUpperCase();
+      return { userId: session.user.id, username, handle, avatarUrl, initials };
+    }
+
+    async function loginWithDiscord() {
+      if (!sb) {
+        toast('Supabase is not configured');
+        return;
+      }
+      try {
+        const { error } = await sb.auth.signInWithOAuth({
+          provider: 'discord',
+          options: { redirectTo: window.location.origin + window.location.pathname },
+        });
+        if (error) throw error;
+      } catch (err) {
+        toast('Discord login failed: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function logoutDiscord() {
+      if (!sb) return;
+      try {
+        const { error } = await sb.auth.signOut();
+        if (error) throw error;
+        state.session = null;
+        document.getElementById('dropModal').classList.add('hidden');
+        toast('Logged out of Discord');
+        render();
+      } catch (err) {
+        toast('Logout failed: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function renderAuthSlot() {
+      const slot = document.getElementById('authSlot');
+      if (!slot) return;
+      slot.innerHTML = '';
+      const profile = getDiscordProfile(state.session);
+      if (!profile) {
+        const btn = document.createElement('button');
+        btn.id = 'discordBtn';
+        btn.type = 'button';
+        btn.className = 'inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-[#5865F2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#4752C4] whitespace-nowrap';
+        btn.textContent = 'Login with Discord';
+        btn.onclick = loginWithDiscord;
+        slot.appendChild(btn);
+        return;
+      }
+      const wrap = document.createElement('div');
+      wrap.className = 'flex items-center gap-2 rounded-lg border border-[#232B3A] bg-[#11161F] py-1 pl-1.5 pr-2';
+
+      if (profile.avatarUrl) {
+        const img = document.createElement('img');
+        img.src = profile.avatarUrl;
+        img.alt = profile.handle;
+        img.referrerPolicy = 'no-referrer';
+        img.className = 'h-6 w-6 rounded-full object-cover ring-1 ring-[#5865F2]/60';
+        img.onerror = () => {
+          const fallback = document.createElement('span');
+          fallback.className = 'inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5865F2] font-mono text-[10px] font-bold text-white';
+          fallback.textContent = profile.initials;
+          img.replaceWith(fallback);
+        };
+        wrap.appendChild(img);
+      } else {
+        const fallback = document.createElement('span');
+        fallback.className = 'inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5865F2] font-mono text-[10px] font-bold text-white';
+        fallback.textContent = profile.initials;
+        wrap.appendChild(fallback);
+      }
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'max-w-[130px] truncate font-mono text-xs font-semibold text-slate-100';
+      nameEl.textContent = profile.handle;
+      wrap.appendChild(nameEl);
+
+      const sep = document.createElement('span');
+      sep.className = 'h-4 w-px bg-[#232B3A]';
+      wrap.appendChild(sep);
+
+      const outBtn = document.createElement('button');
+      outBtn.id = 'discordLogoutBtn';
+      outBtn.type = 'button';
+      outBtn.className = 'text-xs font-medium text-slate-400 hover:text-rose-400 whitespace-nowrap';
+      outBtn.textContent = 'Logout';
+      outBtn.onclick = logoutDiscord;
+      wrap.appendChild(outBtn);
+
+      slot.appendChild(wrap);
+    }
+
     async function deleteUserClip(id) {
       const found = state.userClips.find(c => c.id === id);
-      if (found && found.videoUrl && found.videoUrl.startsWith('blob:')) URL.revokeObjectURL(found.videoUrl);
-      if (sb && found && found.isCloud) {
-        try { await sb.from('clips').delete().eq('id', id); } catch {}
+      const currentUid = state.session && state.session.user ? state.session.user.id : null;
+      if (!found || !found.userId || !currentUid || found.userId !== currentUid) {
+        toast('Only the clip owner can delete this clip');
+        return;
       }
+      if (sb && found.isCloud) {
+        try {
+          const { error } = await sb.from('clips').delete().eq('id', id).eq('user_id', currentUid);
+          if (error) throw error;
+        } catch (err) {
+          toast('Could not delete clip: ' + (err && err.message ? err.message : 'permission denied'));
+          return;
+        }
+      }
+      if (found.videoUrl && found.videoUrl.startsWith('blob:')) URL.revokeObjectURL(found.videoUrl);
       state.userClips = state.userClips.filter(c => c.id !== id);
       if (!sb) {
         localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
@@ -839,7 +930,7 @@
     }
 
     function render() {
-      document.getElementById('discordAuthBtn').textContent = state.discordUser ? state.discordUser.handle : 'Login with Discord';
+      renderAuthSlot();
       const clips = allClips();
       const top3 = [...clips].filter(c => c.gameTitle === 'ROB RUN').sort((a,b) => (b.upvotes+b.fireCount)-(a.upvotes+a.fireCount)).slice(0,3);
       const active = top3[state.spotlightIdx] || top3[0];
@@ -900,7 +991,7 @@
         '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex items-center justify-between gap-2"><div class="flex gap-1.5">' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'up\')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ' + (state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + c.upvotes + '</button>' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'fire\')" class="rounded-md border px-2 py-1.5 font-mono text-xs ' + (state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400') + '">Fire ' + c.fireCount + '</button>' +
-        (c.isUserSubmitted ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
+        (c.userId && state.session && state.session.user && state.session.user.id === c.userId ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
         '</div>' +
         '<button onclick="copyEmbed(\'' + esc(c.id) + '\')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ' + (state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]') + '">' + (state.copiedId===c.id?'Copied!':'Copy Embed') + '</button>' +
         '</div>' +
@@ -935,8 +1026,16 @@
       if (location.hash.startsWith('#clip=')) history.replaceState(null, '', location.pathname);
     };
     document.getElementById('openDropBtn').onclick = () => {
+      const profile = getDiscordProfile(state.session);
+      if (!profile) {
+        toast('Login with Discord to drop a clip');
+        loginWithDiscord();
+        return;
+      }
       document.getElementById('webhookInput').value = state.webhookUrl;
-      if (state.discordUser) document.getElementById('clipHandleInput').value = state.discordUser.handle;
+      const handleInput = document.getElementById('clipHandleInput');
+      handleInput.value = profile.handle;
+      handleInput.readOnly = true;
       document.getElementById('dropModal').classList.remove('hidden');
     };
     ['closeDropModal','cancelDropBtn'].forEach(id => document.getElementById(id).onclick = () => { document.getElementById('dropModal').classList.add('hidden'); });
@@ -971,6 +1070,14 @@
       e.preventDefault();
       const errEl = document.getElementById('dropError'), okEl = document.getElementById('dropSuccess');
       errEl.classList.add('hidden'); okEl.classList.add('hidden');
+      const profile = getDiscordProfile(state.session);
+      if (!profile) {
+        errEl.textContent = 'Login with Discord before publishing a clip.';
+        errEl.classList.remove('hidden');
+        toast('Login with Discord to drop a clip');
+        loginWithDiscord();
+        return;
+      }
       const title = document.getElementById('clipTitleInput').value.trim();
       const wh = document.getElementById('webhookInput').value.trim();
       if (!state.sourceUrl) { errEl.textContent = 'Select a video file first.'; errEl.classList.remove('hidden'); return; }
@@ -981,8 +1088,7 @@
       try { if (!res) res = await runEncode(); }
       catch (err) { errEl.textContent = err.message; errEl.classList.remove('hidden'); document.getElementById('submitDropBtn').disabled = false; return; }
 
-      const rawH = document.getElementById('clipHandleInput').value.trim();
-      const handle = rawH ? (rawH.startsWith('@') ? rawH : '@' + rawH) : '@anon_runner';
+      const handle = profile.handle;
       let newClip = {
         id: 'u-' + Date.now().toString(36),
         title,
@@ -994,6 +1100,7 @@
         serverState: document.getElementById('clipStateInput').value.trim() || 'State 014',
         wipeAge: 'Wipe Cycle 48',
         creatorHandle: handle,
+        userId: profile.userId,
         durationSec: res.durationSec,
         resolution: res.width + '×' + res.height,
         fileSizeMb: res.sizeMb,
@@ -1031,7 +1138,8 @@
               mode: newClip.mode,
               server_state: newClip.serverState,
               wipe_age: newClip.wipeAge,
-              creator_handle: newClip.creatorHandle,
+              creator_handle: profile.handle,
+              user_id: state.session.user.id,
               duration_sec: newClip.durationSec,
               resolution: newClip.resolution,
               file_size_mb: newClip.fileSizeMb,
@@ -1120,24 +1228,16 @@
       setTimeout(() => { document.getElementById('dropModal').classList.add('hidden'); document.getElementById('dropForm').reset(); resetUploadState(); }, 900);
     };
 
-    document.getElementById('discordAuthBtn').onclick = () => {
-      document.getElementById('discordHandleField').value = state.discordUser ? state.discordUser.handle.slice(1) : '';
-      document.getElementById('disconnectDiscordBtn').classList.toggle('hidden', !state.discordUser);
-      document.getElementById('discordModal').classList.remove('hidden');
-    };
-    ['closeDiscordModal','cancelDiscordBtn'].forEach(id => document.getElementById(id).onclick = () => document.getElementById('discordModal').classList.add('hidden'));
-    document.getElementById('disconnectDiscordBtn').onclick = () => { state.discordUser = null; localStorage.removeItem('hd_user'); document.getElementById('discordModal').classList.add('hidden'); render(); };
-    document.getElementById('discordForm').onsubmit = (e) => {
-      e.preventDefault();
-      const h = document.getElementById('discordHandleField').value.trim().replace(/^@+/, ''); if (!h) return;
-      state.discordUser = { handle: '@' + h, region: document.getElementById('discordRegionField').value };
-      localStorage.setItem('hd_user', JSON.stringify(state.discordUser));
-      document.getElementById('discordModal').classList.add('hidden');
-      toast('Connected as @' + h); render();
-    };
-
     render();
     if (sb) {
+      sb.auth.getSession().then(({ data }) => {
+        state.session = data ? data.session : null;
+        render();
+      }).catch(() => {});
+      sb.auth.onAuthStateChange((_event, session) => {
+        state.session = session || null;
+        render();
+      });
       loadCloudClips();
     } else {
       hydrateBlobs();
