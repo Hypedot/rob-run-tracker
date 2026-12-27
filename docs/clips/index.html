@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -288,6 +289,21 @@
   <div id="toast" class="hidden fixed right-5 bottom-5 z-50 rounded-lg border border-emerald-500/50 bg-[#0F1E1A]/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-xl"></div>
 
   <script>
+    // --- Supabase Setup (replace with your real project URL & anon key) ---
+    const SUPABASE_URL = 'https://tleofeyinfkwdlcfwhtx.supabase.co/rest/v1/';
+    const SUPABASE_ANON_KEY = 'sb_publishable_U66zt7rDIpTYrnWuFZN7LA_KIt1ZyO_';
+    const isSupabaseConfigured = Boolean(
+      window.supabase &&
+      SUPABASE_URL &&
+      SUPABASE_ANON_KEY &&
+      SUPABASE_URL !== 'YOUR_SUPABASE_URL' &&
+      SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' &&
+      SUPABASE_URL.startsWith('https://')
+    );
+    const sb = isSupabaseConfigured
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     const FILTERS = ['All Clips','Bank Vault Heists','Fresh Wipe (<2h)','Federal Raid Escapes','First-Timers','Veterans','Other Games'];
     const TAGS = ['Bank Vault Heists','Fresh Wipe (<2h)','Federal Raid Escapes','Other Games'];
     const REGIONS = ['All','EU','NA','APAC'];
@@ -400,12 +416,74 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
     }
 
+    function formatRelativeTime(iso) {
+      if (!iso) return 'Just now';
+      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (diffSec < 60) return 'Just now';
+      if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm ago';
+      if (diffSec < 86400) return Math.floor(diffSec / 3600) + 'h ago';
+      return Math.floor(diffSec / 86400) + 'd ago';
+    }
+
+    function mapCloudRow(row) {
+      return {
+        id: row.id,
+        title: row.title || 'Untitled Clip',
+        summary: row.summary || '',
+        category: row.category || 'Bank Vault Heists',
+        gameTitle: row.game_title || (row.category === 'Other Games' ? 'Other Game' : 'ROB RUN'),
+        region: row.region || 'EU',
+        mode: row.mode || 'Veterans',
+        serverState: row.server_state || 'State 014',
+        wipeAge: row.wipe_age || 'Wipe Cycle 48',
+        creatorHandle: row.creator_handle || '@anon_runner',
+        durationSec: Number(row.duration_sec) || 30,
+        resolution: row.resolution || '720p',
+        fileSizeMb: Number(row.file_size_mb) || 8.0,
+        upvotes: Number(row.upvotes) || 0,
+        fireCount: Number(row.fire_count) || 0,
+        createdAt: formatRelativeTime(row.created_at),
+        timestampMs: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+        videoUrl: row.video_url || '',
+        downloadFilename: slugify(row.title || 'clip'),
+        isUserSubmitted: true,
+        isCloud: true,
+        visual: row.category === 'Bank Vault Heists' ? 'vault' : row.category === 'Federal Raid Escapes' ? 'chase' : 'radar',
+      };
+    }
+
+    async function loadCloudClips() {
+      if (!sb) return false;
+      try {
+        const { data, error } = await sb
+          .from('clips')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        if (Array.isArray(data)) {
+          state.userClips = data.map(mapCloudRow);
+          render();
+          handleClipHash();
+          return true;
+        }
+      } catch (err) {
+        console.warn('Supabase loadCloudClips failed:', err);
+        toast('Could not load cloud clips — showing local feed');
+      }
+      return false;
+    }
+
     async function deleteUserClip(id) {
       const found = state.userClips.find(c => c.id === id);
-      if (found && found.videoUrl) URL.revokeObjectURL(found.videoUrl);
+      if (found && found.videoUrl && found.videoUrl.startsWith('blob:')) URL.revokeObjectURL(found.videoUrl);
+      if (sb && found && found.isCloud) {
+        try { await sb.from('clips').delete().eq('id', id); } catch {}
+      }
       state.userClips = state.userClips.filter(c => c.id !== id);
-      localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
-      await deleteClipBlob(id);
+      if (!sb) {
+        localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
+        await deleteClipBlob(id);
+      }
       render();
       toast('Clip deleted');
     }
@@ -602,7 +680,9 @@
     }
 
     const allClips = () => [...state.userClips, ...SEED_CLIPS].map(c => ({
-      ...c, upvotes: c.upvotes + (state.upvotes[c.id] ? 1 : 0), fireCount: c.fireCount + (state.fires[c.id] ? 1 : 0),
+      ...c,
+      upvotes: c.isCloud ? c.upvotes : c.upvotes + (state.upvotes[c.id] ? 1 : 0),
+      fireCount: c.isCloud ? c.fireCount : c.fireCount + (state.fires[c.id] ? 1 : 0),
     }));
 
     function toast(msg) {
@@ -620,10 +700,37 @@
       setTimeout(() => { state.copiedId = null; render(); }, 1800);
     }
 
-    function toggleVote(id, kind) {
+    async function toggleVote(id, kind) {
       const map = kind === 'up' ? state.upvotes : state.fires;
-      map[id] = !map[id];
+      const nextActive = !map[id];
+      map[id] = nextActive;
       localStorage.setItem(kind === 'up' ? 'hd_up' : 'hd_fire', JSON.stringify(map));
+
+      const isSeed = SEED_CLIPS.some(s => s.id === id);
+      const cloudClip = !isSeed ? state.userClips.find(c => c.id === id && c.isCloud) : null;
+
+      if (cloudClip && sb) {
+        const delta = nextActive ? 1 : -1;
+        const field = kind === 'up' ? 'upvotes' : 'fireCount';
+        const dbCol = kind === 'up' ? 'upvotes' : 'fire_count';
+        const nextCount = Math.max(0, (Number(cloudClip[field]) || 0) + delta);
+        cloudClip[field] = nextCount;
+        render();
+        try {
+          const patch = {};
+          patch[dbCol] = nextCount;
+          const { error } = await sb.from('clips').update(patch).eq('id', id);
+          if (error) throw error;
+        } catch (err) {
+          cloudClip[field] = Math.max(0, nextCount - delta);
+          map[id] = !nextActive;
+          localStorage.setItem(kind === 'up' ? 'hd_up' : 'hd_fire', JSON.stringify(map));
+          toast('Failed to sync vote to Supabase');
+          render();
+        }
+        return;
+      }
+
       render();
     }
 
@@ -876,7 +983,7 @@
 
       const rawH = document.getElementById('clipHandleInput').value.trim();
       const handle = rawH ? (rawH.startsWith('@') ? rawH : '@' + rawH) : '@anon_runner';
-      const newClip = {
+      let newClip = {
         id: 'u-' + Date.now().toString(36),
         title,
         summary: document.getElementById('clipSummaryInput').value.trim() || ('Trimmed ' + res.durationSec + 's ' + state.selectedDropTag + ' clip.'),
@@ -895,18 +1002,74 @@
         videoUrl: res.objectUrl,
         downloadFilename: slugify(title),
         isUserSubmitted: true,
+        isCloud: false,
         visual: state.selectedDropTag === 'Bank Vault Heists' ? 'vault' : state.selectedDropTag === 'Federal Raid Escapes' ? 'chase' : 'radar',
       };
+
+      // Upload compressed WebM to Supabase Storage ('clips' bucket) + insert row into 'clips' table
+      let publicVideoUrl = '';
+      if (sb) {
+        setProgressUI(null, 'Uploading WebM to Supabase Storage...', 'bg-emerald-500 animate-pulse', false);
+        try {
+          const filePath = Date.now() + '-' + slugify(title);
+          const { error: upErr } = await sb.storage
+            .from('clips')
+            .upload(filePath, res.blob, { contentType: 'video/webm' });
+          if (upErr) throw upErr;
+          const { data: urlData } = sb.storage.from('clips').getPublicUrl(filePath);
+          publicVideoUrl = urlData.publicUrl;
+
+          setProgressUI(null, 'Saving clip metadata to Supabase...', 'bg-emerald-500 animate-pulse', false);
+          const { data: insertedRow, error: dbErr } = await sb
+            .from('clips')
+            .insert([{
+              title: newClip.title,
+              summary: newClip.summary,
+              category: newClip.category,
+              game_title: newClip.gameTitle,
+              region: newClip.region,
+              mode: newClip.mode,
+              server_state: newClip.serverState,
+              wipe_age: newClip.wipeAge,
+              creator_handle: newClip.creatorHandle,
+              duration_sec: newClip.durationSec,
+              resolution: newClip.resolution,
+              file_size_mb: newClip.fileSizeMb,
+              video_url: publicVideoUrl,
+              upvotes: 1,
+              fire_count: 1,
+            }])
+            .select()
+            .single();
+          if (dbErr) throw dbErr;
+
+          if (insertedRow) {
+            newClip = mapCloudRow(insertedRow);
+            state.upvotes[newClip.id] = true;
+            state.fires[newClip.id] = true;
+            localStorage.setItem('hd_up', JSON.stringify(state.upvotes));
+            localStorage.setItem('hd_fire', JSON.stringify(state.fires));
+          }
+        } catch (err) {
+          setProgressUI(100, 'Supabase upload failed', 'bg-rose-500', false);
+          errEl.textContent = 'Supabase error: ' + (err && err.message ? err.message : err);
+          errEl.classList.remove('hidden');
+          document.getElementById('submitDropBtn').disabled = false;
+          return;
+        }
+      }
 
       if (wh) {
         localStorage.setItem('hd_webhook', wh); state.webhookUrl = wh;
         setProgressUI(null, 'Uploading hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord...', 'bg-[#5865F2] animate-pulse', false);
         try {
+          const shareUrl = location.origin + location.pathname + '#clip=' + encodeURIComponent(newClip.id);
           const payload = {
             username: 'HypeDrop · ROB RUN',
             content: 'New clip dropped on HypeDrop by **' + newClip.creatorHandle + '**',
             embeds: [{
               title: newClip.title,
+              url: shareUrl,
               description: newClip.summary,
               color: 0x10b981,
               fields: [
@@ -927,7 +1090,7 @@
             try { const b = await resp.json(); if (b && b.message) msg += ': ' + b.message; } catch {}
             throw new Error(msg);
           }
-          okEl.textContent = 'Uploaded hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord!';
+          okEl.textContent = (sb ? 'Saved to Supabase & ' : '') + 'Uploaded hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord!';
           okEl.classList.remove('hidden');
         } catch (err) {
           setProgressUI(100, 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) — Discord upload failed', 'bg-rose-500', false);
@@ -937,18 +1100,23 @@
           return;
         }
       } else {
-        okEl.textContent = 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) and saved to IndexedDB!';
+        okEl.textContent = sb
+          ? 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) and published to Supabase cloud feed!'
+          : 'Compressed (' + res.sizeMb.toFixed(2) + ' MB) and saved locally to IndexedDB!';
         okEl.classList.remove('hidden');
       }
 
-      // Persist compressed video blob in IndexedDB across refreshes
-      await saveClipBlob(newClip.id, res.blob);
+      if (!sb) {
+        await saveClipBlob(newClip.id, res.blob);
+      }
 
       state.userClips.unshift(newClip);
-      localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
+      if (!sb) {
+        localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
+      }
       state.activeFilter = 'All Clips'; state.activeRegion = 'All'; state.sortBy = 'Newest';
       render();
-      toast(wh ? 'Clip uploaded to Discord & HypeDrop!' : 'Clip saved to HypeDrop!');
+      toast(sb ? (wh ? 'Published to Supabase & Discord!' : 'Published to Supabase cloud feed!') : (wh ? 'Clip uploaded to Discord & HypeDrop!' : 'Clip saved to HypeDrop!'));
       setTimeout(() => { document.getElementById('dropModal').classList.add('hidden'); document.getElementById('dropForm').reset(); resetUploadState(); }, 900);
     };
 
@@ -969,7 +1137,11 @@
     };
 
     render();
-    hydrateBlobs();
+    if (sb) {
+      loadCloudClips();
+    } else {
+      hydrateBlobs();
+    }
   </script>
 </body>
 </html>
