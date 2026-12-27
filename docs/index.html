@@ -1599,8 +1599,9 @@
         <strong class="ship-stat-v ship-stat-tier" id="shipTier">—</strong>
       </div>
       <div class="ship-stat">
-        <span class="ship-stat-k">Jail Time Req.</span>
+        <span class="ship-stat-k">Jail Time / Run</span>
         <strong class="ship-stat-v ship-stat-jail" id="shipYears">0 yrs</strong>
+        <span class="ship-stat-sub" id="shipYearsSub" hidden></span>
       </div>
     </div>
     <div class="ship-plan-actions">
@@ -1690,6 +1691,7 @@
   .ship-stat-cash { color: #7dffb0; }
   .ship-stat-tier { color: #ffd38a; }
   .ship-stat-jail { color: #ff9c9c; }
+  .ship-stat-sub { font: 0.6rem/1.2 var(--mono); color: var(--muted); white-space: nowrap; }
 
   .ship-plan-actions {
     display: flex;
@@ -2402,6 +2404,8 @@
   const countEl = $("shipCount");
   const tierEl = $("shipTier");
   const yearsEl = $("shipYears");
+  const yearsSubEl = $("shipYearsSub");
+  const MAX_JAIL_YEARS = 40;
   const resetBtn = $("shipReset");
   const copyBtn = $("shipCopy");
   const modeMapBtn = $("shipModeMap");
@@ -2575,9 +2579,19 @@
     cashEl.textContent = money(cash);
     countEl.textContent = `${selected.size} / ${nodes.length}`;
     tierEl.textContent = maxTier > 0 ? romanTier(maxTier) : "—";
-    yearsEl.textContent = years > 0
-      ? `${Number(years).toLocaleString("en-US")} yrs (${Math.ceil(years / 40)}×40)`
-      : "0 yrs";
+    const cappedYears = Math.min(years, MAX_JAIL_YEARS);
+    yearsEl.textContent = years > MAX_JAIL_YEARS
+      ? `${MAX_JAIL_YEARS} yrs (max)`
+      : `${cappedYears} ${cappedYears === 1 ? "yr" : "yrs"}`;
+    if (yearsSubEl) {
+      if (years > MAX_JAIL_YEARS) {
+        yearsSubEl.hidden = false;
+        yearsSubEl.textContent = `${Number(years).toLocaleString("en-US")} yrs total · ${Math.ceil(years / MAX_JAIL_YEARS)}×40 runs`;
+      } else {
+        yearsSubEl.hidden = true;
+        yearsSubEl.textContent = "";
+      }
+    }
   };
 
   const getRelatedIds = rootId => {
@@ -3119,7 +3133,7 @@
         `Shipments (${picked.length}/${nodes.length}): ${picked.map(n => n.name).join(", ")}`,
         `Cash for Research: ${money(cash)}`,
         `Settlement Tier: ${maxTier > 0 ? romanTier(maxTier) : "—"}`,
-        `Jail Time Required: ${years > 0 ? `${Number(years).toLocaleString("en-US")} yrs (${Math.ceil(years / 40)} cycles @ 40 yrs max)` : "0 yrs"}`
+        `Jail Time: ${years > MAX_JAIL_YEARS ? `${MAX_JAIL_YEARS} yrs max (${Number(years).toLocaleString("en-US")} yrs total, ${Math.ceil(years / MAX_JAIL_YEARS)}×40 runs)` : `${years} ${years === 1 ? "yr" : "yrs"}`}`
       ];
       const ok = await copyText(lines.join("\n"));
       showToast(ok ? `Copied plan (${picked.length} shipments)` : "Copy failed — select plan manually");
