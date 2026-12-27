@@ -1629,7 +1629,7 @@
       <button type="button" class="ship-hud-btn" id="shipZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" class="ship-hud-btn ship-hud-fit" id="shipFit" title="Fit entire map">Fit</button>
     </div>
-    <div class="ship-map-hint">Drag to pan · Scroll to zoom · Click any node to unlock branch</div>
+    <div class="ship-map-hint">Hover icon for details · Click category title to zoom in · Drag to pan</div>
     <div class="ship-viewport" id="shipViewport" role="region" aria-label="Interactive Shipments unlock map">
       <div class="ship-stage" id="shipStage">
         <svg class="ship-wires" id="shipWires" aria-hidden="true"></svg>
@@ -1740,8 +1740,8 @@
   /* ---- Interactive Map Viewport ---- */
   .ship-map-wrap {
     position: relative;
-    height: min(72vh, 680px);
-    min-height: 460px;
+    height: min(76vh, 740px);
+    min-height: 500px;
     border-radius: 8px;
     border: 1px solid var(--line);
     overflow: hidden;
@@ -1992,6 +1992,75 @@
     font: 700 0.48rem/1.1 var(--mono);
     color: #7dffb0;
     pointer-events: none;
+  }
+
+  /* ---- Semantic zoom (LOD) for crisp zoomed-out readability ---- */
+  .ship-cat-hub {
+    transform: translate(-50%, -50%) scale(var(--hub-scale, 1));
+    transform-origin: center;
+  }
+  .ship-larry {
+    transform: translate(-50%, -50%) scale(var(--larry-scale, 1));
+    transform-origin: center;
+  }
+  .ship-wire {
+    stroke: rgba(220, 198, 165, 0.3);
+  }
+  .ship-map-wrap[data-zoom="far"] .ship-wire { stroke-width: 5.5; }
+  .ship-map-wrap[data-zoom="far"] .ship-wire-trunk { stroke-width: 9; stroke: rgba(255, 190, 90, 0.58); }
+  .ship-map-wrap[data-zoom="far"] .ship-wire-cat { stroke-width: 7; stroke: rgba(255, 190, 90, 0.45); }
+  .ship-map-wrap[data-zoom="far"] .ship-wire.active { stroke-width: 8.5; }
+  .ship-map-wrap[data-zoom="far"] .ship-wire.hover { stroke-width: 9; }
+
+  .ship-map-wrap[data-zoom="far"] .ship-node {
+    padding: 4px;
+    border-width: 3px;
+    border-top-width: 8px;
+    border-radius: 10px;
+    justify-content: center;
+    background: linear-gradient(180deg, rgba(var(--neon-rgb, 185, 185, 185), 0.24), rgba(16, 12, 10, 0.98) 62%);
+  }
+  .ship-map-wrap[data-zoom="far"] .ship-node img {
+    width: 82px;
+    height: 82px;
+  }
+  .ship-map-wrap[data-zoom="far"] .ship-node-name,
+  .ship-map-wrap[data-zoom="far"] .ship-node-tier,
+  .ship-map-wrap[data-zoom="far"] .ship-node-new {
+    display: none;
+  }
+  .ship-map-wrap[data-zoom="far"] .ship-node.selected {
+    border-width: 5px;
+    border-top-width: 9px;
+    box-shadow: 0 0 0 6px rgba(var(--neon-rgb, 65, 255, 110), 0.42), 0 0 38px rgba(var(--neon-rgb, 65, 255, 110), 0.95);
+  }
+  .ship-map-wrap[data-zoom="far"] .ship-node-chk {
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    font-size: 1rem;
+    top: -10px;
+    right: -10px;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  }
+
+  .ship-map-wrap[data-zoom="mid"] .ship-wire { stroke-width: 4; }
+  .ship-map-wrap[data-zoom="mid"] .ship-wire-trunk { stroke-width: 6.5; }
+  .ship-map-wrap[data-zoom="mid"] .ship-wire.active { stroke-width: 6; }
+  .ship-map-wrap[data-zoom="mid"] .ship-node {
+    border-width: 2px;
+    border-top-width: 5px;
+  }
+  .ship-map-wrap[data-zoom="mid"] .ship-node img { width: 64px; height: 64px; }
+  .ship-map-wrap[data-zoom="mid"] .ship-node-tier,
+  .ship-map-wrap[data-zoom="mid"] .ship-node-new { display: none; }
+  .ship-map-wrap[data-zoom="mid"] .ship-node-name { font-size: 0.66rem; }
+
+  .ship-map-wrap[data-zoom="far"] .ship-cat-hub {
+    border-width: 2px;
+    padding: 8px 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.9), 0 0 20px -6px rgba(255, 190, 90, 0.65);
   }
 
   /* Map HUD controls */
@@ -2365,6 +2434,12 @@
 
   const applyTransform = () => {
     stage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    const zoomMode = scale < 0.44 ? "far" : (scale < 0.72 ? "mid" : "near");
+    mapWrap.dataset.zoom = zoomMode;
+    const hubScale = clamp(Math.pow(0.85 / Math.max(scale, 0.18), 0.55), 1, 2.05);
+    const larryScale = clamp(Math.pow(0.85 / Math.max(scale, 0.18), 0.42), 1, 1.65);
+    mapWrap.style.setProperty("--hub-scale", hubScale.toFixed(3));
+    mapWrap.style.setProperty("--larry-scale", larryScale.toFixed(3));
     if (zoomPctEl) zoomPctEl.textContent = `${Math.round(scale * 100)}%`;
   };
 
@@ -2383,7 +2458,7 @@
 
   const focusCategory = catId => {
     if (catId === "all") {
-      fitBox(bounds, 48, 0.9);
+      fitBox(bounds, 36, 0.9);
       return;
     }
     const catNodes = nodes.filter(n => String(n.category) === catId);
@@ -2440,8 +2515,8 @@
     for (const n of nodes) {
       minX = Math.min(minX, n.x - 90);
       maxX = Math.max(maxX, n.x + 90);
-      minY = Math.min(minY, n.y - 90);
-      maxY = Math.max(maxY, n.y + 90);
+      minY = Math.min(minY, n.y - 110);
+      maxY = Math.max(maxY, n.y + 130);
     }
     bounds = { minX, maxX, minY, maxY };
   };
