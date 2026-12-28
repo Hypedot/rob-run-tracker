@@ -395,6 +395,7 @@
       upvotes: JSON.parse(localStorage.getItem('hd_up') || '{}'),
       fires: JSON.parse(localStorage.getItem('hd_fire') || '{}'),
       session: null,
+      isModerator: false,
       webhookUrl: localStorage.getItem('hd_webhook') || '',
       activeFilter: 'All Clips',
       activeRegion: 'All',
@@ -552,6 +553,29 @@
       return { userId: session.user.id, username, handle, avatarUrl, initials };
     }
 
+    async function checkModeratorStatus() {
+      const uid = state.session && state.session.user ? state.session.user.id : null;
+      if (!sb || !uid) {
+        state.isModerator = false;
+        render();
+        return;
+      }
+      try {
+        const { data, error } = await sb
+          .from('moderators')
+          .select('user_id')
+          .eq('user_id', uid)
+          .maybeSingle();
+        if (error) throw error;
+        const latestUid = state.session && state.session.user ? state.session.user.id : null;
+        state.isModerator = latestUid === uid ? Boolean(data) : false;
+      } catch (err) {
+        console.warn('checkModeratorStatus failed:', err);
+        state.isModerator = false;
+      }
+      render();
+    }
+
     async function loginWithDiscord() {
       if (!sb) {
         toast('Supabase is not configured');
@@ -574,6 +598,7 @@
         const { error } = await sb.auth.signOut();
         if (error) throw error;
         state.session = null;
+        state.isModerator = false;
         document.getElementById('dropModal').classList.add('hidden');
         toast('Logged out of Discord');
         render();
@@ -625,6 +650,13 @@
       nameEl.textContent = profile.handle;
       wrap.appendChild(nameEl);
 
+      if (state.isModerator) {
+        const modBadge = document.createElement('span');
+        modBadge.className = 'inline-flex items-center rounded-full border border-amber-500/40 bg-gradient-to-r from-amber-500/20 to-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-amber-300';
+        modBadge.textContent = 'MOD';
+        wrap.appendChild(modBadge);
+      }
+
       const sep = document.createElement('span');
       sep.className = 'h-4 w-px bg-[#232B3A]';
       wrap.appendChild(sep);
@@ -640,17 +672,40 @@
       slot.appendChild(wrap);
     }
 
+    function extractStoragePath(videoUrl) {
+      if (!videoUrl || String(videoUrl).startsWith('blob:')) return '';
+      try {
+        const pathname = new URL(String(videoUrl), window.location.href).pathname;
+        const marker = '/storage/v1/object/public/clips/';
+        const idx = pathname.indexOf(marker);
+        if (idx !== -1) {
+          return decodeURIComponent(pathname.slice(idx + marker.length));
+        }
+        const parts = pathname.split('/').filter(Boolean);
+        return parts.length ? decodeURIComponent(parts[parts.length - 1]) : '';
+      } catch {
+        const clean = String(videoUrl).split('?')[0].split('#')[0];
+        const parts = clean.split('/').filter(Boolean);
+        return parts.length ? decodeURIComponent(parts[parts.length - 1]) : '';
+      }
+    }
+
     async function deleteUserClip(id) {
       const found = state.userClips.find(c => c.id === id);
       const currentUid = state.session && state.session.user ? state.session.user.id : null;
-      if (!found || !found.userId || !currentUid || found.userId !== currentUid) {
-        toast('Only the clip owner can delete this clip');
+      if (!found || !currentUid || (found.userId !== currentUid && !state.isModerator)) {
+        toast('Only the clip owner or a moderator can delete this clip');
         return;
       }
       if (sb && found.isCloud) {
         try {
-          const { error } = await sb.from('clips').delete().eq('id', id).eq('user_id', currentUid);
+          const { error } = await sb.from('clips').delete().eq('id', id);
           if (error) throw error;
+          const storagePath = extractStoragePath(found.videoUrl);
+          if (storagePath) {
+            const { error: stErr } = await sb.storage.from('clips').remove([storagePath]);
+            if (stErr) console.warn('Storage remove failed:', stErr);
+          }
         } catch (err) {
           toast('Could not delete clip: ' + (err && err.message ? err.message : 'permission denied'));
           return;
@@ -1115,6 +1170,7 @@
       document.getElementById('clipGrid').innerHTML = list.length ? list.map(c => {
         const isHighlighted = state.highlightedClipId && state.highlightedClipId === c.id;
         const desktopMp4 = isDesktopMp4(c);
+        const canDelete = Boolean((c.isCloud || c.isUserSubmitted) && state.session && state.session.user && (c.userId === state.session.user.id || state.isModerator));
         return '<article id="clip-card-' + esc(c.id) + '" data-clip-id="' + esc(c.id) + '" class="flex flex-col overflow-hidden rounded-xl border transition-shadow ' + (isHighlighted ? 'border-emerald-400/80 bg-[#131C28] ring-2 ring-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.22)]' : 'border-[#232B3A] bg-[#11161F]') + '">' +
         '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(c.id) + '\')">' +
         (c.videoUrl ? '<video src="' + esc(c.videoUrl) + '" muted playsinline class="h-full w-full object-contain"></video>' : visualSvg(c)) +
@@ -1130,7 +1186,7 @@
         '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex items-center justify-between gap-2"><div class="flex gap-1.5">' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'up\')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ' + (state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + c.upvotes + '</button>' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'fire\')" class="rounded-md border px-2 py-1.5 font-mono text-xs ' + (state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400') + '">Fire ' + c.fireCount + '</button>' +
-        (c.userId && state.session && state.session.user && state.session.user.id === c.userId ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
+        (canDelete ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
         '</div>' +
         '<div class="flex items-center gap-1.5">' +
         '<button onclick="shareClipLink(\'' + esc(c.id) + '\')" title="Copy direct clip URL" class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ' + (state.sharedCopiedId===c.id?'border-emerald-500/60 bg-emerald-600 text-white':'border-[#232B3A] bg-[#0B0E14] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300') + '">' +
@@ -1378,11 +1434,11 @@
     if (sb) {
       sb.auth.getSession().then(({ data }) => {
         state.session = data ? data.session : null;
-        render();
+        checkModeratorStatus();
       }).catch(() => {});
       sb.auth.onAuthStateChange((_event, session) => {
         state.session = session || null;
-        render();
+        checkModeratorStatus();
       });
       loadCloudClips();
     } else {
