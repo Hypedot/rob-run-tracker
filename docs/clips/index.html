@@ -104,24 +104,35 @@
       <div class="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-[#11161F] p-5 sm:p-6">
         <div aria-hidden="true" class="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl"></div>
         <div class="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div class="min-w-0 flex-1 space-y-2">
+          <div class="min-w-0 flex-1 space-y-2.5">
             <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold tracking-wider text-emerald-400">
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 fill-current shrink-0" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
-              <span>WINDOWS DESKTOP APP</span>
-              <span class="text-slate-600">·</span>
-              <span class="text-slate-400">v1.0.0</span>
+              <span>WINDOWS DESKTOP APP · <span id="desktopBadgeVersion" class="text-slate-300">v1.2.0</span></span>
             </div>
             <h2 class="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">Download HypeDrop Desktop (Windows)</h2>
             <p class="max-w-2xl text-sm leading-relaxed text-slate-300">
-              Press <kbd class="rounded border border-[#334155] bg-[#0B0E14] px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">F8</kbd> in-game to capture gameplay, auto-compress it under 9.5 MB, and publish straight to Discord and the Community Clip Feed in 1 click.
+              Press <kbd class="rounded border border-[#334155] bg-[#0B0E14] px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">F8</kbd> in-game to record or <kbd class="rounded border border-[#334155] bg-[#0B0E14] px-1.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">F9</kbd> to save an Instant Replay (15s–60s), auto-compress under 9.5 MB, and publish straight to Discord and the Community Clip Feed in 1 click.
             </p>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-[#232B3A] bg-[#0B0E14] px-2.5 py-1 font-mono text-[11px] font-medium text-slate-200">
+                <kbd class="rounded border border-[#334155] bg-[#11161F] px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">F8</kbd>
+                <span>Record</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-[#232B3A] bg-[#0B0E14] px-2.5 py-1 font-mono text-[11px] font-medium text-slate-200">
+                <kbd class="rounded border border-[#334155] bg-[#11161F] px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">F9</kbd>
+                <span>Instant Replay</span>
+              </span>
+              <span class="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-300">
+                &lt; 9.5 MB Auto-MP4
+              </span>
+            </div>
             <p class="font-mono text-[11px] text-slate-500">Windows SmartScreen: Click More info → Run anyway on first launch.</p>
           </div>
           <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center shrink-0">
             <a href="https://github.com/Hypedot/hypedrop-desktop/releases/latest/download/HypeDrop-Setup.exe" rel="noopener noreferrer"
                class="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-lg bg-emerald-500 px-5 py-2.5 text-center text-sm font-semibold text-[#04110B] transition-colors hover:bg-emerald-400 sm:whitespace-nowrap">
               <svg viewBox="0 0 24 24" class="h-4 w-4 fill-current shrink-0" aria-hidden="true"><path d="M0 3.449 9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/></svg>
-              <span>Download HypeDrop Desktop (v1.0.0 · .exe)</span>
+              <span>Download HypeDrop Desktop (<span id="desktopBtnVersion">v1.2.0</span> · .exe)</span>
               <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </a>
             <button type="button" onclick="document.getElementById('openDropBtn').click()"
@@ -372,6 +383,13 @@
       { id:'og-dock-04', title:'Crane Overwatch Triple Wipe at Industrial Dockyard', summary:'Off-night squad lobby outside ROB RUN: caught an extraction squad under the north sodium lamps with suppressed shots.', category:'Other Games', gameTitle:'Port Lockdown', region:'APAC', mode:'Standard', serverState:'Dock-04', wipeAge:'Night Rotation', creatorHandle:'@riko_fps', durationSec:33, resolution:'1080p60', fileSizeMb:7.9, upvotes:178, fireCount:112, createdAt:'16h ago', timestampMs:Date.now()-57600000, visual:'radar' }
     ];
 
+    function getSharedClipParam() {
+      try {
+        const id = new URLSearchParams(window.location.search).get('clip');
+        return id ? id.trim() : null;
+      } catch { return null; }
+    }
+
     const state = {
       userClips: JSON.parse(localStorage.getItem('hd_clips') || '[]').map(c => ({ ...c, videoUrl: undefined })),
       upvotes: JSON.parse(localStorage.getItem('hd_up') || '{}'),
@@ -385,6 +403,9 @@
       spotlightIdx: 0,
       selectedDropTag: 'Bank Vault Heists',
       copiedId: null,
+      sharedCopiedId: null,
+      highlightedClipId: getSharedClipParam(),
+      hasAutoScrolledToClip: false,
       downloadingId: null,
       sourceFile: null,
       sourceUrl: null,
@@ -398,7 +419,11 @@
 
     const esc = (s) => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmtDur = (s) => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
-    const slugify = (t) => 'hypedrop-' + (String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'clip') + '.webm';
+    const isDesktopMp4 = (clip) => {
+      const url = String(clip && clip.videoUrl ? clip.videoUrl : '').split('?')[0].split('#')[0].toLowerCase();
+      return url.endsWith('.mp4');
+    };
+    const slugify = (t, ext = 'webm') => 'hypedrop-' + (String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40) || 'clip') + '.' + ext;
     const validWebhook = (u) => {
       try {
         const p = new URL(u.trim());
@@ -416,6 +441,31 @@
       el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true });
     });
 
+    // --- Live GitHub Release Version Sync ---
+    async function syncDesktopVersion() {
+      const FALLBACK_VERSION = 'v1.2.0';
+      const badgeEl = document.getElementById('desktopBadgeVersion');
+      const btnEl = document.getElementById('desktopBtnVersion');
+
+      const applyVersion = (rawVer) => {
+        const clean = String(rawVer || '').trim();
+        const formatted = clean ? (clean.startsWith('v') ? clean : 'v' + clean) : FALLBACK_VERSION;
+        if (badgeEl) badgeEl.textContent = formatted;
+        if (btnEl) btnEl.textContent = formatted;
+      };
+
+      try {
+        const res = await fetch('https://api.github.com/repos/Hypedot/hypedrop-desktop/releases/latest', {
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        applyVersion(data && data.tag_name ? data.tag_name : FALLBACK_VERSION);
+      } catch {
+        applyVersion(FALLBACK_VERSION);
+      }
+    }
+
     function triggerDownload(url, filename) {
       const a = document.createElement('a');
       a.href = url; a.download = filename;
@@ -432,6 +482,8 @@
     }
 
     function mapCloudRow(row) {
+      const videoUrl = row.video_url || '';
+      const ext = String(videoUrl).split('?')[0].split('#')[0].toLowerCase().endsWith('.mp4') ? 'mp4' : 'webm';
       return {
         id: row.id,
         title: row.title || 'Untitled Clip',
@@ -451,8 +503,8 @@
         createdAt: formatRelativeTime(row.created_at),
         timestampMs: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
         userId: row.user_id || null,
-        videoUrl: row.video_url || '',
-        downloadFilename: slugify(row.title || 'clip'),
+        videoUrl,
+        downloadFilename: slugify(row.title || 'clip', ext),
         isUserSubmitted: true,
         isCloud: true,
         visual: row.category === 'Bank Vault Heists' ? 'vault' : row.category === 'Federal Raid Escapes' ? 'chase' : 'radar',
@@ -471,6 +523,7 @@
           state.userClips = data.map(mapCloudRow);
           render();
           handleClipHash();
+          handleSharedClipParam();
           return true;
         }
       } catch (err) {
@@ -616,7 +669,7 @@
     async function downloadClip(id) {
       const clip = allClips().find(c => c.id === id);
       if (!clip) return;
-      const fname = clip.downloadFilename || slugify(clip.title);
+      const fname = clip.downloadFilename || slugify(clip.title, isDesktopMp4(clip) ? 'mp4' : 'webm');
       if (clip.videoUrl) {
         triggerDownload(clip.videoUrl, fname);
         toast('Downloading ' + fname + ' (' + clip.fileSizeMb.toFixed(2) + ' MB)');
@@ -816,13 +869,38 @@
       clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
-    const embedText = (clip) => '[' + clip.title + '](' + location.origin + location.pathname + '#clip=' + encodeURIComponent(clip.id) + ') — ' + clip.region + ' · ' + clip.mode + ' · ' + clip.serverState + ' | ' + clip.creatorHandle;
+    const shareUrlForClip = (clipId) => window.location.origin + window.location.pathname + '?clip=' + encodeURIComponent(clipId);
+    const embedText = (clip) => '[' + clip.title + '](' + shareUrlForClip(clip.id) + ') — ' + clip.region + ' · ' + clip.mode + ' · ' + clip.serverState + ' | ' + clip.creatorHandle;
+
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    async function shareClipLink(id) {
+      const clip = allClips().find(c => c.id === id); if (!clip) return;
+      try { await copyToClipboard(shareUrlForClip(clip.id)); } catch {}
+      state.sharedCopiedId = id; toast('Direct clip link copied!'); render();
+      clearTimeout(shareClipLink._t);
+      shareClipLink._t = setTimeout(() => { state.sharedCopiedId = null; render(); }, 1800);
+    }
 
     async function copyEmbed(id) {
       const clip = allClips().find(c => c.id === id); if (!clip) return;
-      try { await navigator.clipboard.writeText(embedText(clip)); } catch {}
+      try { await copyToClipboard(embedText(clip)); } catch {}
       state.copiedId = id; toast('Discord embed link copied!'); render();
-      setTimeout(() => { state.copiedId = null; render(); }, 1800);
+      clearTimeout(copyEmbed._t);
+      copyEmbed._t = setTimeout(() => { state.copiedId = null; render(); }, 1800);
     }
 
     async function toggleVote(id, kind) {
@@ -861,23 +939,42 @@
 
     function openPlayer(id) {
       const clip = allClips().find(c => c.id === id); if (!clip) return;
+      const desktopBadge = isDesktopMp4(clip)
+        ? '<span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Captured with HypeDrop</span>'
+        : '';
       document.getElementById('playerModalMeta').textContent = clip.region + ' · ' + clip.mode + ' · ' + clip.serverState + ' · ' + clip.category;
       document.getElementById('playerModalContent').innerHTML =
         '<div class="relative aspect-video w-full overflow-hidden bg-black">' +
         (clip.videoUrl ? '<video src="' + esc(clip.videoUrl) + '" controls autoplay class="h-full w-full object-contain"></video>' : visualSvg(clip)) +
         '</div>' +
         '<div class="p-6 space-y-4">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<h2 class="font-display text-2xl font-bold text-white">' + esc(clip.title) + '</h2>' +
+        desktopBadge +
+        '</div>' +
         '<p class="text-sm text-slate-300">' + esc(clip.summary) + '</p>' +
         '<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#232B3A] pt-4">' +
         '<div class="font-mono text-xs text-slate-400">' + esc(clip.creatorHandle) + ' · ' + fmtDur(clip.durationSec) + ' · ' + esc(clip.resolution) + ' · ' + clip.fileSizeMb.toFixed(2) + ' MB</div>' +
         '<div class="flex flex-wrap gap-2">' +
         '<button onclick="downloadClip(\'' + esc(clip.id) + '\')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 font-mono text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25">⬇ Download (&lt;9.5MB)</button>' +
+        '<button onclick="shareClipLink(\'' + esc(clip.id) + '\')" class="rounded-lg border border-[#232B3A] bg-[#0B0E14] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300">' + (state.sharedCopiedId === clip.id ? 'Copied!' : 'Copy Share Link') + '</button>' +
         '<button onclick="copyEmbed(\'' + esc(clip.id) + '\')" class="rounded-lg bg-[#5865F2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4752C4]">Copy Discord Embed</button>' +
         '</div></div>' +
         '<div class="rounded-lg border border-[#232B3A] bg-[#0B0E14] p-3 font-mono text-[11px] text-slate-400 break-all">' + esc(embedText(clip)) + '</div>' +
         '</div>';
       document.getElementById('playerModal').classList.remove('hidden');
+    }
+
+    // --- Auto-scroll & highlight ?clip=<id> on load ---
+    function handleSharedClipParam() {
+      if (!state.highlightedClipId || state.hasAutoScrolledToClip) return;
+      const card = document.getElementById('clip-card-' + state.highlightedClipId);
+      if (card) {
+        state.hasAutoScrolledToClip = true;
+        requestAnimationFrame(() => {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
     }
 
     // --- Auto-open shared #clip= links on load and hashchange ---
@@ -973,6 +1070,7 @@
           '<div class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-8">' +
           '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(active.id) + '\')">' +
           (active.videoUrl ? '<video src="' + esc(active.videoUrl) + '" muted loop autoplay playsinline class="h-full w-full object-contain"></video>' : visualSvg(active)) +
+          (isDesktopMp4(active) ? '<div class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-[#0B0E14]/90 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-300 backdrop-blur-sm"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Captured with HypeDrop</div>' : '') +
           '<div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">' + fmtDur(active.durationSec) + '</div></div>' +
           '<div class="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-6"><div>' +
           '<div class="font-mono text-xs text-slate-400"><span class="font-semibold text-amber-400">Rank #' + (state.spotlightIdx+1) + '</span> · <span class="text-emerald-400">' + esc(active.region) + '</span> · ' + esc(active.mode) + ' · ' + esc(active.serverState) + '</div>' +
@@ -983,6 +1081,7 @@
           '<div class="flex flex-wrap items-center gap-2">' +
           '<button onclick="toggleVote(\'' + esc(active.id) + '\',\'fire\')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ' + (state.fires[active.id]?'border-amber-500/60 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">Fire ' + active.fireCount + '</button>' +
           '<button onclick="toggleVote(\'' + esc(active.id) + '\',\'up\')" class="rounded-lg border px-3 py-1.5 font-mono text-xs ' + (state.upvotes[active.id]?'border-emerald-500/60 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + active.upvotes + '</button>' +
+          '<button onclick="shareClipLink(\'' + esc(active.id) + '\')" class="rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap ' + (state.sharedCopiedId===active.id?'border-emerald-500/60 bg-emerald-600 text-white':'border-[#232B3A] bg-[#171E2A] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300') + '">' + (state.sharedCopiedId===active.id?'Copied!':'Share Link') + '</button>' +
           '<button onclick="copyEmbed(\'' + esc(active.id) + '\')" class="rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white ' + (state.copiedId===active.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]') + '">' + (state.copiedId===active.id?'Copied!':'Copy Embed') + '</button>' +
           '</div></div></div></div>' +
           '<div class="flex flex-col divide-y divide-[#232B3A] overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F] lg:col-span-4">' +
@@ -1013,13 +1112,19 @@
 
       document.getElementById('clipCountLabel').textContent = list.length + (list.length===1?' clip':' clips');
       document.getElementById('feedHeading').textContent = state.activeFilter === 'All Clips' ? 'Community Clip Feed' : state.activeFilter;
-      document.getElementById('clipGrid').innerHTML = list.length ? list.map(c =>
-        '<article class="flex flex-col overflow-hidden rounded-xl border border-[#232B3A] bg-[#11161F]">' +
+      document.getElementById('clipGrid').innerHTML = list.length ? list.map(c => {
+        const isHighlighted = state.highlightedClipId && state.highlightedClipId === c.id;
+        const desktopMp4 = isDesktopMp4(c);
+        return '<article id="clip-card-' + esc(c.id) + '" data-clip-id="' + esc(c.id) + '" class="flex flex-col overflow-hidden rounded-xl border transition-shadow ' + (isHighlighted ? 'border-emerald-400/80 bg-[#131C28] ring-2 ring-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.22)]' : 'border-[#232B3A] bg-[#11161F]') + '">' +
         '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(c.id) + '\')">' +
         (c.videoUrl ? '<video src="' + esc(c.videoUrl) + '" muted playsinline class="h-full w-full object-contain"></video>' : visualSvg(c)) +
+        (desktopMp4 ? '<div class="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-[#0B0E14]/90 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-300 backdrop-blur-sm"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Captured with HypeDrop</div>' : '') +
         '<div class="pointer-events-none absolute top-3 right-3 rounded bg-[#0B0E14]/85 px-2 py-0.5 font-mono text-[11px] text-slate-100">' + fmtDur(c.durationSec) + '</div></div>' +
         '<div class="flex flex-1 flex-col justify-between gap-4 p-4"><div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
         '<div class="font-mono text-[11px] text-slate-400"><span class="text-emerald-400">' + esc(c.region) + '</span> · ' + esc(c.mode) + ' · ' + esc(c.serverState) + '</div>' +
+        (isHighlighted ? '<span class="rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">Shared Clip</span>' : '') +
+        '</div>' +
         '<h3 class="mt-1.5 font-display text-base font-bold text-slate-100 cursor-pointer hover:text-emerald-300" onclick="openPlayer(\'' + esc(c.id) + '\')">' + esc(c.title) + '</h3>' +
         '<div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>' + esc(c.creatorHandle) + '</span><span class="text-slate-500">' + c.fileSizeMb.toFixed(1) + ' MB · ' + esc(c.createdAt) + '</span></div></div>' +
         '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex items-center justify-between gap-2"><div class="flex gap-1.5">' +
@@ -1027,13 +1132,17 @@
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'fire\')" class="rounded-md border px-2 py-1.5 font-mono text-xs ' + (state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400') + '">Fire ' + c.fireCount + '</button>' +
         (c.userId && state.session && state.session.user && state.session.user.id === c.userId ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
         '</div>' +
+        '<div class="flex items-center gap-1.5">' +
+        '<button onclick="shareClipLink(\'' + esc(c.id) + '\')" title="Copy direct clip URL" class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ' + (state.sharedCopiedId===c.id?'border-emerald-500/60 bg-emerald-600 text-white':'border-[#232B3A] bg-[#0B0E14] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300') + '">' +
+        '<svg viewBox="0 0 24 24" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
+        '<span>' + (state.sharedCopiedId===c.id?'Copied!':'Share') + '</span></button>' +
         '<button onclick="copyEmbed(\'' + esc(c.id) + '\')" class="rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap ' + (state.copiedId===c.id?'bg-emerald-600':'bg-[#5865F2] hover:bg-[#4752C4]') + '">' + (state.copiedId===c.id?'Copied!':'Copy Embed') + '</button>' +
-        '</div>' +
+        '</div></div>' +
         '<button onclick="downloadClip(\'' + esc(c.id) + '\')" ' + (state.downloadingId===c.id?'disabled':'') +
         ' class="w-full rounded-md border border-[#232B3A] bg-[#0B0E14] px-3 py-1.5 font-mono text-[11px] font-medium text-emerald-300 hover:border-emerald-500/50 hover:bg-emerald-500/10 disabled:opacity-60">' +
         (state.downloadingId===c.id ? 'Preparing WebM...' : '⬇ Download (<9.5MB)') +
-        '</button></div></div></article>'
-      ).join('') : '<div class="col-span-full rounded-xl border border-[#232B3A] bg-[#11161F] p-12 text-center text-sm text-slate-400">No clips match your filters.</div>';
+        '</button></div></div></article>';
+      }).join('') : '<div class="col-span-full rounded-xl border border-[#232B3A] bg-[#11161F] p-12 text-center text-sm text-slate-400">No clips match your filters.</div>';
 
       document.getElementById('dropTagPicker').innerHTML = TAGS.map(t => '<button type="button" onclick="state.selectedDropTag=\'' + t + '\';render()" class="rounded-lg px-3 py-1.5 text-xs font-medium ' + (state.selectedDropTag===t?'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50':'bg-[#0B0E14] text-slate-400') + '">' + t + '</button>').join('');
     }
@@ -1050,6 +1159,7 @@
       }
       if (changed) render();
       handleClipHash();
+      handleSharedClipParam();
     }
 
     // Event bindings
@@ -1057,7 +1167,7 @@
     document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; render(); });
     document.getElementById('closePlayerModal').onclick = () => {
       document.getElementById('playerModal').classList.add('hidden');
-      if (location.hash.startsWith('#clip=')) history.replaceState(null, '', location.pathname);
+      if (location.hash.startsWith('#clip=')) history.replaceState(null, '', location.pathname + location.search);
     };
     document.getElementById('openDropBtn').onclick = () => {
       const profile = getDiscordProfile(state.session);
@@ -1205,7 +1315,7 @@
         localStorage.setItem('hd_webhook', wh); state.webhookUrl = wh;
         setProgressUI(null, 'Uploading hypedrop-clip.webm (' + res.sizeMb.toFixed(2) + ' MB) to Discord...', 'bg-[#5865F2] animate-pulse', false);
         try {
-          const shareUrl = location.origin + location.pathname + '#clip=' + encodeURIComponent(newClip.id);
+          const shareUrl = shareUrlForClip(newClip.id);
           const payload = {
             username: 'HypeDrop · ROB RUN',
             content: 'New clip dropped on HypeDrop by **' + newClip.creatorHandle + '**',
@@ -1263,6 +1373,8 @@
     };
 
     render();
+    handleSharedClipParam();
+    syncDesktopVersion();
     if (sb) {
       sb.auth.getSession().then(({ data }) => {
         state.session = data ? data.session : null;
