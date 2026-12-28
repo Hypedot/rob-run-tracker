@@ -624,6 +624,371 @@
     }
   </style>
 <body>
+  <!-- HypeDrop Live: dormant unless the URL has ?user=. UI lives in a shadow root so styles never cross. -->
+  <div id="hypedrop-live-root" style="display:none;position:fixed;inset:0;z-index:99999;overflow:auto;background:#060709"></div>
+  <template id="hypedrop-live-template">
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      [hidden] { display: none !important; }
+      .app { all: initial; display: block; box-sizing: border-box; min-height: 100%; color: #fff; line-height: 1.5; font-family: 'Plus Jakarta Sans', sans-serif;
+        background: radial-gradient(circle at 15% 0%, rgba(6,182,212,.10), transparent 32%), radial-gradient(circle at 85% 100%, rgba(251,191,36,.07), transparent 30%), #060709; }
+      a { color: inherit; text-decoration: none; }
+      button, input { font: inherit; color: inherit; }
+      button { border: 0; background: none; cursor: pointer; }
+      h1, h2, h3, .brand, .btn { font-family: 'Outfit', sans-serif; }
+      .bar { position: sticky; top: 0; z-index: 5; background: rgba(6,7,9,.92); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(255,255,255,.1); }
+      .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+      .bar .wrap { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand { font-weight: 700; }
+      .cyan { color: #06B6D4; }
+      .nav { display: flex; gap: 20px; font-size: 12px; color: #9ca3af; }
+      .nav a:hover { color: #06B6D4; }
+      .btn { display: inline-block; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+      .btn-grad { background: linear-gradient(90deg, #06B6D4, #FBBF24); color: #060709; }
+      .btn-cyan { background: #06B6D4; color: #060709; }
+      .btn-gold { border: 1px solid rgba(251,191,36,.4); background: rgba(251,191,36,.1); color: #FBBF24; }
+      main.wrap { padding-top: 32px; padding-bottom: 40px; }
+      .status { margin-bottom: 20px; padding: 12px; border-radius: 8px; border: 1px solid rgba(6,182,212,.3); background: rgba(6,182,212,.1); color: #06B6D4; font-size: 14px; }
+      .eyebrow { font: 10px 'JetBrains Mono', monospace; letter-spacing: .24em; text-transform: uppercase; color: #06B6D4; }
+      .heading { font-size: 34px; margin-top: 6px; }
+      .muted { color: #9ca3af; font-size: 14px; margin-top: 6px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 28px; }
+      .panel { background: #1A1C23; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; }
+      .stream-card { text-align: left; overflow: hidden; }
+      .stream-card:hover { border-color: rgba(6,182,212,.5); }
+      .thumb { position: relative; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; font-size: 30px; color: #FF4655; background: linear-gradient(135deg, rgba(6,182,212,.15), #0D0E12); }
+      .thumb .pill { position: absolute; top: 12px; }
+      .card-body { padding: 16px; }
+      .card-body h3, .card-body p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .pill { padding: 5px 12px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(6,7,9,.6); }
+      .pill-live { left: 12px; border: 0; background: #FF4655; color: #fff; font: 700 10px 'JetBrains Mono', monospace; }
+      .pill-cyan { color: #06B6D4; border-color: rgba(6,182,212,.3); }
+      .pill-gold { color: #FBBF24; border-color: rgba(251,191,36,.3); }
+      .empty, .offline { text-align: center; padding: 40px 24px; margin-top: 28px; }
+      .offline { max-width: 576px; margin: 48px auto 0; }
+      .dot { color: #FF4655; font-size: 26px; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 22px; }
+      .theatre { display: flex; gap: 20px; align-items: stretch; }
+      .stage { flex: 1; min-width: 0; }
+      .video-box { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 0 40px rgba(6,182,212,.10); }
+      video { width: 100%; height: 100%; object-fit: contain; }
+      .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 14px; color: #d1d5db; background: linear-gradient(135deg, #1A1C23, #0D0E12); }
+      .video-box > .pill-live { position: absolute; top: 16px; padding: 6px 12px; animation: pulse 1.4s ease-in-out infinite; }
+      .controls { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
+      .controls button { padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,.7); font-size: 12px; }
+      @keyframes pulse { 50% { opacity: .65; } }
+      .info { margin-top: 16px; padding: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+      .info h1 { font-size: 22px; overflow-wrap: anywhere; }
+      .who { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #9ca3af; font-size: 14px; }
+      .pro { padding: 1px 8px; border-radius: 999px; background: linear-gradient(90deg, #FBBF24, #f59e0b); color: #060709; font-size: 9px; font-weight: 700; }
+      .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+      .chat { width: 340px; flex-shrink: 0; height: 620px; display: flex; flex-direction: column; overflow: hidden; }
+      .chat-head { padding: 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+      .chat-head h2 { font-size: 16px; }
+      .chat-head p { font-size: 10px; color: #6b7280; }
+      .messages { flex: 1; overflow-y: auto; padding: 16px; font-size: 12px; overflow-wrap: anywhere; }
+      .messages div { margin-bottom: 12px; }
+      .messages strong { color: #06B6D4; }
+      .messages p { color: #d1d5db; }
+      .chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+      .chat-form input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: #0D0E12; font-size: 12px; outline: none; }
+      .chat-form input:focus { border-color: #06B6D4; }
+      @media (max-width: 1023px) { .theatre { flex-direction: column; } .chat { width: 100%; height: 420px; } }
+      @media (max-width: 639px) { .nav { display: none; } .wrap { padding-left: 16px; padding-right: 16px; } .heading { font-size: 28px; } }
+    </style>
+    <div class="app">
+      <header class="bar">
+        <div class="wrap">
+          <a href="/" class="brand"><span class="cyan">HYPED // </span>HypeDrop Live</a>
+          <nav class="nav"><a href="/clips/">Clip Hub</a><a href="/">Server Tracker</a></nav>
+          <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+        </div>
+      </header>
+      <main class="wrap">
+        <div id="status" class="status" role="status" hidden></div>
+        <section id="directory" hidden>
+          <p class="eyebrow">HypeDrop Live Directory</p>
+          <h1 class="heading">Live Now on HypeDrop</h1>
+          <p class="muted">Watch active desktop streams from the HypeDrop community.</p>
+          <div id="directoryGrid" class="grid"></div>
+          <div id="directoryEmpty" class="panel empty" hidden>
+            <div class="dot">●</div>
+            <h2>No streams are live yet</h2>
+            <p class="muted">Be the first creator to go live from HypeDrop Desktop.</p>
+          </div>
+        </section>
+        <section id="theatre" class="theatre" hidden>
+          <div class="stage">
+            <div class="video-box">
+              <video id="video" autoplay playsinline muted></video>
+              <div id="placeholder" class="placeholder"></div>
+              <span class="pill pill-live">● LIVE</span>
+              <div class="controls"><button id="mute">Unmute</button><button id="fullscreen">Fullscreen</button></div>
+            </div>
+            <div class="panel info">
+              <div>
+                <h1 id="title"></h1>
+                <div class="who"><span id="streamer"></span><span id="pro" class="pro" hidden>PRO</span></div>
+              </div>
+              <div class="badges">
+                <span id="game" class="pill pill-cyan"></span>
+                <span id="quality" class="pill pill-gold"></span>
+                <span id="viewers" class="pill"></span>
+              </div>
+            </div>
+          </div>
+          <aside class="panel chat">
+            <div class="chat-head"><h2>Live Squad Chat</h2><p>Chat with desktop viewers in real time</p></div>
+            <div id="messages" class="messages"></div>
+            <div class="chat-form">
+              <input id="chatInput" maxlength="240" placeholder="Say something..." aria-label="Chat message" />
+              <button id="chatSend" class="btn btn-cyan">Send</button>
+            </div>
+          </aside>
+        </section>
+        <section id="offline" class="panel offline" hidden>
+          <div class="dot">●</div>
+          <h1 id="offlineTitle"></h1>
+          <p class="muted">The streamer may be starting a new broadcast or has ended their session.</p>
+          <div class="actions">
+            <button id="browse" class="btn btn-cyan">Browse Active Streams</button>
+            <a class="btn btn-gold" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </template>
+  <script>
+  (() => {
+    if (!new URLSearchParams(location.search).has('user')) return;
+
+    const root = document.getElementById('hypedrop-live-root');
+    const ui = root.attachShadow({ mode: 'open' });
+    ui.appendChild(document.getElementById('hypedrop-live-template').content.cloneNode(true));
+    const $ = id => ui.getElementById(id);
+    const readUser = () => (new URLSearchParams(location.search).get('user') || '').replace(/^@/, '').trim();
+    const setTitle = name => { document.title = name ? `${name} — HypeDrop Live` : 'HypeDrop Live'; };
+
+    window.HYPEDROP_LIVE = true; // stops the tracker rewriting the tab title
+    root.style.display = 'block';
+    document.documentElement.style.overflow = document.body.style.overflow = 'hidden';
+    setTitle(readUser());
+    document.addEventListener('DOMContentLoaded', () => {
+      for (const el of document.body.children) if (el !== root) el.inert = true;
+    });
+    // Under /live/ the tracker's relative URLs (manifest, sw.js) would resolve to the wrong folder.
+    if (location.pathname.startsWith('/live/')) {
+      document.head.appendChild(Object.assign(document.createElement('base'), { href: '/' }));
+    }
+    document.head.appendChild(Object.assign(document.createElement('link'), {
+      rel: 'stylesheet',
+      href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap'
+    }));
+
+    const showStatus = message => {
+      $('status').textContent = message;
+      $('status').hidden = !message;
+    };
+
+    function start() {
+      const db = window.supabase.createClient(
+        'https://tleofeyinfkwdlcfwhtx.supabase.co',
+        'sb_publishable_U66zt7rDIpTYrnWuFZN7LA_KIt1ZyO_'
+      );
+      const viewerId = `viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      let generation = 0;
+      let activeStream = null;
+      let channels = [];
+      let teardown = Promise.resolve();
+      let peer = null;
+      let chat = null;
+
+      const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+
+      function goTo(name) {
+        history.pushState({}, '', `${location.pathname}?user=${encodeURIComponent(name)}`);
+        route();
+      }
+
+      function leaveStream() {
+        const old = channels;
+        channels = [];
+        chat = null;
+        activeStream = null;
+        peer?.close();
+        peer = null;
+        $('video').srcObject = null;
+        $('messages').replaceChildren();
+        teardown = Promise.all([teardown, ...old.map(channel => db.removeChannel(channel))]);
+        return teardown;
+      }
+
+      async function loadDirectory(run) {
+        const { data, error } = await db.from('live_streams').select('*').eq('is_live', true).order('started_at', { ascending: false });
+        if (run !== generation) return;
+        $('directory').hidden = false;
+        if (error) return showStatus(`Unable to load live streams: ${error.message}`);
+        $('directoryGrid').replaceChildren(...data.map(stream => {
+          const card = el('button', 'panel stream-card');
+          const thumb = el('div', 'thumb', '●');
+          thumb.append(el('span', 'pill pill-live', 'LIVE'));
+          const body = el('div', 'card-body');
+          body.append(
+            el('h3', '', stream.title || 'Live Gameplay'),
+            el('p', 'muted', `@${stream.username} · ${stream.game || 'Gaming'} · ${stream.quality || '720p 60fps'}`)
+          );
+          card.append(thumb, body);
+          card.onclick = () => goTo(stream.username);
+          return card;
+        }));
+        $('directoryEmpty').hidden = data.length > 0;
+      }
+
+      function showDetails(stream) {
+        $('title').textContent = stream.title || 'Live Gameplay';
+        $('streamer').textContent = `@${stream.username}`;
+        $('pro').hidden = !stream.is_pro;
+        $('game').textContent = stream.game || 'Gaming';
+        $('quality').textContent = stream.quality || '720p 60fps';
+        $('viewers').textContent = `${Number(stream.viewer_count || 0)} viewers`;
+      }
+
+      function connectVideo(stream) {
+        const pc = peer = new RTCPeerConnection({
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+          ]
+        });
+        // Without these the offer has no media sections, so the desktop cannot send video back.
+        pc.addTransceiver('video', { direction: 'recvonly' });
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        const room = db.channel(`live-room-${stream.user_id}`);
+        const send = (type, data) => room.send({ type: 'broadcast', event: 'signal', payload: { from: viewerId, to: stream.user_id, type, data } });
+        const warn = error => console.warn('[HypeDrop Live] signaling:', error);
+
+        pc.ontrack = event => {
+          if ($('video').srcObject !== event.streams[0]) $('video').srcObject = event.streams[0];
+          $('placeholder').hidden = true;
+        };
+        pc.onicecandidate = event => { if (event.candidate) send('ice', event.candidate.toJSON()); };
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState !== 'failed') return;
+          $('placeholder').textContent = "Could not connect to the streamer's network.";
+          $('placeholder').hidden = false;
+        };
+        room.on('broadcast', { event: 'signal' }, async ({ payload }) => {
+          if (pc !== peer || payload?.to !== viewerId) return;
+          try {
+            if (payload.type === 'answer') await pc.setRemoteDescription(payload.data);
+            else if (payload.type === 'ice') await pc.addIceCandidate(payload.data);
+          } catch (error) { warn(error); }
+        }).subscribe(async state => {
+          if (state !== 'SUBSCRIBED' || pc !== peer || pc.localDescription) return;
+          try {
+            await pc.setLocalDescription(await pc.createOffer());
+            send('offer', pc.localDescription.toJSON());
+          } catch (error) { warn(error); }
+        });
+        channels.push(room);
+      }
+
+      function addMessage({ username, text } = {}) {
+        const row = el('div');
+        row.append(el('strong', '', username), el('p', '', text));
+        $('messages').append(row);
+        $('messages').scrollTop = $('messages').scrollHeight;
+      }
+
+      function connectChat(stream) {
+        // HypeDrop Desktop sends and receives chat on live-chat-<user_id>.
+        const channel = db.channel(`live-chat-${stream.user_id}`)
+          .on('broadcast', { event: 'chat' }, ({ payload }) => addMessage(payload))
+          .subscribe(state => { if (state === 'SUBSCRIBED' && channels.includes(channel)) chat = channel; });
+        channels.push(channel);
+      }
+
+      function sendChat() {
+        const text = $('chatInput').value.trim();
+        if (!text || !chat) return;
+        const payload = { username: 'Guest', text, timestamp: Date.now() };
+        chat.send({ type: 'broadcast', event: 'chat', payload });
+        addMessage(payload); // broadcasts are not echoed back to the sender
+        $('chatInput').value = '';
+      }
+
+      async function route() {
+        const run = ++generation;
+        const username = readUser();
+        setTitle(username);
+        await leaveStream();
+        if (run !== generation) return;
+        for (const id of ['directory', 'theatre', 'offline']) $(id).hidden = true;
+        showStatus('');
+        if (!username) return loadDirectory(run);
+
+        const { data, error } = await db.from('live_streams').select('*')
+          .ilike('username', username.replace(/[\\%_]/g, '\\$&'))
+          .order('is_live', { ascending: false })
+          .order('started_at', { ascending: false })
+          .limit(1);
+        if (run !== generation) return;
+        if (error) return showStatus(`Unable to load stream: ${error.message}`);
+
+        const stream = data[0];
+        if (!stream?.is_live) {
+          $('offlineTitle').textContent = `@${username} is currently offline`;
+          $('offline').hidden = false;
+          return;
+        }
+        activeStream = stream;
+        showDetails(stream);
+        $('placeholder').textContent = 'Connecting to live stream...';
+        $('placeholder').hidden = false;
+        $('theatre').hidden = false;
+        connectVideo(stream);
+        connectChat(stream);
+      }
+
+      db.channel('hypedrop-web-live-streams')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'live_streams' }, ({ new: row, old }) => {
+          const username = readUser().toLowerCase();
+          if (!username) return route();
+          if (activeStream) {
+            if ((row?.user_id || old?.user_id) !== activeStream.user_id) return;
+            if (!row?.is_live) return route();
+            showDetails(row);
+          } else if (row?.is_live && row.username?.toLowerCase() === username) {
+            route();
+          }
+        })
+        .subscribe();
+
+      $('chatSend').onclick = sendChat;
+      $('chatInput').onkeydown = event => { if (event.key === 'Enter') sendChat(); };
+      $('mute').onclick = () => {
+        $('video').muted = !$('video').muted;
+        $('mute').textContent = $('video').muted ? 'Unmute' : 'Mute';
+      };
+      $('fullscreen').onclick = () => $('video').requestFullscreen?.();
+      $('browse').onclick = () => goTo('');
+      window.addEventListener('popstate', route);
+      route();
+    }
+
+    const sdk = document.createElement('script');
+    sdk.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    sdk.onload = start;
+    sdk.onerror = () => showStatus('Could not load the live service. Check your connection and reload.');
+    document.head.appendChild(sdk);
+  })();
+  </script>
   <div id="refreshProgressBar"></div>
   <div class="container">
     <header>
@@ -3509,6 +3874,7 @@
     /* ---------- Live browser-tab title: "(2 Empty) Hyped — ROB RUN…" visible from a pinned tab ---------- */
     const BASE_TITLE = document.title;
     function updateTitle() {
+      if (window.HYPEDROP_LIVE) return;
       const hot = radar && Object.values(radar).some(r => r && liveRadar(r).status === "imminent");
       const title = `${hot ? "🔥 " : ""}${BASE_TITLE}`;
       if (document.title !== title) document.title = title;
