@@ -731,6 +731,18 @@
       .messages { flex: 1; overflow-y: auto; padding: 16px; font-size: 12px; overflow-wrap: anywhere; }
       .messages div { margin-bottom: 12px; }
       .messages strong { color: #06B6D4; }
+      .streamer-badge { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(255,70,85,.15); color: #FF4655; font-size: 9px; font-weight: 700; }
+      .video-box:fullscreen { border: 0; border-radius: 0; }
+      .menu { position: fixed; z-index: 9; width: 210px; padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: #12141C; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+      .menu button { display: block; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; font-size: 13px; font-weight: 600; }
+      .menu button:hover, .menu button:focus-visible { background: rgba(6,182,212,.22); }
+      .menu button[aria-checked="true"]::after { content: '✓'; float: right; color: #06B6D4; }
+      .stats { position: absolute; top: 52px; right: 16px; z-index: 3; width: 170px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.65); font: 10px/1.5 'JetBrains Mono', monospace; pointer-events: none; }
+      .stats strong { color: #06B6D4; }
+      .stats p { display: flex; justify-content: space-between; gap: 8px; }
+      .stats p span:first-child { color: #9ca3af; }
+      .copied { position: absolute; left: 50%; bottom: 64px; z-index: 3; transform: translateX(-50%); white-space: nowrap; color: #34d399; background: rgba(0,0,0,.8); }
+      #fullscreen { display: flex; align-items: center; }
       .messages p { color: #d1d5db; }
       .chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.1); }
       .chat-form input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: #0D0E12; font-size: 12px; outline: none; }
@@ -777,7 +789,23 @@
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="wave2" d="M19 5a10 10 0 0 1 0 14"/></svg>
                   </button>
                 </div>
-                <button id="fullscreen">Fullscreen</button>
+                <button id="fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="expandIcon" d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/><path id="collapseIcon" style="display:none" d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+                </button>
+              </div>
+              <div id="statsHud" class="stats" hidden>
+                <strong>Stream Stats</strong>
+                <p><span>Resolution</span><span id="statResolution">—</span></p>
+                <p><span>FPS</span><span id="statFps">—</span></p>
+                <p><span>Bitrate</span><span id="statBitrate">—</span></p>
+                <p><span>State</span><span id="statState">Connecting</span></p>
+              </div>
+              <span id="copied" class="pill copied" role="status" hidden></span>
+              <div id="contextMenu" class="menu" role="menu" hidden>
+                <button id="menuCopy" type="button" role="menuitem">Copy Watch Link</button>
+                <button id="menuFullscreen" type="button" role="menuitem">Enter Fullscreen</button>
+                <button id="menuProfile" type="button" role="menuitem">View Creator Profile</button>
+                <button id="menuStats" type="button" role="menuitemcheckbox" aria-checked="false">Stream Stats</button>
               </div>
             </div>
             <div class="panel info">
@@ -925,7 +953,14 @@
       let follow = { count: null, following: false, notify: false, busy: false };
       let followRun = 0;
       let sayGoodbye = null;
+      let statsTimer = null;
+      let lastStats = null;
+      let copiedTimer = null;
       const USERNAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
+      // Handles synced from a provider keep its format, which allows periods and longer names.
+      const HANDLE_RULE = /^[A-Za-z0-9_.]{2,32}$/;
+      const FALLBACK_NAME = /^user_(\d{4}|\d{7})$/;
+      let checkedFallbackFor = null;
       const pageUrl = () => location.href.split('#')[0];
       const usernameOf = () => user?.user_metadata?.username || '';
       const warnAccount = error => console.warn('[HypeDrop Live] account:', error);
@@ -944,30 +979,66 @@
         if (!(await isUsernameAvailable(username, userId))) throw new Error('Username is already taken');
       }
 
-      async function assignDefaultUsername() {
+      // Discord keeps the handle in full_name; other providers put a real name there, which is never published.
+      function oauthHandle(account) {
+        for (const identity of account?.identities ?? []) {
+          const data = identity.identity_data ?? {};
+          const handle = identity.provider === 'discord'
+            ? data.full_name || data.name?.split('#')[0]
+            : data.preferred_username || data.user_name;
+          if (typeof handle === 'string' && HANDLE_RULE.test(handle)) return handle;
+        }
+      }
+
+      async function storeUsername(username, userId) {
+        const { data, error } = await db.auth.updateUser({ data: { username } });
+        if (error) throw error;
+        // Keep an existing stream row, and therefore its watch link, on the new name.
+        await db.from('live_streams').update({ username }).eq('user_id', userId);
+        return data.user;
+      }
+
+      async function assignUsername() {
         // The cached session can be stale, e.g. when the name was chosen in HypeDrop Desktop.
         const { data, error } = await db.auth.getUser();
         if (error) throw error;
-        if (data.user.user_metadata?.username) {
+        const existing = data.user.user_metadata?.username;
+        if (!existing || FALLBACK_NAME.test(existing)) {
+          const handle = oauthHandle(data.user);
+          if (handle && (await isUsernameAvailable(handle, data.user.id))) {
+            user = await storeUsername(handle, data.user.id);
+            return handle;
+          }
+        }
+        if (existing) {
           await db.auth.refreshSession();
           user = data.user;
-          return usernameOf();
+          return existing;
         }
         for (let attempt = 0; attempt < 5; attempt++) {
           const candidate = `user_${Math.floor(1000000 + Math.random() * 9000000)}`;
           if (!(await isUsernameAvailable(candidate, data.user.id))) continue;
-          const update = await db.auth.updateUser({ data: { username: candidate } });
-          if (update.error) throw update.error;
-          user = update.data.user;
+          user = await storeUsername(candidate, data.user.id);
           return candidate;
         }
         throw new Error('Could not generate a free username. Please try again.');
       }
 
+      // An account with no name, or still on a fallback while its OAuth handle is unchecked.
+      const needsName = () => !usernameOf()
+        || (FALLBACK_NAME.test(usernameOf()) && checkedFallbackFor !== user.id && !!oauthHandle(user));
+
       function ensureUsername() {
-        if (usernameOf()) return Promise.resolve(usernameOf());
-        assigningName ||= assignDefaultUsername()
-          .then(name => { renderAccount(); return name; })
+        if (!needsName()) return Promise.resolve(usernameOf());
+        const current = usernameOf();
+        const userId = user.id;
+        assigningName ||= assignUsername()
+          .then(name => { checkedFallbackFor = userId; renderAccount(); return name; })
+          .catch(error => {
+            // A failed upgrade must not stop someone who already has a name from chatting.
+            if (current) return current;
+            throw error;
+          })
           .finally(() => { assigningName = null; });
         return assigningName;
       }
@@ -984,7 +1055,7 @@
         renderAccount();
         renderFollow();
         loadFollow();
-        if (user && !usernameOf()) ensureUsername().catch(warnAccount);
+        if (user && needsName()) ensureUsername().catch(warnAccount);
       }
 
       const escapeLike = value => value.replace(/[\\%_]/g, '\\$&');
@@ -1095,8 +1166,20 @@
         }));
       }
 
+      function toggleFullscreen() {
+        if (document.fullscreenElement) return document.exitFullscreen();
+        const box = ui.querySelector('.video-box');
+        if (box.requestFullscreen) return box.requestFullscreen();
+        $('video').webkitEnterFullscreen?.(); // iPhones can only fullscreen the video itself
+      }
+
+      function exitFullscreen() {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }
+
       function openProfile() {
         if (!activeStream) return;
+        exitFullscreen(); // the drawer would otherwise open behind the player
         $('profileName').textContent = `@${activeStream.username}`;
         $('avatar').textContent = activeStream.username.charAt(0).toUpperCase();
         $('profileModal').hidden = false;
@@ -1183,11 +1266,7 @@
         const account = user;
         if (!account) throw new Error('Please sign in again.');
         await assertUsernameAvailable(username, account.id);
-        const { data, error } = await db.auth.updateUser({ data: { username } });
-        if (error) throw error;
-        // Keep an existing stream row, and therefore its watch link, on the new name.
-        await db.from('live_streams').update({ username }).eq('user_id', account.id);
-        setUser(data.user);
+        setUser(await storeUsername(username, account.id));
         closeAuth();
       }
 
@@ -1229,6 +1308,74 @@
         route();
       }
 
+      function closeMenu() {
+        $('contextMenu').hidden = true;
+      }
+
+      function openMenu(event) {
+        event.preventDefault();
+        const menu = $('contextMenu');
+        if (event.composedPath().includes(menu)) return;
+        $('menuFullscreen').textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Enter Fullscreen';
+        menu.hidden = false;
+        const { width, height } = menu.getBoundingClientRect();
+        menu.style.left = `${Math.max(8, Math.min(event.clientX, innerWidth - width - 8))}px`;
+        menu.style.top = `${Math.max(8, Math.min(event.clientY, innerHeight - height - 8))}px`;
+      }
+
+      function showNotice(text) {
+        $('copied').textContent = text;
+        $('copied').hidden = false;
+        clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => { $('copied').hidden = true; }, 2500);
+      }
+
+      async function copyWatchLink() {
+        if (!activeStream) return;
+        try {
+          await navigator.clipboard.writeText(`https://hyped-rob-run-tracker.pages.dev/live/?user=${encodeURIComponent(activeStream.username)}`);
+          showNotice('Watch link copied!');
+        } catch {
+          showNotice('Could not copy the link.');
+        }
+      }
+
+      async function updateStats() {
+        const pc = peer;
+        const video = $('video');
+        let bytes = 0;
+        let frames = 0;
+        if (pc) {
+          (await pc.getStats()).forEach(report => {
+            if (report.type !== 'inbound-rtp') return;
+            bytes += report.bytesReceived ?? 0;
+            if (report.kind === 'video') frames = report.framesDecoded ?? 0;
+          });
+        }
+        const time = performance.now();
+        // Rates need two samples from the same connection.
+        const last = lastStats?.pc === pc ? lastStats : null;
+        const seconds = last ? (time - last.time) / 1000 : 0;
+        const connection = pc?.connectionState;
+        $('statResolution').textContent = video.videoWidth ? `${video.videoWidth}x${video.videoHeight}` : '—';
+        $('statFps').textContent = last ? Math.round((frames - last.frames) / seconds) : '—';
+        $('statBitrate').textContent = last ? `${Math.round(((bytes - last.bytes) * 8) / seconds / 1000)} kbps` : '—';
+        $('statState').textContent = connection === 'connected' ? 'Connected'
+          : connection === 'failed' || connection === 'disconnected' ? 'Disconnected'
+          : 'Connecting';
+        lastStats = { pc, bytes, frames, time };
+      }
+
+      function setStats(visible) {
+        $('statsHud').hidden = !visible;
+        $('menuStats').setAttribute('aria-checked', String(visible));
+        clearInterval(statsTimer);
+        lastStats = null;
+        if (!visible) return;
+        updateStats();
+        statsTimer = setInterval(updateStats, 1000);
+      }
+
       function leaveStream() {
         sayGoodbye?.();
         sayGoodbye = null;
@@ -1236,7 +1383,11 @@
         channels = [];
         chat = null;
         activeStream = null;
+        closeMenu();
+        setStats(false);
+        $('copied').hidden = true;
         closeProfile();
+        exitFullscreen();
         resetFollow();
         peer?.close();
         peer = null;
@@ -1329,9 +1480,13 @@
         channels.push(room);
       }
 
-      function addMessage({ username, text } = {}) {
+      function addMessage({ user_id, username, text } = {}) {
         const row = el('div');
-        row.append(el('strong', '', username), el('p', '', text));
+        row.append(el('strong', '', username));
+        if (user_id === activeStream?.user_id || username.toLowerCase() === activeStream?.username?.toLowerCase()) {
+          row.append(el('span', 'streamer-badge', '(Streamer)'));
+        }
+        row.append(el('p', '', text));
         $('messages').append(row);
         $('messages').scrollTop = $('messages').scrollHeight;
       }
@@ -1431,8 +1586,23 @@
       };
       $('volumeBtn').onclick = () => $('volumeBox').classList.toggle('open');
       window.addEventListener('pagehide', event => { if (!event.persisted) sayGoodbye?.(); });
-      // The browser's video context menu would otherwise expose its own mute controls.
-      $('video').oncontextmenu = event => event.preventDefault();
+      // Replaces the browser's video menu, which would also expose mute controls.
+      ui.querySelector('.video-box').addEventListener('contextmenu', openMenu);
+      for (const [id, action] of [
+        ['menuCopy', copyWatchLink],
+        ['menuFullscreen', toggleFullscreen],
+        ['menuProfile', openProfile],
+        ['menuStats', () => setStats($('statsHud').hidden)]
+      ]) {
+        $(id).onclick = () => { closeMenu(); action(); };
+      }
+      document.addEventListener('pointerdown', event => {
+        if (!event.composedPath().includes($('contextMenu'))) closeMenu();
+      }, true);
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); });
+      root.addEventListener('scroll', closeMenu);
+      window.addEventListener('resize', closeMenu);
+      window.addEventListener('blur', closeMenu);
       $('chatSignIn').onclick = () => openAuth(false);
       $('changeName').onclick = () => openAuth(true);
       // 'local' leaves HypeDrop Desktop and other devices signed in.
@@ -1445,7 +1615,15 @@
       $('authClose').onclick = closeAuth;
       // Deferred: calling Supabase from inside this callback can deadlock the client.
       db.auth.onAuthStateChange((_event, session) => setTimeout(() => setUser(session?.user || null), 0));
-      $('fullscreen').onclick = () => $('video').requestFullscreen?.();
+      $('fullscreen').onclick = toggleFullscreen;
+      document.addEventListener('fullscreenchange', () => {
+        closeMenu();
+        const active = !!document.fullscreenElement;
+        $('expandIcon').style.display = active ? 'none' : '';
+        $('collapseIcon').style.display = active ? '' : 'none';
+        $('fullscreen').title = active ? 'Exit fullscreen' : 'Fullscreen';
+        $('fullscreen').setAttribute('aria-label', $('fullscreen').title);
+      });
       $('browse').onclick = () => goTo('');
       window.addEventListener('popstate', route);
       route();
