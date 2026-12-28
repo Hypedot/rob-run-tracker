@@ -673,9 +673,51 @@
       .video-box { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 0 40px rgba(6,182,212,.10); }
       video { width: 100%; height: 100%; object-fit: contain; }
       .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; font-size: 14px; color: #d1d5db; background: linear-gradient(135deg, #1A1C23, #0D0E12); }
-      .video-box > .pill-live { position: absolute; top: 16px; padding: 6px 12px; animation: pulse 1.4s ease-in-out infinite; }
+      .video-head { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+      .video-head > * { pointer-events: auto; }
+      .video-head .pill-live { padding: 6px 12px; animation: pulse 1.4s ease-in-out infinite; }
+      .name-pill { max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; background: rgba(0,0,0,.7); }
+      .name-pill:hover { border-color: #06B6D4; color: #06B6D4; }
+      .volume { display: flex; align-items: center; border-radius: 8px; background: rgba(0,0,0,.7); }
+      .volume input { width: 0; opacity: 0; accent-color: #06B6D4; transition: width .2s, opacity .2s; cursor: pointer; }
+      .volume:hover input, .volume:focus-within input, .volume.open input { width: 100px; margin-left: 10px; opacity: 1; }
+      .controls .volume button { display: flex; align-items: center; background: none; }
+      .follow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; font-size: 12px; color: #9ca3af; }
+      .btn:disabled { opacity: .5; cursor: default; }
+      .drawer-wrap { justify-content: flex-end; padding: 0; }
+      .drawer { display: flex; flex-direction: column; width: 100%; max-width: 420px; height: 100%; border-radius: 16px 0 0 16px; overflow: hidden; }
+      .drawer-head { display: flex; align-items: center; gap: 14px; padding: 20px; border-bottom: 1px solid rgba(255,255,255,.1); }
+      .drawer-head > div:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .avatar { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #06B6D4; color: #060709; font-size: 22px; font-weight: 700; }
+      .drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
+      .clip-grid { display: grid; gap: 14px; margin-top: 12px; }
+      .clip video { height: auto; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; }
+      .clip p { font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
+      .drawer-actions { padding: 16px 20px; border-top: 1px solid rgba(255,255,255,.1); background: #12141C; }
+      .drawer-actions > .btn { width: 100%; letter-spacing: .08em; }
+      .member { display: flex; align-items: center; gap: 10px; }
+      .member strong { flex: 1; color: #9ca3af; }
+      .member strong.on { color: #34d399; }
+      .bell { background: #252832; }
+      .bell[aria-pressed="true"] { background: rgba(251,191,36,.25); box-shadow: inset 0 0 0 1px #FBBF24; }
+      #followError { color: #FF4655; font-size: 12px; }
       .controls { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
       .controls button { padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,.7); font-size: 12px; }
+      .controls { z-index: 3; }
+      .unlock { position: absolute; inset: 0; z-index: 2; width: 100%; background: rgba(0,0,0,.45); font-size: 16px; font-weight: 700; }
+      .muted-badge { position: absolute; left: 16px; bottom: 16px; z-index: 3; color: #FBBF24; background: rgba(0,0,0,.7); }
+      .chat-user { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 12px 12px; font-size: 11px; color: #9ca3af; }
+      .chat-user span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .chat-user button, .link { color: #06B6D4; }
+      .chat-gate { padding: 12px; border-top: 1px solid rgba(255,255,255,.1); }
+      .chat-gate .btn { width: 100%; }
+      .modal { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.75); }
+      .dialog { width: 100%; max-width: 360px; max-height: 100%; overflow: auto; padding: 24px; }
+      .dialog h2 { font-size: 18px; margin-bottom: 8px; }
+      .dialog input, .dialog .btn { display: block; width: 100%; margin-top: 10px; }
+      .dialog input { padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: #0D0E12; font-size: 14px; }
+      .dialog .link { display: block; margin-top: 12px; font-size: 12px; }
+      #authMessage { color: #FBBF24; font-size: 13px; }
       @keyframes pulse { 50% { opacity: .65; } }
       .info { margin-top: 16px; padding: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
       .info h1 { font-size: 22px; overflow-wrap: anywhere; }
@@ -720,15 +762,34 @@
         <section id="theatre" class="theatre" hidden>
           <div class="stage">
             <div class="video-box">
-              <video id="video" autoplay playsinline muted></video>
+              <video id="video" autoplay playsinline></video>
               <div id="placeholder" class="placeholder"></div>
-              <span class="pill pill-live">● LIVE</span>
-              <div class="controls"><button id="mute">Unmute</button><button id="fullscreen">Fullscreen</button></div>
+              <button id="unlockAudio" class="unlock" type="button" hidden>Tap to Enable Audio</button>
+              <div class="video-head">
+                <button id="creatorPill" class="pill name-pill" type="button" title="Open Creator Profile"></button>
+                <span class="pill pill-live">● LIVE</span>
+              </div>
+              <span id="streamMuted" class="pill muted-badge" hidden>Stream audio muted by streamer</span>
+              <div class="controls">
+                <div id="volumeBox" class="volume">
+                  <input id="volume" type="range" min="0" max="100" aria-label="Volume" />
+                  <button id="volumeBtn" type="button" aria-label="Volume settings">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="wave2" d="M19 5a10 10 0 0 1 0 14"/></svg>
+                  </button>
+                </div>
+                <button id="fullscreen">Fullscreen</button>
+              </div>
             </div>
             <div class="panel info">
               <div>
                 <h1 id="title"></h1>
                 <div class="who"><span id="streamer"></span><span id="pro" class="pro" hidden>PRO</span></div>
+                <div class="follow-row">
+                  <button id="follow" class="btn btn-cyan" type="button">Follow</button>
+                  <span id="followers"></span>
+                  <button id="followSignIn" class="link" type="button" hidden>Sign in to follow</button>
+                  <span id="followError" role="status"></span>
+                </div>
               </div>
               <div class="badges">
                 <span id="game" class="pill pill-cyan"></span>
@@ -738,11 +799,19 @@
             </div>
           </div>
           <aside class="panel chat">
-            <div class="chat-head"><h2>Live Squad Chat</h2><p>Chat with desktop viewers in real time</p></div>
+            <div class="chat-head"><h2>Live Chat</h2><p>Chat with desktop viewers in real time</p></div>
             <div id="messages" class="messages"></div>
-            <div class="chat-form">
+            <div id="chatForm" class="chat-form" hidden>
               <input id="chatInput" maxlength="240" placeholder="Say something..." aria-label="Chat message" />
               <button id="chatSend" class="btn btn-cyan">Send</button>
+            </div>
+            <div id="chatUser" class="chat-user" hidden>
+              <span id="chatName"></span>
+              <button id="changeName" type="button">Change username</button>
+              <button id="signOut" type="button">Sign out</button>
+            </div>
+            <div id="chatGate" class="chat-gate">
+              <button id="chatSignIn" class="btn btn-grad" type="button">Sign in to comment in Live Chat</button>
             </div>
           </aside>
         </section>
@@ -756,6 +825,54 @@
           </div>
         </section>
       </main>
+      <div id="profileModal" class="modal drawer-wrap" role="dialog" aria-modal="true" aria-labelledby="profileName" hidden>
+        <div class="panel drawer">
+          <div class="drawer-head">
+            <div id="avatar" class="avatar"></div>
+            <div>
+              <p class="eyebrow">Creator Profile</p>
+              <h2 id="profileName"></h2>
+              <p id="profileFollowers" class="muted"></p>
+            </div>
+            <button id="profileClose" class="link" type="button">Close</button>
+          </div>
+          <div class="drawer-body">
+            <h3>Public Clips</h3>
+            <div id="clipGrid" class="clip-grid"></div>
+          </div>
+          <div class="drawer-actions">
+            <p id="profileOwn" class="muted" hidden>This is your channel.</p>
+            <div id="profileMember" class="member" hidden>
+              <strong id="followState"></strong>
+              <button id="profileFollow" class="btn btn-cyan" type="button"></button>
+              <button id="bell" class="btn bell" type="button" aria-label="Live notifications">🔔</button>
+            </div>
+            <button id="profileGuest" class="btn btn-grad" type="button" hidden>SIGN IN</button>
+          </div>
+        </div>
+      </div>
+      <div id="authModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+        <div class="panel dialog">
+          <h2 id="authTitle"></h2>
+          <div id="signInPane">
+            <button id="discordSignIn" class="btn btn-cyan" type="button">Continue with Discord</button>
+            <button id="googleSignIn" class="btn btn-gold" type="button">Continue with Google</button>
+            <form id="emailForm">
+              <input id="email" type="email" required placeholder="Email" aria-label="Email" autocomplete="email" />
+              <input id="password" type="password" required minlength="6" placeholder="Password" aria-label="Password" autocomplete="current-password" />
+              <input id="signupName" maxlength="20" placeholder="Username (optional)" aria-label="Username" hidden />
+              <button id="emailSubmit" class="btn btn-grad" type="submit"></button>
+            </form>
+            <button id="toggleRegister" class="link" type="button"></button>
+          </div>
+          <form id="nameForm" hidden>
+            <input id="newName" required maxlength="20" placeholder="3–20 letters, numbers or underscores" aria-label="Username" />
+            <button class="btn btn-grad" type="submit">Save username</button>
+          </form>
+          <p id="authMessage" role="status"></p>
+          <button id="authClose" class="link" type="button">Close</button>
+        </div>
+      </div>
     </div>
   </template>
   <script>
@@ -802,6 +919,303 @@
       let teardown = Promise.resolve();
       let peer = null;
       let chat = null;
+      let user = null;
+      let assigningName = null;
+      let registering = false;
+      let follow = { count: null, following: false, notify: false, busy: false };
+      let followRun = 0;
+      let sayGoodbye = null;
+      const USERNAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
+      const pageUrl = () => location.href.split('#')[0];
+      const usernameOf = () => user?.user_metadata?.username || '';
+      const warnAccount = error => console.warn('[HypeDrop Live] account:', error);
+
+      async function isUsernameAvailable(username, userId) {
+        const { data, error } = await db.rpc('is_username_available', {
+          requested_username: username,
+          ...(userId ? { current_user_id: userId } : {})
+        });
+        if (error) throw error;
+        return data === true;
+      }
+
+      async function assertUsernameAvailable(username, userId) {
+        if (!USERNAME_RULE.test(username)) throw new Error('Username must be 3–20 letters, numbers or underscores');
+        if (!(await isUsernameAvailable(username, userId))) throw new Error('Username is already taken');
+      }
+
+      async function assignDefaultUsername() {
+        // The cached session can be stale, e.g. when the name was chosen in HypeDrop Desktop.
+        const { data, error } = await db.auth.getUser();
+        if (error) throw error;
+        if (data.user.user_metadata?.username) {
+          await db.auth.refreshSession();
+          user = data.user;
+          return usernameOf();
+        }
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const candidate = `user_${Math.floor(1000000 + Math.random() * 9000000)}`;
+          if (!(await isUsernameAvailable(candidate, data.user.id))) continue;
+          const update = await db.auth.updateUser({ data: { username: candidate } });
+          if (update.error) throw update.error;
+          user = update.data.user;
+          return candidate;
+        }
+        throw new Error('Could not generate a free username. Please try again.');
+      }
+
+      function ensureUsername() {
+        if (usernameOf()) return Promise.resolve(usernameOf());
+        assigningName ||= assignDefaultUsername()
+          .then(name => { renderAccount(); return name; })
+          .finally(() => { assigningName = null; });
+        return assigningName;
+      }
+
+      function renderAccount() {
+        $('chatForm').hidden = $('chatUser').hidden = !user;
+        $('chatGate').hidden = !!user;
+        $('chatName').textContent = usernameOf() ? `Chatting as @${usernameOf()}` : 'Setting up your username…';
+      }
+
+      function setUser(next) {
+        if (!next) $('chatInput').value = '';
+        user = next;
+        renderAccount();
+        renderFollow();
+        loadFollow();
+        if (user && !usernameOf()) ensureUsername().catch(warnAccount);
+      }
+
+      const escapeLike = value => value.replace(/[\\%_]/g, '\\$&');
+
+      function renderFollow() {
+        const signedIn = !!user;
+        const own = signedIn && activeStream?.user_id === user.id;
+        const followers = follow.count === null ? '— followers' : `${follow.count} follower${follow.count === 1 ? '' : 's'}`;
+        $('followers').textContent = $('profileFollowers').textContent = followers;
+        $('follow').hidden = own;
+        $('follow').textContent = follow.following ? 'Following' : 'Follow';
+        $('follow').disabled = $('profileFollow').disabled = follow.busy;
+        if (signedIn) $('followSignIn').hidden = true;
+        $('profileOwn').hidden = !own;
+        $('profileMember').hidden = !signedIn || own;
+        $('profileGuest').hidden = signedIn;
+        $('followState').textContent = follow.following ? 'Following' : 'Not Following';
+        $('followState').classList.toggle('on', follow.following);
+        $('profileFollow').textContent = follow.following ? 'Unfollow' : 'Follow';
+        $('bell').disabled = follow.busy || !follow.following;
+        $('bell').setAttribute('aria-pressed', String(follow.notify));
+        $('bell').title = !follow.following ? 'Follow to get live notifications'
+          : follow.notify ? 'Live notifications on' : 'Live notifications off';
+      }
+
+      function resetFollow() {
+        followRun++;
+        follow = { count: null, following: false, notify: false, busy: false };
+        $('followSignIn').hidden = true;
+        $('followError').textContent = '';
+        renderFollow();
+      }
+
+      async function loadFollow() {
+        const stream = activeStream;
+        if (!stream) return;
+        const run = ++followRun;
+        const pattern = escapeLike(stream.username);
+        const [total, own] = await Promise.all([
+          db.from('follows').select('id', { count: 'exact', head: true }).ilike('streamer_username', pattern),
+          user
+            ? db.from('follows').select('notify_live').eq('follower_id', user.id).ilike('streamer_username', pattern)
+            : { data: [] }
+        ]);
+        if (run !== followRun) return;
+        const rows = own.data || [];
+        Object.assign(follow, {
+          count: total.error ? null : total.count ?? 0,
+          following: rows.length > 0,
+          notify: rows.some(row => row.notify_live)
+        });
+        renderFollow();
+      }
+
+      async function saveFollow(optimistic, write) {
+        const stream = activeStream;
+        const account = user;
+        const current = follow;
+        if (current.busy || !stream || !account) return;
+        Object.assign(current, optimistic, { busy: true });
+        $('followError').textContent = '';
+        renderFollow();
+        try {
+          const { error } = await write(account.id, stream.username, escapeLike(stream.username));
+          // 23505: the row already exists, which is the state the viewer asked for.
+          if (error && error.code !== '23505') throw error;
+        } catch (error) {
+          $('followError').textContent = error.message || 'Could not update follow.';
+        }
+        await loadFollow();
+        current.busy = false;
+        renderFollow();
+      }
+
+      const step = delta => (follow.count === null ? null : Math.max(0, follow.count + delta));
+
+      const toggleFollow = () => follow.following
+        ? saveFollow({ following: false, notify: false, count: step(-1) }, (id, _name, pattern) =>
+            db.from('follows').delete().eq('follower_id', id).ilike('streamer_username', pattern))
+        : saveFollow({ following: true, count: step(1) }, (id, name) =>
+            db.from('follows').insert({ follower_id: id, streamer_username: name, notify_live: false }));
+
+      const toggleNotify = () => {
+        const notify = !follow.notify;
+        return saveFollow({ notify }, (id, _name, pattern) =>
+          db.from('follows').update({ notify_live: notify }).eq('follower_id', id).ilike('streamer_username', pattern));
+      };
+
+      async function loadClips(stream) {
+        const note = text => $('clipGrid').replaceChildren(el('p', 'muted', text));
+        note('Loading clips...');
+        // Desktop-published clips carry no user_id, so those are matched on the creator handle.
+        const byHandle = /^\w+$/.test(stream.username)
+          ? `,and(user_id.is.null,creator_handle.ilike.@${escapeLike(stream.username)})`
+          : '';
+        const { data, error } = await db.from('clips').select('*')
+          .or(`user_id.eq.${stream.user_id}${byHandle}`)
+          .order('created_at', { ascending: false })
+          .limit(24);
+        if (activeStream !== stream || $('profileModal').hidden) return;
+        if (error) return note('Could not load clips.');
+        if (!data.length) return note('No public clips yet.');
+        $('clipGrid').replaceChildren(...data.map(clip => {
+          const card = el('div', 'clip');
+          const video = Object.assign(el('video'), { src: clip.video_url, controls: true, preload: 'metadata', playsInline: true });
+          card.append(video, el('p', '', clip.title || 'Untitled Clip'));
+          return card;
+        }));
+      }
+
+      function openProfile() {
+        if (!activeStream) return;
+        $('profileName').textContent = `@${activeStream.username}`;
+        $('avatar').textContent = activeStream.username.charAt(0).toUpperCase();
+        $('profileModal').hidden = false;
+        renderFollow();
+        loadClips(activeStream);
+      }
+
+      function closeProfile() {
+        $('profileModal').hidden = true;
+        $('clipGrid').replaceChildren(); // also stops any clip that is playing
+      }
+
+      function setVolume(level) {
+        $('video').volume = level / 100;
+        $('volume').value = level;
+        $('wave1').style.display = level > 0 ? '' : 'none';
+        $('wave2').style.display = level >= 50 ? '' : 'none';
+      }
+
+      // iOS ignores video.volume (only the hardware buttons work), so the slider is hidden there.
+      const volumeSupported = (() => {
+        const probe = document.createElement('video');
+        probe.volume = 0.5;
+        return probe.volume === 0.5;
+      })();
+
+      function setRegistering(value) {
+        registering = value;
+        $('authTitle').textContent = value ? 'Create your account' : 'Sign in to HypeDrop';
+        $('signupName').hidden = !value;
+        $('password').autocomplete = value ? 'new-password' : 'current-password';
+        $('emailSubmit').textContent = value ? 'Create account' : 'Sign in with Email';
+        $('toggleRegister').textContent = value ? 'Have an account? Sign in' : 'New here? Create an account';
+        $('authMessage').textContent = '';
+      }
+
+      function openAuth(renaming) {
+        setRegistering(false);
+        $('signInPane').hidden = renaming;
+        $('nameForm').hidden = !renaming;
+        if (renaming) {
+          $('authTitle').textContent = 'Choose your username';
+          $('newName').value = usernameOf();
+        }
+        $('authModal').hidden = false;
+      }
+
+      const closeAuth = () => { $('authModal').hidden = true; $('password').value = ''; };
+
+      async function submitAuth(event, action) {
+        event.preventDefault();
+        const button = event.target.querySelector('[type=submit]');
+        button.disabled = true;
+        $('authMessage').textContent = '';
+        try { await action(); }
+        catch (error) { $('authMessage').textContent = error.message || 'Something went wrong.'; }
+        finally { button.disabled = false; }
+      }
+
+      async function emailAuth() {
+        const credentials = { email: $('email').value.trim(), password: $('password').value };
+        if (registering) {
+          const username = $('signupName').value.trim();
+          if (username) await assertUsernameAvailable(username);
+          const { data, error } = await db.auth.signUp({
+            ...credentials,
+            options: { emailRedirectTo: pageUrl(), data: username ? { username } : {} }
+          });
+          if (error) throw error;
+          if (!data.session) {
+            setRegistering(false);
+            $('authMessage').textContent = 'Check your email to confirm your account, then sign in.';
+            return;
+          }
+        } else {
+          const { error } = await db.auth.signInWithPassword(credentials);
+          if (error) throw error;
+        }
+        closeAuth();
+      }
+
+      async function saveUsername() {
+        const username = $('newName').value.trim();
+        const account = user;
+        if (!account) throw new Error('Please sign in again.');
+        await assertUsernameAvailable(username, account.id);
+        const { data, error } = await db.auth.updateUser({ data: { username } });
+        if (error) throw error;
+        // Keep an existing stream row, and therefore its watch link, on the new name.
+        await db.from('live_streams').update({ username }).eq('user_id', account.id);
+        setUser(data.user);
+        closeAuth();
+      }
+
+      async function signInWith(provider) {
+        const { error } = await db.auth.signInWithOAuth({ provider, options: { redirectTo: pageUrl() } });
+        if (error) $('authMessage').textContent = error.message;
+      }
+
+      // Autoplay with sound is often blocked until the viewer taps; keep the picture running until then.
+      function playWithSound() {
+        const video = $('video');
+        video.muted = false;
+        video.play().then(() => { $('unlockAudio').hidden = true; }).catch(error => {
+          if (error.name !== 'NotAllowedError') return;
+          video.muted = true;
+          video.play().catch(() => {});
+          $('unlockAudio').hidden = false;
+        });
+      }
+
+      // Drops guest and malformed messages. Broadcast channels are public, so this is not proof of identity.
+      function isChatMessage(message) {
+        return !!message
+          && typeof message.user_id === 'string' && /^[0-9a-f-]{36}$/i.test(message.user_id)
+          && typeof message.username === 'string' && !!message.username.trim() && message.username.length <= 40
+          && message.username.toLowerCase() !== 'guest'
+          && typeof message.text === 'string' && !!message.text.trim() && message.text.length <= 240;
+      }
 
       const el = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -816,13 +1230,19 @@
       }
 
       function leaveStream() {
+        sayGoodbye?.();
+        sayGoodbye = null;
         const old = channels;
         channels = [];
         chat = null;
         activeStream = null;
+        closeProfile();
+        resetFollow();
         peer?.close();
         peer = null;
         $('video').srcObject = null;
+        $('unlockAudio').hidden = true;
+        $('streamMuted').hidden = true;
         $('messages').replaceChildren();
         teardown = Promise.all([teardown, ...old.map(channel => db.removeChannel(channel))]);
         return teardown;
@@ -852,6 +1272,7 @@
       function showDetails(stream) {
         $('title').textContent = stream.title || 'Live Gameplay';
         $('streamer').textContent = `@${stream.username}`;
+        $('creatorPill').textContent = `@${stream.username}`;
         $('pro').hidden = !stream.is_pro;
         $('game').textContent = stream.game || 'Gaming';
         $('quality').textContent = stream.quality || '720p 60fps';
@@ -872,9 +1293,14 @@
         const room = db.channel(`live-room-${stream.user_id}`);
         const send = (type, data) => room.send({ type: 'broadcast', event: 'signal', payload: { from: viewerId, to: stream.user_id, type, data } });
         const warn = error => console.warn('[HypeDrop Live] signaling:', error);
+        // Lets the broadcaster drop this connection instead of reporting it as lost.
+        sayGoodbye = () => send('bye');
 
         pc.ontrack = event => {
-          if ($('video').srcObject !== event.streams[0]) $('video').srcObject = event.streams[0];
+          if ($('video').srcObject !== event.streams[0]) {
+            $('video').srcObject = event.streams[0];
+            playWithSound();
+          }
           $('placeholder').hidden = true;
         };
         pc.onicecandidate = event => { if (event.candidate) send('ice', event.candidate.toJSON()); };
@@ -886,9 +1312,13 @@
         room.on('broadcast', { event: 'signal' }, async ({ payload }) => {
           if (pc !== peer || payload?.to !== viewerId) return;
           try {
-            if (payload.type === 'answer') await pc.setRemoteDescription(payload.data);
-            else if (payload.type === 'ice') await pc.addIceCandidate(payload.data);
+            if (payload.type === 'answer') {
+              $('streamMuted').hidden = !payload.streamMuted;
+              await pc.setRemoteDescription(payload.data);
+            } else if (payload.type === 'ice') await pc.addIceCandidate(payload.data);
           } catch (error) { warn(error); }
+        }).on('broadcast', { event: 'audio-state' }, ({ payload }) => {
+          if (pc === peer && payload?.from === stream.user_id) $('streamMuted').hidden = !payload.streamMuted;
         }).subscribe(async state => {
           if (state !== 'SUBSCRIBED' || pc !== peer || pc.localDescription) return;
           try {
@@ -909,18 +1339,26 @@
       function connectChat(stream) {
         // HypeDrop Desktop sends and receives chat on live-chat-<user_id>.
         const channel = db.channel(`live-chat-${stream.user_id}`)
-          .on('broadcast', { event: 'chat' }, ({ payload }) => addMessage(payload))
+          .on('broadcast', { event: 'chat' }, ({ payload }) => { if (isChatMessage(payload)) addMessage(payload); })
           .subscribe(state => { if (state === 'SUBSCRIBED' && channels.includes(channel)) chat = channel; });
         channels.push(channel);
       }
 
-      function sendChat() {
+      async function sendChat() {
         const text = $('chatInput').value.trim();
-        if (!text || !chat) return;
-        const payload = { username: 'Guest', text, timestamp: Date.now() };
-        chat.send({ type: 'broadcast', event: 'chat', payload });
-        addMessage(payload); // broadcasts are not echoed back to the sender
+        const account = user;
+        const channel = chat;
+        if (!account || !text || !channel) return;
         $('chatInput').value = '';
+        try {
+          const payload = { user_id: account.id, username: await ensureUsername(), text, timestamp: Date.now() };
+          if (chat !== channel) return; // switched streams meanwhile
+          channel.send({ type: 'broadcast', event: 'chat', payload });
+          addMessage(payload); // broadcasts are not echoed back to the sender
+        } catch (error) {
+          $('chatInput').value = text;
+          warnAccount(error);
+        }
       }
 
       async function route() {
@@ -949,6 +1387,7 @@
         }
         activeStream = stream;
         showDetails(stream);
+        loadFollow();
         $('placeholder').textContent = 'Connecting to live stream...';
         $('placeholder').hidden = false;
         $('theatre').hidden = false;
@@ -972,10 +1411,40 @@
 
       $('chatSend').onclick = sendChat;
       $('chatInput').onkeydown = event => { if (event.key === 'Enter') sendChat(); };
-      $('mute').onclick = () => {
-        $('video').muted = !$('video').muted;
-        $('mute').textContent = $('video').muted ? 'Unmute' : 'Mute';
+      $('unlockAudio').onclick = playWithSound;
+      $('creatorPill').onclick = openProfile;
+      $('profileClose').onclick = closeProfile;
+      $('profileGuest').onclick = () => openAuth(false);
+      $('follow').onclick = () => (user ? toggleFollow() : ($('followSignIn').hidden = false));
+      $('followSignIn').onclick = () => openAuth(false);
+      $('profileFollow').onclick = toggleFollow;
+      $('bell').onclick = toggleNotify;
+      if (volumeSupported) {
+        const saved = Number(localStorage.getItem('hd_viewer_volume') ?? 100);
+        setVolume(Number.isFinite(saved) ? Math.min(100, Math.max(0, saved)) : 100);
+      } else {
+        $('volumeBox').hidden = true;
+      }
+      $('volume').oninput = () => {
+        setVolume(Number($('volume').value));
+        localStorage.setItem('hd_viewer_volume', $('volume').value);
       };
+      $('volumeBtn').onclick = () => $('volumeBox').classList.toggle('open');
+      window.addEventListener('pagehide', event => { if (!event.persisted) sayGoodbye?.(); });
+      // The browser's video context menu would otherwise expose its own mute controls.
+      $('video').oncontextmenu = event => event.preventDefault();
+      $('chatSignIn').onclick = () => openAuth(false);
+      $('changeName').onclick = () => openAuth(true);
+      // 'local' leaves HypeDrop Desktop and other devices signed in.
+      $('signOut').onclick = () => db.auth.signOut({ scope: 'local' }).catch(warnAccount);
+      $('discordSignIn').onclick = () => signInWith('discord');
+      $('googleSignIn').onclick = () => signInWith('google');
+      $('toggleRegister').onclick = () => setRegistering(!registering);
+      $('emailForm').onsubmit = event => submitAuth(event, emailAuth);
+      $('nameForm').onsubmit = event => submitAuth(event, saveUsername);
+      $('authClose').onclick = closeAuth;
+      // Deferred: calling Supabase from inside this callback can deadlock the client.
+      db.auth.onAuthStateChange((_event, session) => setTimeout(() => setUser(session?.user || null), 0));
       $('fullscreen').onclick = () => $('video').requestFullscreen?.();
       $('browse').onclick = () => goTo('');
       window.addEventListener('popstate', route);
