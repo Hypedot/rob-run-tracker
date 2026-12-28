@@ -375,12 +375,12 @@
     }
 
     const SEED_CLIPS = [
-      { id:'rr-vault-14', title:'Silent 3-Man Bank Vault Crack Before Federal Siren', summary:'Disabled the upper laser relay with 14 seconds left on the drill cycle and swept six armored duffel bags out through the service shaft.', category:'Bank Vault Heists', gameTitle:'ROB RUN', region:'EU', mode:'Veterans', serverState:'State 014', wipeAge:'1h 12m into wipe', creatorHandle:'@kestrel_ops', durationSec:47, resolution:'1080p60', fileSizeMb:8.8, upvotes:428, fireCount:312, createdAt:'2h ago', timestampMs:Date.now()-7200000, visual:'vault' },
-      { id:'rr-tunnel-29', title:'Zero-Tire Tunnel Escape vs. 4-Car Federal Raid', summary:'Caught spike strips at the overpass exit, held the rear SUV drift across wet concrete, and juked the interceptor convoy into the drainage ramp.', category:'Federal Raid Escapes', gameTitle:'ROB RUN', region:'NA', mode:'Veterans', serverState:'State 029', wipeAge:'18h into wipe', creatorHandle:'@mako_driver', durationSec:54, resolution:'1080p60', fileSizeMb:9.1, upvotes:389, fireCount:274, createdAt:'5h ago', timestampMs:Date.now()-18000000, visual:'chase' },
-      { id:'rr-rooftop-08', title:'Final-Second Helipad Exfil Through Crossfire Rain', summary:'Two downed crew members dragged across the roof deck under amber chopper wash while a rival four-stack pushed the stairwell.', category:'Federal Raid Escapes', gameTitle:'ROB RUN', region:'EU', mode:'Veterans', serverState:'State 008', wipeAge:'1d 4h into wipe', creatorHandle:'@sable_tv', durationSec:39, resolution:'720p60', fileSizeMb:7.4, upvotes:356, fireCount:248, createdAt:'7h ago', timestampMs:Date.now()-25200000, visual:'exfil' },
-      { id:'rr-fresh-41', title:'First Armored Van Lock-On 11 Minutes After Wipe', summary:'Tracked the fresh server pop spike from Hyped Tracker and locked the unguarded front lobby before the second crew loaded.', category:'Fresh Wipe (<2h)', gameTitle:'ROB RUN', region:'NA', mode:'First-Timers', serverState:'State 041', wipeAge:'11m into wipe', creatorHandle:'@nora_runs', durationSec:42, resolution:'720p60', fileSizeMb:8.2, upvotes:241, fireCount:164, createdAt:'9h ago', timestampMs:Date.now()-32400000, visual:'radar' },
-      { id:'rr-thermal-19', title:'Solo Thermal Lance Breach on Level 4 Steel Door', summary:'Held off the corridor flank solo while waiting for the thermal lance cut to complete at 98%. Clean keycard grab with 8 HP left.', category:'Bank Vault Heists', gameTitle:'ROB RUN', region:'EU', mode:'First-Timers', serverState:'State 019', wipeAge:'44m into wipe', creatorHandle:'@torq_breach', durationSec:36, resolution:'1080p60', fileSizeMb:8.9, upvotes:214, fireCount:139, createdAt:'12h ago', timestampMs:Date.now()-43200000, visual:'breach' },
-      { id:'og-dock-04', title:'Crane Overwatch Triple Wipe at Industrial Dockyard', summary:'Off-night squad lobby outside ROB RUN: caught an extraction squad under the north sodium lamps with suppressed shots.', category:'Other Games', gameTitle:'Port Lockdown', region:'APAC', mode:'Standard', serverState:'Dock-04', wipeAge:'Night Rotation', creatorHandle:'@riko_fps', durationSec:33, resolution:'1080p60', fileSizeMb:7.9, upvotes:178, fireCount:112, createdAt:'16h ago', timestampMs:Date.now()-57600000, visual:'radar' }
+      { id:'rr-vault-14', isDemo:true, title:'Silent 3-Man Bank Vault Crack Before Federal Siren', summary:'Disabled the upper laser relay with 14 seconds left on the drill cycle and swept six armored duffel bags out through the service shaft.', category:'Bank Vault Heists', gameTitle:'ROB RUN', region:'EU', mode:'Veterans', serverState:'State 014', wipeAge:'1h 12m into wipe', creatorHandle:'@kestrel_ops', durationSec:47, resolution:'1080p60', fileSizeMb:8.8, upvotes:428, fireCount:312, createdAt:'2h ago', timestampMs:Date.now()-7200000, visual:'vault' },
+      { id:'rr-tunnel-29', isDemo:true, title:'Zero-Tire Tunnel Escape vs. 4-Car Federal Raid', summary:'Caught spike strips at the overpass exit, held the rear SUV drift across wet concrete, and juked the interceptor convoy into the drainage ramp.', category:'Federal Raid Escapes', gameTitle:'ROB RUN', region:'NA', mode:'Veterans', serverState:'State 029', wipeAge:'18h into wipe', creatorHandle:'@mako_driver', durationSec:54, resolution:'1080p60', fileSizeMb:9.1, upvotes:389, fireCount:274, createdAt:'5h ago', timestampMs:Date.now()-18000000, visual:'chase' },
+      { id:'rr-rooftop-08', isDemo:true, title:'Final-Second Helipad Exfil Through Crossfire Rain', summary:'Two downed crew members dragged across the roof deck under amber chopper wash while a rival four-stack pushed the stairwell.', category:'Federal Raid Escapes', gameTitle:'ROB RUN', region:'EU', mode:'Veterans', serverState:'State 008', wipeAge:'1d 4h into wipe', creatorHandle:'@sable_tv', durationSec:39, resolution:'720p60', fileSizeMb:7.4, upvotes:356, fireCount:248, createdAt:'7h ago', timestampMs:Date.now()-25200000, visual:'exfil' },
+      { id:'rr-fresh-41', isDemo:true, title:'First Armored Van Lock-On 11 Minutes After Wipe', summary:'Tracked the fresh server pop spike from Hyped Tracker and locked the unguarded front lobby before the second crew loaded.', category:'Fresh Wipe (<2h)', gameTitle:'ROB RUN', region:'NA', mode:'First-Timers', serverState:'State 041', wipeAge:'11m into wipe', creatorHandle:'@nora_runs', durationSec:42, resolution:'720p60', fileSizeMb:8.2, upvotes:241, fireCount:164, createdAt:'9h ago', timestampMs:Date.now()-32400000, visual:'radar' },
+      { id:'rr-thermal-19', isDemo:true, title:'Solo Thermal Lance Breach on Level 4 Steel Door', summary:'Held off the corridor flank solo while waiting for the thermal lance cut to complete at 98%. Clean keycard grab with 8 HP left.', category:'Bank Vault Heists', gameTitle:'ROB RUN', region:'EU', mode:'First-Timers', serverState:'State 019', wipeAge:'44m into wipe', creatorHandle:'@torq_breach', durationSec:36, resolution:'1080p60', fileSizeMb:8.9, upvotes:214, fireCount:139, createdAt:'12h ago', timestampMs:Date.now()-43200000, visual:'breach' },
+      { id:'og-dock-04', isDemo:true, title:'Crane Overwatch Triple Wipe at Industrial Dockyard', summary:'Off-night squad lobby outside ROB RUN: caught an extraction squad under the north sodium lamps with suppressed shots.', category:'Other Games', gameTitle:'Port Lockdown', region:'APAC', mode:'Standard', serverState:'Dock-04', wipeAge:'Night Rotation', creatorHandle:'@riko_fps', durationSec:33, resolution:'1080p60', fileSizeMb:7.9, upvotes:178, fireCount:112, createdAt:'16h ago', timestampMs:Date.now()-57600000, visual:'radar' }
     ];
 
     function getSharedClipParam() {
@@ -508,6 +508,7 @@
         downloadFilename: slugify(row.title || 'clip', ext),
         isUserSubmitted: true,
         isCloud: true,
+        isDemo: false,
         visual: row.category === 'Bank Vault Heists' ? 'vault' : row.category === 'Federal Raid Escapes' ? 'chase' : 'radar',
       };
     }
@@ -553,24 +554,22 @@
       return { userId: session.user.id, username, handle, avatarUrl, initials };
     }
 
-    async function checkModeratorStatus() {
-      const uid = state.session && state.session.user ? state.session.user.id : null;
-      if (!sb || !uid) {
+    async function syncModeratorStatus() {
+      if (!sb || !state.session || !state.session.user) {
         state.isModerator = false;
         render();
         return;
       }
+      const uid = state.session.user.id;
       try {
-        const { data, error } = await sb
+        const { data } = await sb
           .from('moderators')
           .select('user_id')
           .eq('user_id', uid)
           .maybeSingle();
-        if (error) throw error;
         const latestUid = state.session && state.session.user ? state.session.user.id : null;
         state.isModerator = latestUid === uid ? Boolean(data) : false;
-      } catch (err) {
-        console.warn('checkModeratorStatus failed:', err);
+      } catch {
         state.isModerator = false;
       }
       render();
@@ -652,7 +651,7 @@
 
       if (state.isModerator) {
         const modBadge = document.createElement('span');
-        modBadge.className = 'inline-flex items-center rounded-full border border-amber-500/40 bg-gradient-to-r from-amber-500/20 to-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-amber-300';
+        modBadge.className = 'inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-amber-300';
         modBadge.textContent = 'MOD';
         wrap.appendChild(modBadge);
       }
@@ -693,13 +692,17 @@
     async function deleteUserClip(id) {
       const found = state.userClips.find(c => c.id === id);
       const currentUid = state.session && state.session.user ? state.session.user.id : null;
-      if (!found || !currentUid || (found.userId !== currentUid && !state.isModerator)) {
+      const canDelete = Boolean(found && !found.isDemo && (state.isModerator || (currentUid && found.userId === currentUid)));
+      if (!canDelete) {
         toast('Only the clip owner or a moderator can delete this clip');
+        return;
+      }
+      if (!window.confirm('Delete "' + found.title + '"? This cannot be undone.')) {
         return;
       }
       if (sb && found.isCloud) {
         try {
-          const { error } = await sb.from('clips').delete().eq('id', id);
+          const { error } = await sb.from('clips').delete().eq('id', found.id);
           if (error) throw error;
           const storagePath = extractStoragePath(found.videoUrl);
           if (storagePath) {
@@ -717,6 +720,7 @@
         localStorage.setItem('hd_clips', JSON.stringify(state.userClips.map(c => ({ ...c, videoUrl: undefined }))));
         await deleteClipBlob(id);
       }
+      document.getElementById('playerModal').classList.add('hidden');
       render();
       toast('Clip deleted');
     }
@@ -1170,7 +1174,7 @@
       document.getElementById('clipGrid').innerHTML = list.length ? list.map(c => {
         const isHighlighted = state.highlightedClipId && state.highlightedClipId === c.id;
         const desktopMp4 = isDesktopMp4(c);
-        const canDelete = Boolean((c.isCloud || c.isUserSubmitted) && state.session && state.session.user && (c.userId === state.session.user.id || state.isModerator));
+        const canDelete = Boolean(!c.isDemo && (state.isModerator || (state.session && state.session.user && c.userId === state.session.user.id)));
         return '<article id="clip-card-' + esc(c.id) + '" data-clip-id="' + esc(c.id) + '" class="flex flex-col overflow-hidden rounded-xl border transition-shadow ' + (isHighlighted ? 'border-emerald-400/80 bg-[#131C28] ring-2 ring-emerald-400/70 shadow-[0_0_28px_rgba(16,185,129,0.22)]' : 'border-[#232B3A] bg-[#11161F]') + '">' +
         '<div class="relative aspect-video w-full cursor-pointer overflow-hidden bg-black" onclick="openPlayer(\'' + esc(c.id) + '\')">' +
         (c.videoUrl ? '<video src="' + esc(c.videoUrl) + '" muted playsinline class="h-full w-full object-contain"></video>' : visualSvg(c)) +
@@ -1183,12 +1187,12 @@
         '</div>' +
         '<h3 class="mt-1.5 font-display text-base font-bold text-slate-100 cursor-pointer hover:text-emerald-300" onclick="openPlayer(\'' + esc(c.id) + '\')">' + esc(c.title) + '</h3>' +
         '<div class="mt-2 flex justify-between font-mono text-xs text-slate-400"><span>' + esc(c.creatorHandle) + '</span><span class="text-slate-500">' + c.fileSizeMb.toFixed(1) + ' MB · ' + esc(c.createdAt) + '</span></div></div>' +
-        '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex items-center justify-between gap-2"><div class="flex gap-1.5">' +
+        '<div class="flex flex-col gap-2 border-t border-[#232B3A] pt-3"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-1.5">' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'up\')" class="rounded-md border px-2.5 py-1.5 font-mono text-xs ' + (state.upvotes[c.id]?'border-emerald-500/50 bg-emerald-500/15 text-emerald-300':'border-[#232B3A] bg-[#171E2A] text-slate-300') + '">▲ ' + c.upvotes + '</button>' +
         '<button onclick="toggleVote(\'' + esc(c.id) + '\',\'fire\')" class="rounded-md border px-2 py-1.5 font-mono text-xs ' + (state.fires[c.id]?'border-amber-500/50 bg-amber-500/15 text-amber-300':'border-[#232B3A] bg-[#171E2A] text-slate-400') + '">Fire ' + c.fireCount + '</button>' +
-        (canDelete ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="rounded-md px-2 py-1 text-xs text-slate-500 hover:text-rose-400">✕</button>' : '') +
         '</div>' +
-        '<div class="flex items-center gap-1.5">' +
+        '<div class="flex flex-wrap items-center gap-1.5">' +
+        (canDelete ? '<button onclick="deleteUserClip(\'' + esc(c.id) + '\')" title="Delete clip" class="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:text-rose-200 whitespace-nowrap">✕ Delete</button>' : '') +
         '<button onclick="shareClipLink(\'' + esc(c.id) + '\')" title="Copy direct clip URL" class="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap ' + (state.sharedCopiedId===c.id?'border-emerald-500/60 bg-emerald-600 text-white':'border-[#232B3A] bg-[#0B0E14] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300') + '">' +
         '<svg viewBox="0 0 24 24" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
         '<span>' + (state.sharedCopiedId===c.id?'Copied!':'Share') + '</span></button>' +
@@ -1310,6 +1314,7 @@
         downloadFilename: slugify(title),
         isUserSubmitted: true,
         isCloud: false,
+        isDemo: false,
         visual: state.selectedDropTag === 'Bank Vault Heists' ? 'vault' : state.selectedDropTag === 'Federal Raid Escapes' ? 'chase' : 'radar',
       };
 
@@ -1434,11 +1439,11 @@
     if (sb) {
       sb.auth.getSession().then(({ data }) => {
         state.session = data ? data.session : null;
-        checkModeratorStatus();
+        syncModeratorStatus();
       }).catch(() => {});
       sb.auth.onAuthStateChange((_event, session) => {
         state.session = session || null;
-        checkModeratorStatus();
+        syncModeratorStatus();
       });
       loadCloudClips();
     } else {
