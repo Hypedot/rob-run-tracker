@@ -744,6 +744,7 @@
       .messages div { margin-bottom: 12px; }
       .messages strong { color: #06B6D4; }
       .streamer-badge { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(255,70,85,.15); color: #FF4655; font-size: 9px; font-weight: 700; }
+      .level-badge { margin-left: 6px; color: #FBBF24; font-size: 9px; }
       .video-box:fullscreen { border: 0; border-radius: 0; }
       .menu { position: fixed; z-index: 9; width: 210px; padding: 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: #12141C; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
       .menu button { display: block; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; font-size: 13px; font-weight: 600; }
@@ -767,7 +768,10 @@
         <div class="wrap">
           <a href="/" class="brand"><span class="cyan">HYPED // </span>HypeDrop Live</a>
           <nav class="nav"><a href="/clips/">Clip Hub</a><a href="/">Server Tracker</a></nav>
-          <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+          <div>
+            <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+            <p class="muted" style="font-size:10px;margin-top:7px">First-time Windows tip: If SmartScreen appears, click More info → Run anyway.</p>
+          </div>
         </div>
       </header>
       <main class="wrap">
@@ -787,6 +791,7 @@
           <div class="stage">
             <div class="video-box">
               <video id="video" autoplay playsinline></video>
+              <div id="watchTogether" hidden style="position:absolute;inset:0;z-index:1;background:#000"></div>
               <div id="placeholder" class="placeholder"></div>
               <button id="unlockAudio" class="unlock" type="button" hidden>Tap to Enable Audio</button>
               <div class="video-head">
@@ -861,7 +866,10 @@
           <p class="muted">The streamer may be starting a new broadcast or has ended their session.</p>
           <div class="actions">
             <button id="browse" class="btn btn-cyan">Browse Active Streams</button>
-            <a class="btn btn-gold" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+            <div>
+              <a class="btn btn-gold" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+              <p class="muted" style="font-size:10px;margin-top:7px">First-time Windows tip: If SmartScreen appears, click More info → Run anyway.</p>
+            </div>
           </div>
         </section>
       </main>
@@ -1464,6 +1472,16 @@
         $('game').textContent = stream.game || 'Gaming';
         $('quality').textContent = stream.quality || '720p 60fps';
         $('viewers').textContent = `${Number(stream.viewer_count || 0)} viewers`;
+        if (stream.stream_mode === 'watch_together' && stream.watch_url) {
+          const host = $('watchTogether');
+          host.hidden = false;
+          if (/youtube\.com|youtu\.be/i.test(stream.watch_url)) {
+            const match = stream.watch_url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
+            if (match?.[1]) host.innerHTML = `<iframe title="Watch Together" src="https://www.youtube.com/embed/${match[1]}?enablejsapi=1&rel=0" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture"></iframe>`;
+          } else {
+            host.innerHTML = `<video controls autoplay playsinline src="${stream.watch_url.replace(/"/g, '&quot;')}" style="width:100%;height:100%;object-fit:contain"></video>`;
+          }
+        }
       }
 
       function connectVideo(stream) {
@@ -1480,6 +1498,21 @@
         const room = db.channel(`live-room-${stream.user_id}`);
         const send = (type, data) => room.send({ type: 'broadcast', event: 'signal', payload: { from: viewerId, to: stream.user_id, type, data } });
         const warn = error => console.warn('[HypeDrop Live] signaling:', error);
+        room.on('broadcast', { event: 'watch-playback' }, ({ payload }) => {
+          if (!payload || payload.videoUrl !== stream.watch_url) return;
+          const host = $('watchTogether');
+          host.hidden = false;
+          if (/youtube\.com|youtu\.be/i.test(payload.videoUrl)) {
+            const match = payload.videoUrl.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
+            if (match?.[1]) host.innerHTML = `<iframe title="Watch Together" src="https://www.youtube.com/embed/${match[1]}?enablejsapi=1&rel=0" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture"></iframe>`;
+          } else {
+            host.innerHTML = `<video controls autoplay playsinline src="${payload.videoUrl.replace(/"/g, '&quot;')}" style="width:100%;height:100%;object-fit:contain"></video>`;
+            const partyVideo = host.querySelector('video');
+            if (partyVideo && payload.currentTime) partyVideo.currentTime = payload.currentTime;
+            if (partyVideo && payload.action === 'pause') partyVideo.pause();
+            if (partyVideo && payload.action === 'play') partyVideo.play().catch(() => {});
+          }
+        });
         // Lets the broadcaster drop this connection instead of reporting it as lost.
         sayGoodbye = () => send('bye');
 
@@ -1518,7 +1551,18 @@
 
       function addMessage({ user_id, username, text } = {}) {
         const row = el('div');
-        row.append(el('strong', '', username));
+        const name = el('strong', '', username);
+        const meta = user?.user_metadata || {};
+        if (meta.username === username) {
+          const level = Math.max(1, Number(meta.level || 1));
+          const badge = el('span', 'level-badge', `[LVL ${level}]`);
+          name.style.color = level >= 3 && meta.name_color ? meta.name_color : '#06B6D4';
+          if (level >= 5 && meta.name_glow) name.style.textShadow = '0 0 8px currentColor';
+          if (level >= 7 && meta.name_font) name.style.fontFamily = meta.name_font === 'Mono' ? 'JetBrains Mono, monospace' : meta.name_font;
+          row.append(name, badge);
+        } else {
+          row.append(name);
+        }
         if (user_id === activeStream?.user_id || username.toLowerCase() === activeStream?.username?.toLowerCase()) {
           row.append(el('span', 'streamer-badge', '(Streamer)'));
         }
@@ -4306,6 +4350,14 @@
     </div>
   </div>
  
+  <div id="cookieConsent" style="position:fixed;z-index:100001;left:16px;right:16px;bottom:16px;display:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(18,20,28,.96);box-shadow:0 12px 40px rgba(0,0,0,.45);color:#cbd5e1;font:12px/1.4 'JetBrains Mono',monospace;backdrop-filter:blur(10px)">
+    <span>We use cookies for sessions, analytics, and Google AdSense.</span>
+    <div style="display:flex;gap:8px;flex-shrink:0">
+      <button id="cookieEssential" type="button" style="padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:#252832;color:#fff;font:700 11px 'JetBrains Mono',monospace;cursor:pointer">Essential Only</button>
+      <button id="cookieAccept" type="button" style="padding:7px 10px;border:0;border-radius:8px;background:#06B6D4;color:#060709;font:700 11px 'JetBrains Mono',monospace;cursor:pointer">Accept</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
  
   <script>
@@ -4355,6 +4407,16 @@
     document.getElementById('policyClose')?.addEventListener('click', () => { modal.hidden = true; });
     modal.addEventListener('click', event => { if (event.target === modal) modal.hidden = true; });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') modal.hidden = true; });
+
+    const consent = document.getElementById('cookieConsent');
+    const savedConsent = localStorage.getItem('hypedrop_cookie_consent');
+    if (consent && !savedConsent) consent.style.display = 'flex';
+    const closeConsent = value => {
+      localStorage.setItem('hypedrop_cookie_consent', value);
+      if (consent) consent.style.display = 'none';
+    };
+    document.getElementById('cookieAccept')?.addEventListener('click', () => closeConsent('accept'));
+    document.getElementById('cookieEssential')?.addEventListener('click', () => closeConsent('essential'));
   })();
   </script>
 
