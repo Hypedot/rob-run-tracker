@@ -765,6 +765,12 @@
       .party-queue-row { display: flex; gap: 6px; margin-top: 6px; }
       .party-queue-row input { flex: 1; min-width: 0; border: 1px solid rgba(168,85,247,.35); border-radius: 7px; background: #090511; color: #fff; font-size: 10px; padding: 6px 8px; }
       .party-queue-row button { border-radius: 7px; background: #7C3AED; color: #fff; font-size: 10px; padding: 6px 8px; }
+      .party-side-queue { border-bottom: 1px solid rgba(255,255,255,.1); padding: 12px; }
+      .party-side-queue strong { display: block; margin-bottom: 7px; font-size: 11px; color: #ddd6fe; }
+      #partyQueueRightItems { max-height: 92px; overflow-y: auto; }
+      #partyQueueRightItems p { margin: 3px 0; color: #9ca3af; font-size: 10px; overflow-wrap: anywhere; }
+      .party-side-queue .party-queue-row { margin-top: 8px; }
+      .active-aura-preview { display:inline-block; }
       #partyReactions { position: absolute; left: 16px; bottom: 64px; z-index: 5; display: flex; gap: 6px; }
       #partyReactions button { width: 34px; height: 34px; border: 1px solid rgba(168,85,247,.35); border-radius: 999px; background: rgba(17,10,34,.82); font-size: 16px; }
       .copied { position: absolute; left: 50%; bottom: 64px; z-index: 3; transform: translateX(-50%); white-space: nowrap; color: #34d399; background: rgba(0,0,0,.8); }
@@ -773,8 +779,59 @@
       .chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid rgba(255,255,255,.1); }
       .chat-form input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: #0D0E12; font-size: 12px; outline: none; }
       .chat-form input:focus { border-color: #06B6D4; }
+      .header-account { display: flex; align-items: center; gap: 7px; }
+      .account-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid rgba(6,182,212,.3); border-radius: 999px; background: rgba(6,182,212,.08); color: #A5F3FC; font: 700 10px 'JetBrains Mono', monospace; }
+      .account-pill .pro { margin-left: 1px; }
+      .quest-trigger { position: relative; padding: 7px 10px; border: 1px solid rgba(251,191,36,.35); border-radius: 8px; background: rgba(251,191,36,.1); color: #FCD34D; font-size: 11px; font-weight: 700; }
+      .quest-trigger:hover { background: rgba(251,191,36,.18); }
+      .quest-ready::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #34D399; box-shadow: 0 0 0 2px #060709, 0 0 10px rgba(52,211,153,.8); }
+      .profile-quest-row { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+      .shop-wrap { align-items: stretch; justify-content: flex-end; padding: 0; z-index: 20; }
+      .shop-drawer { display: flex; flex-direction: column; width: min(720px, 100%); height: 100%; overflow: hidden; border-radius: 16px 0 0 16px; background: #0D0E12; }
+      .shop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid rgba(255,255,255,.1); background: linear-gradient(120deg,rgba(6,182,212,.12),rgba(251,191,36,.06)); }
+      .shop-head h2 { font-size: 22px; }
+      .shop-head p { margin-top: 3px; color: #9ca3af; font-size: 11px; }
+      .shop-balance { flex-shrink: 0; padding: 7px 10px; border: 1px solid rgba(251,191,36,.35); border-radius: 9px; background: rgba(251,191,36,.1); color: #FCD34D; font: 800 12px 'JetBrains Mono', monospace; }
+      .shop-tabs { display: flex; gap: 7px; padding: 12px 22px; border-bottom: 1px solid rgba(255,255,255,.08); }
+      .shop-tab { flex: 1; padding: 8px 10px; border-radius: 8px; background: #1A1C23; color: #9ca3af; font-size: 12px; font-weight: 700; }
+      .shop-tab.active { background: #06B6D4; color: #060709; }
+      .shop-status { margin: 12px 22px 0; color: #FBBF24; font-size: 11px; min-height: 17px; }
+      .shop-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 22px 24px; }
+      .quest-group + .quest-group { margin-top: 18px; }
+      .quest-group h3 { margin-bottom: 8px; font-size: 14px; }
+      .quest-list { display: grid; gap: 10px; }
+      .quest-card { padding: 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: #1A1C23; }
+      .quest-card-head, .quest-card-foot, .reward-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .quest-card h4 { font-size: 13px; }
+      .quest-card p, .reward-card p { margin-top: 4px; color: #9ca3af; font-size: 11px; line-height: 1.5; }
+      .quest-period { color: #6b7280; font: 9px 'JetBrains Mono', monospace; }
+      .quest-track { height: 8px; margin: 12px 0 7px; overflow: hidden; border-radius: 999px; background: #060709; }
+      .quest-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#06B6D4,#34D399); }
+      .quest-numbers { display: flex; justify-content: space-between; color: #9ca3af; font: 9px 'JetBrains Mono', monospace; }
+      .reward-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+      .reward-tag { padding: 2px 7px; border-radius: 999px; background: rgba(6,182,212,.1); color: #67E8F9; font-size: 9px; font-weight: 700; }
+      .reward-tag.hp { background: rgba(251,191,36,.12); color: #FCD34D; }
+      .quest-card-foot { margin-top: 12px; }
+      .quest-card-foot button, .quest-card-foot a, .reward-foot button { padding: 7px 10px; border-radius: 8px; background: #06B6D4; color: #060709; font-size: 11px; font-weight: 800; }
+      .quest-card-foot a { background: #252832; color: #D1D5DB; }
+      .quest-card-foot button:disabled, .reward-foot button:disabled { cursor: default; background: #252832; color: #6b7280; }
+      .reward-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+      .reward-card { display: flex; flex-direction: column; padding: 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: #1A1C23; }
+      .reward-card h4 { font-size: 13px; }
+      .reward-kind { align-self: flex-start; margin-top: 9px; padding: 2px 7px; border-radius: 999px; background: rgba(168,85,247,.12); color: #D8B4FE; font: 700 9px 'JetBrains Mono', monospace; text-transform: uppercase; }
+      .reward-foot { margin-top: auto; padding-top: 13px; }
+      .reward-cost { color: #FCD34D; font: 800 12px 'JetBrains Mono', monospace; }
+      .chat-active-badge { margin-left: 5px; font-size: 10px; }
       @media (max-width: 1023px) { .theatre { flex-direction: column; } .chat { width: 100%; height: 420px; } }
-      @media (max-width: 639px) { .nav { display: none; } .wrap { padding-left: 16px; padding-right: 16px; } .heading { font-size: 28px; } }
+      @media (max-width: 639px) {
+        .nav { display: none; }
+        .wrap { padding-left: 16px; padding-right: 16px; }
+        .heading { font-size: 28px; }
+        .bar .wrap > div:last-child > a { display: none; }
+        .header-account { width: 100%; justify-content: flex-end; }
+        .reward-grid { grid-template-columns: 1fr; }
+        .shop-drawer { border-radius: 0; }
+      }
     </style>
     <div class="app">
       <header class="bar">
@@ -782,6 +839,10 @@
           <a href="/" class="brand"><span class="cyan">HYPED // </span>HypeDrop Live</a>
           <nav class="nav"><a href="/clips/">Clip Hub</a><a href="/">Server Tracker</a></nav>
           <div>
+            <div id="headerAccount" class="header-account" hidden>
+              <span id="headerProfilePill" class="account-pill"></span>
+              <button id="headerQuests" class="quest-trigger" type="button">🎁 Quests &amp; Shop</button>
+            </div>
             <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/download/v1.6.1/HypeDrop-Setup.exe" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
             <p class="muted" style="font-size:10px;margin-top:7px">First-time Windows tip: If SmartScreen appears, click More info → Run anyway.</p>
           </div>
@@ -834,7 +895,7 @@
                 WATCH PARTY • SYNCED CINEMA
                 <span id="partySync">Synced • Host Controls</span>
               </div>
-              <div id="partyQueue" class="party-queue" hidden>
+              <div id="partyQueue" class="party-queue" hidden style="display:none">
                 <strong>Shared Video Queue</strong>
                 <div id="partyQueueItems"></div>
                 <div class="party-queue-row">
@@ -847,6 +908,7 @@
                 <button type="button" data-reaction="🔥">🔥</button>
                 <button type="button" data-reaction="💀">💀</button>
                 <button type="button" data-reaction="👏">👏</button>
+                <button type="button" data-reaction="🍿">🍿</button>
               </div>
               <span id="copied" class="pill copied" role="status" hidden></span>
               <div id="contextMenu" class="menu" role="menu" hidden>
@@ -875,6 +937,15 @@
             </div>
           </div>
           <aside class="panel chat">
+            <div id="partyQueuePanel" class="party-side-queue" hidden>
+              <strong>Up Next</strong>
+              <div id="partyQueueRightItems"></div>
+              <div class="party-queue-row">
+                <input id="partyQueueRightInput" type="url" placeholder="Paste video URL to add to queue..." aria-label="Add video URL to shared queue" />
+                <button id="partyQueueRightAdd" type="button">Add</button>
+              </div>
+              <p id="partyQueueRightHint" class="muted" style="font-size:9px"></p>
+            </div>
             <div class="chat-head"><h2>Live Chat</h2><p>Chat with desktop viewers in real time</p></div>
             <div id="messages" class="messages"></div>
             <div id="chatForm" class="chat-form" hidden>
@@ -917,6 +988,9 @@
           </div>
           <div class="drawer-body">
             <div id="profileProgress" class="muted" style="margin-bottom:14px"></div>
+            <div class="profile-quest-row">
+              <button id="profileQuests" class="quest-trigger" type="button">🎁 Quests &amp; Shop</button>
+            </div>
             <h3>Public Clips</h3>
             <div id="clipGrid" class="clip-grid"></div>
           </div>
@@ -928,6 +1002,30 @@
               <button id="bell" class="btn bell" type="button" aria-label="Live notifications">🔔</button>
             </div>
             <button id="profileGuest" class="btn btn-grad" type="button" hidden>SIGN IN</button>
+          </div>
+        </div>
+      </div>
+      <div id="questsModal" class="modal shop-wrap" role="dialog" aria-modal="true" aria-labelledby="questsTitle" hidden>
+        <div class="panel shop-drawer">
+          <div class="shop-head">
+            <div>
+              <p class="eyebrow">HYPEDROP REWARDS</p>
+              <h2 id="questsTitle">Quests &amp; Shop</h2>
+              <p>Complete active quests and spend HP on profile perks.</p>
+            </div>
+            <div style="text-align:right">
+              <div id="shopBalance" class="shop-balance">0 HP</div>
+              <button id="questsClose" class="link" type="button" style="margin-top:7px">Close</button>
+            </div>
+          </div>
+          <div class="shop-tabs" role="tablist">
+            <button id="questsTab" class="shop-tab active" type="button" role="tab" aria-selected="true">Quests</button>
+            <button id="shopTab" class="shop-tab" type="button" role="tab" aria-selected="false">Rewards Shop</button>
+          </div>
+          <div id="shopStatus" class="shop-status" role="status"></div>
+          <div class="shop-body">
+            <div id="questsPanel" role="tabpanel"></div>
+            <div id="shopPanel" role="tabpanel" hidden></div>
           </div>
         </div>
       </div>
@@ -1018,6 +1116,11 @@
       let statsTimer = null;
       let lastStats = null;
       let copiedTimer = null;
+      let currentProfile = null;
+      let questData = [];
+      let rewardData = [];
+      let activeShopTab = 'quests';
+      const trackedWatchParties = new Set();
       const USERNAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
       // Handles synced from a provider keep its format, which allows periods and longer names.
       const HANDLE_RULE = /^[A-Za-z0-9_.]{2,32}$/;
@@ -1026,6 +1129,340 @@
       const pageUrl = () => location.href.split('#')[0];
       const usernameOf = () => user?.user_metadata?.username || '';
       const warnAccount = error => console.warn('[HypeDrop Live] account:', error);
+      const numberOf = (row, keys, fallback = 0) => {
+        for (const key of keys) {
+          const value = Number(row?.[key]);
+          if (Number.isFinite(value)) return value;
+        }
+        return fallback;
+      };
+      const textOf = (row, keys, fallback = '') => {
+        for (const key of keys) {
+          const value = row?.[key];
+          if (typeof value === 'string' && value.trim()) return value;
+        }
+        return fallback;
+      };
+      const isEffectivePro = row => !!row?.is_pro ||
+        (!!row?.pro_expires_at && new Date(row.pro_expires_at).getTime() > Date.now());
+
+      function questPeriods(date = new Date()) {
+        const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+        const daily = utc.toISOString().slice(0, 10);
+        const thursday = new Date(utc);
+        const day = thursday.getUTCDay() || 7;
+        thursday.setUTCDate(thursday.getUTCDate() + 4 - day);
+        const year = thursday.getUTCFullYear();
+        const yearStart = new Date(Date.UTC(year, 0, 1));
+        const week = Math.ceil((((thursday.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+        return { daily, weekly: `${year}-W${String(week).padStart(2, '0')}`, sponsored: 'lifetime' };
+      }
+
+      function questKind(row) {
+        const kind = textOf(row, ['period_type', 'cadence', 'frequency', 'quest_type', 'type', 'category']).toLowerCase();
+        if (kind.includes('sponsor') || row?.is_sponsored === true) return 'sponsored';
+        if (kind.includes('week')) return 'weekly';
+        return 'daily';
+      }
+
+      function rowActive(row) {
+        return row?.is_active !== false && row?.active !== false && row?.enabled !== false;
+      }
+
+      function updateQuestIndicators() {
+        const ready = questData.some(quest => quest.completed && !quest.claimed);
+        ui.querySelectorAll('.quest-trigger').forEach(button => button.classList.toggle('quest-ready', ready));
+      }
+
+      function renderAccountProfile() {
+        $('headerAccount').hidden = !user;
+        if (!user) return;
+        const xp = Number(currentProfile?.xp ?? 0);
+        const level = Math.max(1, Number(currentProfile?.level ?? Math.floor(xp / 250) + 1));
+        const hp = Number(currentProfile?.hype_points ?? 0);
+        $('headerProfilePill').replaceChildren();
+        $('headerProfilePill').append(document.createTextNode(`LVL ${level} · ${hp} HP · `));
+        const name = el('span', '', `@${usernameOf()}`);
+        applyChatFlair(name, currentProfile?.chat_flair);
+        $('headerProfilePill').append(name);
+        if (currentProfile?.active_badge) $('headerProfilePill').append(el('span', 'chat-active-badge', currentProfile.active_badge));
+        if (isEffectivePro(currentProfile)) {
+          const pro = el('span', 'pro', 'PRO');
+          $('headerProfilePill').append(pro);
+        }
+        $('chatName').textContent = usernameOf()
+          ? `LVL ${level} · ${hp} HP · @${usernameOf()}`
+          : 'Setting up your username…';
+        $('shopBalance').textContent = `${hp.toLocaleString()} HP`;
+      }
+
+      async function loadAccountProfile() {
+        if (!user) {
+          currentProfile = null;
+          renderAccountProfile();
+          return null;
+        }
+        const { data, error } = await db.from('profiles')
+          .select('xp,level,hype_points,name_color,name_glow,name_font,is_pro,pro_expires_at,active_badge,chat_flair')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (error) throw error;
+        currentProfile = data || {};
+        renderAccountProfile();
+        return currentProfile;
+      }
+
+      function renderQuests() {
+        const groups = [
+          ['daily', 'Daily Quests'],
+          ['weekly', 'Weekly Quests'],
+          ['sponsored', 'Sponsored Game Drops']
+        ];
+        const panels = groups.map(([kind, title]) => {
+          const section = el('section', 'quest-group');
+          section.append(el('h3', '', title));
+          const list = el('div', 'quest-list');
+          const rows = questData.filter(quest => quest.kind === kind);
+          if (!rows.length) list.append(el('p', 'muted', 'No active quests available.'));
+          for (const quest of rows) {
+            const card = el('article', 'quest-card');
+            const head = el('div', 'quest-card-head');
+            const heading = el('div');
+            heading.append(el('h4', '', quest.title));
+            if (quest.description) heading.append(el('p', '', quest.description));
+            head.append(heading, el('span', 'quest-period', quest.period));
+            card.append(head);
+            const track = el('div', 'quest-track');
+            const progress = el('i');
+            progress.style.width = `${quest.percent}%`;
+            track.append(progress);
+            card.append(track);
+            const numbers = el('div', 'quest-numbers');
+            numbers.append(
+              el('span', '', `${quest.progress.toLocaleString()} / ${quest.target.toLocaleString()}`),
+              el('span', '', `${Math.floor(quest.percent)}%`)
+            );
+            card.append(numbers);
+            const tags = el('div', 'reward-tags');
+            if (quest.xpReward) tags.append(el('span', 'reward-tag', `+${quest.xpReward} XP`));
+            if (quest.hpReward) tags.append(el('span', 'reward-tag hp', `+${quest.hpReward} HP`));
+            card.append(tags);
+            const foot = el('div', 'quest-card-foot');
+            if (quest.kind === 'sponsored' && quest.affiliateUrl && user) {
+              const offerUrl = quest.affiliateUrl.split('{subid}').join(encodeURIComponent(user.id));
+              let safeUrl = null;
+              try {
+                const parsed = new URL(offerUrl);
+                if (parsed.protocol === 'https:' || parsed.protocol === 'http:') safeUrl = parsed.href;
+              } catch {}
+              if (safeUrl) {
+                const link = el('a', '', 'Launch Offer');
+                link.href = safeUrl;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                foot.append(link);
+              }
+            }
+            const claim = el('button', '', quest.claimed ? 'Claimed' : quest.completed ? 'Claim' : 'In Progress');
+            claim.disabled = quest.claimed || !quest.completed || !user;
+            claim.onclick = () => claimQuest(quest);
+            foot.append(claim);
+            card.append(foot);
+            list.append(card);
+          }
+          section.append(list);
+          return section;
+        });
+        $('questsPanel').replaceChildren(...panels);
+        updateQuestIndicators();
+      }
+
+      function rewardDuration(row) {
+        const explicit = textOf(row, ['duration_label', 'duration', 'tag']);
+        if (explicit) return explicit;
+        const days = numberOf(row, ['duration_days', 'days']);
+        const hours = numberOf(row, ['duration_hours', 'hours']);
+        if (days) return `${days} day${days === 1 ? '' : 's'}`;
+        if (hours) return `${hours} hour${hours === 1 ? '' : 's'}`;
+        return 'Permanent';
+      }
+
+      function renderRewards() {
+        const cards = rewardData.map(reward => {
+          const card = el('article', 'reward-card');
+          card.append(el('h4', '', reward.name));
+          if (reward.description) card.append(el('p', '', reward.description));
+          card.append(el('span', 'reward-kind', reward.duration));
+          const foot = el('div', 'reward-foot');
+          foot.append(el('span', 'reward-cost', `${reward.costHp.toLocaleString()} HP`));
+          const button = el('button', '', reward.owned && reward.permanent ? 'Owned' : 'Redeem');
+          const hp = Number(currentProfile?.hype_points ?? 0);
+          button.disabled = !user || hp < reward.costHp || (reward.owned && reward.permanent);
+          button.onclick = () => redeemItem(reward);
+          foot.append(button);
+          card.append(foot);
+          return card;
+        });
+        if (!cards.length) cards.push(el('p', 'muted', 'No rewards are available right now.'));
+        $('shopPanel').replaceChildren(...cards);
+        const grid = document.createElement('div');
+        grid.className = 'reward-grid';
+        grid.append(...cards);
+        $('shopPanel').replaceChildren(grid);
+      }
+
+      async function loadQuestsAndRewards(showLoading = true) {
+        if (!user) {
+          questData = [];
+          rewardData = [];
+          renderQuests();
+          renderRewards();
+          return;
+        }
+        if (showLoading) $('shopStatus').textContent = 'Loading quests and rewards…';
+        const [quests, progress, rewards, owned] = await Promise.all([
+          db.from('quests').select('*'),
+          db.from('user_quests').select('*').eq('user_id', user.id),
+          db.from('rewards_catalog').select('*'),
+          db.from('user_rewards').select('*').eq('user_id', user.id)
+        ]);
+        const error = quests.error || progress.error || rewards.error || owned.error;
+        if (error) throw error;
+        const periods = questPeriods();
+        const activeQuests = (quests.data || []).filter(rowActive);
+        const progressByQuest = new Map();
+        for (const row of progress.data || []) {
+          const questId = String(row.quest_id ?? '');
+          const quest = activeQuests.find(item => String(item.id) === questId);
+          if (!quest) continue;
+          const expected = periods[questKind(quest)];
+          const period = String(row.period_key ?? row.period ?? '');
+          if (!period || period === expected) progressByQuest.set(questId, row);
+        }
+        questData = activeQuests.map(row => {
+          const kind = questKind(row);
+          const progressRow = progressByQuest.get(String(row.id));
+          const target = Math.max(1, numberOf(row, ['target_amount', 'target_value', 'target', 'required_amount', 'goal'], 1));
+          const value = Math.min(target, numberOf(progressRow, ['progress', 'current_progress', 'amount', 'current_value']));
+          const completed = progressRow?.completed === true || progressRow?.status === 'completed' || value >= target;
+          const claimed = !!(
+            progressRow?.claimed_at ||
+            progressRow?.reward_claimed_at ||
+            progressRow?.claimed === true ||
+            progressRow?.status === 'claimed'
+          );
+          return {
+            id: row.id,
+            title: textOf(row, ['title', 'name'], 'Untitled Quest'),
+            description: textOf(row, ['description', 'details', 'summary']),
+            kind,
+            period: periods[kind],
+            target,
+            progress: value,
+            percent: Math.min(100, (value / target) * 100),
+            completed,
+            claimed,
+            xpReward: numberOf(row, ['xp_reward', 'reward_xp', 'xp_payout', 'xp']),
+            hpReward: numberOf(row, ['hp_reward', 'hype_points_reward', 'reward_hp', 'hp_payout', 'hype_points', 'hp']),
+            affiliateUrl: textOf(row, ['affiliate_url', 'offer_url', 'url']) || null
+          };
+        });
+        const ownedIds = new Set((owned.data || []).map(row => String(row.reward_id ?? row.catalog_id ?? '')));
+        rewardData = (rewards.data || []).filter(rowActive).map(row => {
+          const duration = rewardDuration(row);
+          return {
+            id: row.id,
+            name: textOf(row, ['name', 'title'], 'Mystery Reward'),
+            description: textOf(row, ['description', 'details']),
+            costHp: numberOf(row, ['cost_hp', 'hp_cost', 'cost', 'price_hp', 'price']),
+            duration,
+            permanent: row.is_permanent === true || row.permanent === true || duration.toLowerCase() === 'permanent',
+            owned: ownedIds.has(String(row.id))
+          };
+        });
+        renderQuests();
+        renderRewards();
+        $('shopStatus').textContent = '';
+      }
+
+      async function claimQuest(quest) {
+        if (!user) return;
+        $('shopStatus').textContent = 'Claiming reward…';
+        try {
+          const { error } = await db.rpc('claim_quest_reward', {
+            p_quest_id: quest.id,
+            p_period_key: quest.period
+          });
+          if (error) throw error;
+          await Promise.all([loadAccountProfile(), loadQuestsAndRewards(false)]);
+          $('shopStatus').textContent = 'Quest reward claimed!';
+        } catch (error) {
+          warnAccount(error);
+          $('shopStatus').textContent = `Could not claim reward: ${error.message || 'Unknown error'}`;
+        }
+      }
+
+      async function redeemItem(reward) {
+        if (!user) return;
+        $('shopStatus').textContent = 'Redeeming reward…';
+        try {
+          const { error } = await db.rpc('redeem_reward', { p_reward_id: reward.id });
+          if (error) throw error;
+          await Promise.all([loadAccountProfile(), loadQuestsAndRewards(false)]);
+          $('shopStatus').textContent = `${reward.name} redeemed!`;
+          if (activeStream?.user_id === user.id && !$('profileModal').hidden) openProfile();
+        } catch (error) {
+          warnAccount(error);
+          $('shopStatus').textContent = `Could not redeem reward: ${error.message || 'Unknown error'}`;
+        }
+      }
+
+      function switchShopTab(tab) {
+        activeShopTab = tab;
+        $('questsTab').classList.toggle('active', tab === 'quests');
+        $('shopTab').classList.toggle('active', tab === 'shop');
+        $('questsTab').setAttribute('aria-selected', String(tab === 'quests'));
+        $('shopTab').setAttribute('aria-selected', String(tab === 'shop'));
+        $('questsPanel').hidden = tab !== 'quests';
+        $('shopPanel').hidden = tab !== 'shop';
+      }
+
+      function openQuests() {
+        if (!user) {
+          openAuth(false);
+          return;
+        }
+        $('questsModal').hidden = false;
+        switchShopTab(activeShopTab);
+        loadAccountProfile().catch(warnAccount);
+        loadQuestsAndRewards().catch(error => {
+          warnAccount(error);
+          $('shopStatus').textContent = `Could not load quests: ${error.message || 'Unknown error'}`;
+        });
+      }
+
+      function closeQuests() {
+        $('questsModal').hidden = true;
+      }
+
+      function trackQuestProgress(actionType, amount = 1) {
+        if (!user) return;
+        db.rpc('increment_quest_progress', {
+          p_action_type: actionType,
+          p_amount: amount
+        }).then(({ error }) => {
+          if (error) warnAccount(error);
+          else if (!$('questsModal').hidden) loadQuestsAndRewards(false).catch(warnAccount);
+        });
+      }
+
+      function trackWatchParty(stream) {
+        if (!user || stream?.stream_mode !== 'watch_together') return;
+        const key = `${user.id}:${stream.user_id}:${stream.started_at || stream.watch_url || ''}`;
+        if (trackedWatchParties.has(key)) return;
+        trackedWatchParties.add(key);
+        trackQuestProgress('watch_party_joined');
+      }
 
       async function isUsernameAvailable(username, userId) {
         const { data, error } = await db.rpc('is_username_available', {
@@ -1109,28 +1546,24 @@
         $('chatForm').hidden = $('chatUser').hidden = !user;
         $('chatGate').hidden = !!user;
         $('chatName').textContent = usernameOf() ? `Chatting as @${usernameOf()}` : 'Setting up your username…';
+        renderAccountProfile();
       }
 
       function setUser(next) {
         if (!next) $('chatInput').value = '';
         user = next;
+        currentProfile = null;
+        questData = [];
+        rewardData = [];
         renderAccount();
         renderFollow();
         loadFollow();
         if (user) {
-          db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', user.id).maybeSingle()
-            .then(({ data }) => {
-              const xp = Number(data?.xp ?? 0);
-              const level = Math.max(1, Number(data?.level ?? Math.floor(xp / 250) + 1));
-              const hp = Number(data?.hype_points ?? 0);
-              $('chatName').textContent = usernameOf()
-                ? `LVL ${level} · ${hp} HP · @${usernameOf()}`
-                : 'Setting up your username…';
-            })
-            .catch(() => {
-              $('chatName').textContent = usernameOf() ? `LVL 1 · 0 HP · @${usernameOf()}` : 'Setting up your username…';
-            });
+          Promise.all([loadAccountProfile(), loadQuestsAndRewards(false)]).catch(error => warnAccount(error));
+          if (activeStream) trackWatchParty(activeStream);
         }
+        if (activeStream) renderPartyQueue(activeStream);
+        updateQuestIndicators();
         if (user && needsName()) ensureUsername().catch(warnAccount);
       }
 
@@ -1272,7 +1705,7 @@
         $('profileModal').hidden = false;
         renderFollow();
         loadClips(activeStream);
-        db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', activeStream.user_id).maybeSingle()
+        db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font,is_pro,pro_expires_at,active_badge,chat_flair,name_aura_enabled,name_aura_color').eq('id', activeStream.user_id).maybeSingle()
           .then(({ data }) => {
             const xp = Number(data?.xp ?? 0);
             const level = Math.max(1, Number(data?.level ?? Math.floor(xp / 250) + 1));
@@ -1284,10 +1717,22 @@
               [7, 'Custom Font'],
               [10, 'Gradient + Flair']
             ].map(([milestone, perk]) => `${level >= milestone ? '✓' : '○'} LVL ${milestone} ${perk}`).join(' · ');
-            $('profileProgress').innerHTML =
-              `<strong>LVL ${level}</strong> · <strong>${hp} HP</strong>` +
-              `<div class="xp-track"><i style="width:${Math.min(100, (inLevel / 250) * 100)}%"></i></div>` +
-              `<span>${inLevel} / 250 XP · ${perks}</span>`;
+            const summary = el('div');
+            summary.append(el('strong', '', `LVL ${level}`), document.createTextNode(` · `), el('strong', '', `${hp} HP`));
+            const track = el('div', 'xp-track');
+            const fill = el('i');
+            fill.style.width = `${Math.min(100, (inLevel / 250) * 100)}%`;
+            track.append(fill);
+            $('profileProgress').replaceChildren(
+              summary,
+              track,
+              el('span', '', `${inLevel} / 250 XP · ${perks}`)
+            );
+            $('profileName').replaceChildren(document.createTextNode(`@${activeStream.username}`));
+            applyNameAura($('profileName'), data);
+            if (data?.active_badge) $('profileName').append(el('span', 'chat-active-badge', data.active_badge));
+            if (isEffectivePro(data)) $('profileName').append(el('span', 'pro', 'PRO'));
+            $('pro').hidden = !isEffectivePro(data);
           })
           .catch(() => {
             $('profileProgress').textContent = 'LVL 1 · 0 / 250 XP · 0 HP';
@@ -1524,6 +1969,75 @@
           ? stream.watch_queue
           : (stream.watch_url ? [stream.watch_url] : []);
         $('partyQueueItems').replaceChildren(...queue.map((url, index) => el('p', 'muted', `${index + 1}. ${url}`)));
+        if ($('partyQueueRightItems')) $('partyQueueRightItems').replaceChildren(...queue.map((url, index) => el('p', '', `${index + 1}. ${url}`)));
+        const allowed = stream.allow_viewer_links !== false && !!user;
+        if ($('partyQueueRightHint')) $('partyQueueRightHint').textContent = allowed ? 'Signed-in viewers can add links.' : 'The host has disabled viewer additions.';
+        if ($('partyQueueRightInput')) $('partyQueueRightInput').disabled = !allowed;
+        if ($('partyQueueRightAdd')) $('partyQueueRightAdd').disabled = !allowed;
+      }
+
+      function applyNameAura(name, profile) {
+        if (!profile?.name_aura_enabled) return;
+        const color = profile.name_aura_color || profile.name_color || '#06B6D4';
+        name.style.color = color;
+        name.style.textShadow = `0 0 8px ${color}, 0 0 18px ${color}66`;
+      }
+
+      function partyEmbedUrl(url) {
+        const value = String(url || '').trim();
+        const youtube = value.match(/(?:youtube\.com\/(?:watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+        if (youtube?.[1]) return `https://www.youtube.com/embed/${youtube[1]}?enablejsapi=1&rel=0`;
+        const vimeo = value.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+        if (vimeo?.[1]) return `https://player.vimeo.com/video/${vimeo[1]}?api=1`;
+        return value;
+      }
+
+      function renderWatchPartyPlayer(stream, payload = null) {
+        if (!stream || stream.stream_mode !== 'watch_together') return;
+        const url = payload?.videoUrl || stream.watch_url || '';
+        const host = $('watchTogether');
+        const mode = payload?.sourceMode || stream.watch_source_mode || 'link';
+        if (mode === 'screen') {
+          host.hidden = true;
+          $('video').style.display = '';
+          return;
+        }
+        host.hidden = !url;
+        $('video').style.display = 'none';
+        if (!url) {
+          host.replaceChildren();
+          return;
+        }
+        const embed = partyEmbedUrl(url);
+        if (/youtube\.com|youtu\.be/i.test(url) || /vimeo\.com/i.test(url)) {
+          host.innerHTML = `<iframe title="Synced Watch Party" src="${embed.replace(/"/g, '&quot;')}" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture;encrypted-media"></iframe>`;
+        } else if (/^https?:\/\/.+\.(mp4|webm)(\?|$)/i.test(url)) {
+          host.innerHTML = `<video controls autoplay playsinline src="${url.replace(/"/g, '&quot;')}" style="width:100%;height:100%;object-fit:contain"></video>`;
+          const video = host.querySelector('video');
+          if (video) {
+            if (typeof payload?.currentTime === 'number' && Math.abs(video.currentTime - payload.currentTime) > 1.25) video.currentTime = payload.currentTime;
+            if (payload?.playbackRate) video.playbackRate = payload.playbackRate;
+            if (payload?.action === 'pause') video.pause();
+            if (payload?.action === 'play' || payload?.action === 'load') video.play().catch(() => {});
+          }
+        } else {
+          host.innerHTML = `<iframe title="Synced URL" src="${embed.replace(/"/g, '&quot;')}" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture"></iframe>`;
+        }
+      }
+
+      function syncWatchPartyPayload(payload) {
+        if (!payload) return;
+        const host = $('watchTogether');
+        const iframe = host.querySelector('iframe');
+        if (iframe) {
+          let command = null;
+          if (payload.action === 'play') command = JSON.stringify({ event: 'command', func: 'playVideo', args: [] });
+          if (payload.action === 'pause') command = JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] });
+          if (payload.action === 'seek') command = JSON.stringify({ event: 'command', func: 'seekTo', args: [payload.currentTime || 0, true] });
+          if (command) iframe.contentWindow?.postMessage(command, '*');
+          if (payload.playbackRate) iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [payload.playbackRate] }), '*');
+          if (/vimeo\.com/i.test(payload.videoUrl || '')) iframe.contentWindow?.postMessage(JSON.stringify({ method: payload.action === 'pause' ? 'pause' : payload.action === 'seek' ? 'setCurrentTime' : 'play', value: payload.currentTime || 0 }), '*');
+        }
       }
 
       async function loadDirectory(run) {
@@ -1534,14 +2048,24 @@
         if (run !== generation) return;
         $('directory').hidden = false;
         if (error) return showStatus(`Unable to load live streams: ${error.message}`);
+        let profileMap = new Map();
+        if (data?.length) {
+          const profileResult = await db.from('profiles')
+            .select('id,name_aura_enabled,name_aura_color,name_color')
+            .in('id', data.map(stream => stream.user_id).filter(Boolean));
+          if (!profileResult.error) profileMap = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+        }
         $('directoryGrid').replaceChildren(...data.map(stream => {
           const card = el('button', 'panel stream-card');
           const thumb = el('div', 'thumb', '●');
           thumb.append(el('span', stream.stream_mode === 'watch_together' ? 'pill pill-party' : 'pill pill-live', stream.stream_mode === 'watch_together' ? 'WATCH PARTY' : 'LIVE'));
           const body = el('div', 'card-body');
+          const title = el('h3', '', stream.title || 'Live Gameplay');
+          const creator = el('p', 'muted', `@${stream.username} · ${stream.game || 'Gaming'} · ${stream.quality || '720p 60fps'}`);
+          applyNameAura(creator, profileMap.get(stream.user_id));
           body.append(
-            el('h3', '', stream.title || 'Live Gameplay'),
-            el('p', 'muted', `@${stream.username} · ${stream.game || 'Gaming'} · ${stream.quality || '720p 60fps'}`)
+            title,
+            creator
           );
           card.append(thumb, body);
           card.onclick = () => goTo(stream.username);
@@ -1554,6 +2078,12 @@
         $('title').textContent = stream.title || 'Live Gameplay';
         $('streamer').textContent = `@${stream.username}`;
         $('creatorPill').textContent = `@${stream.username}`;
+        db.from('profiles').select('name_aura_enabled,name_aura_color,name_color').eq('id', stream.user_id).maybeSingle()
+          .then(({ data }) => {
+            applyNameAura($('streamer'), data);
+            applyNameAura($('creatorPill'), data);
+          })
+          .catch(() => {});
         if (stream.stream_mode === 'watch_together') $('creatorPill').title = 'WATCH PARTY • SYNCED CINEMA';
         $('pro').hidden = !stream.is_pro;
         $('game').textContent = stream.game || 'Gaming';
@@ -1563,20 +2093,13 @@
         $('partyBar').hidden = !party;
         $('partyQueue').hidden = !party;
         $('partyReactions').hidden = !party;
+        $('partyQueuePanel').hidden = !party;
+        if (party) renderPartyQueue(stream);
         $('statsHud').hidden = party ? true : $('statsHud').hidden;
         $('menuStats').hidden = party;
         ui.querySelector('.pill-live').textContent = party ? 'WATCH PARTY' : '● LIVE';
         ui.querySelector('.pill-live').style.background = party ? 'linear-gradient(90deg,#7C3AED,#C026D3)' : '#FF4655';
-        if (stream.stream_mode === 'watch_together' && stream.watch_url) {
-          const host = $('watchTogether');
-          host.hidden = false;
-          if (/youtube\.com|youtu\.be/i.test(stream.watch_url)) {
-            const match = stream.watch_url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
-            if (match?.[1]) host.innerHTML = `<iframe title="Watch Together" src="https://www.youtube.com/embed/${match[1]}?enablejsapi=1&rel=0" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture"></iframe>`;
-          } else {
-            host.innerHTML = `<video controls autoplay playsinline src="${stream.watch_url.replace(/"/g, '&quot;')}" style="width:100%;height:100%;object-fit:contain"></video>`;
-          }
-        }
+        if (party) renderWatchPartyPlayer(stream);
       }
 
       function connectVideo(stream) {
@@ -1594,20 +2117,28 @@
         const send = (type, data) => room.send({ type: 'broadcast', event: 'signal', payload: { from: viewerId, to: stream.user_id, type, data } });
         const warn = error => console.warn('[HypeDrop Live] signaling:', error);
         room.on('broadcast', { event: 'watch-playback' }, ({ payload }) => {
-          if (!payload || payload.videoUrl !== stream.watch_url) return;
-          const host = $('watchTogether');
-          host.hidden = false;
-          if (/youtube\.com|youtu\.be/i.test(payload.videoUrl)) {
-            const match = payload.videoUrl.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/);
-            if (match?.[1]) host.innerHTML = `<iframe title="Watch Together" src="https://www.youtube.com/embed/${match[1]}?enablejsapi=1&rel=0" style="width:100%;height:100%;border:0" allow="autoplay;fullscreen;picture-in-picture"></iframe>`;
-          } else {
-            host.innerHTML = `<video controls autoplay playsinline src="${payload.videoUrl.replace(/"/g, '&quot;')}" style="width:100%;height:100%;object-fit:contain"></video>`;
-            const partyVideo = host.querySelector('video');
-            if (partyVideo && payload.currentTime) partyVideo.currentTime = payload.currentTime;
-            if (partyVideo && payload.action === 'pause') partyVideo.pause();
-            if (partyVideo && payload.action === 'play') partyVideo.play().catch(() => {});
-          }
+          if (!payload) return;
+          activeStream = { ...activeStream, watch_url: payload.videoUrl || activeStream.watch_url, watch_source_mode: payload.sourceMode || 'link' };
+          renderWatchPartyPlayer(activeStream, payload);
+          syncWatchPartyPayload(payload);
           $('partySync').textContent = `Synced • ${payload.action === 'pause' ? 'Paused' : 'Host Controls'} • ${Math.round(payload.currentTime || 0)}s`;
+        });
+        room.on('broadcast', { event: 'watch-mode' }, ({ payload }) => {
+          if (!payload) return;
+          activeStream = { ...activeStream, watch_source_mode: payload.mode };
+          renderWatchPartyPlayer(activeStream);
+        });
+        room.on('broadcast', { event: 'watch-queue' }, ({ payload }) => {
+          if (!Array.isArray(payload?.queue)) return;
+          activeStream = { ...activeStream, watch_queue: payload.queue, watch_url: payload.queue[0] || activeStream.watch_url };
+          renderPartyQueue(activeStream);
+          if (payload.queue[0] && activeStream.watch_source_mode !== 'screen') renderWatchPartyPlayer(activeStream);
+        });
+        room.on('broadcast', { event: 'watch-queue-add' }, ({ payload }) => {
+          if (!payload?.url) return;
+          const queue = Array.isArray(activeStream.watch_queue) ? activeStream.watch_queue : [];
+          activeStream = { ...activeStream, watch_queue: Array.from(new Set([...queue, payload.url])) };
+          renderPartyQueue(activeStream);
         });
         room.on('broadcast', { event: 'watch-reaction' }, ({ payload }) => {
           if (payload?.emoji) floatReaction(payload.emoji);
@@ -1648,10 +2179,32 @@
         channels.push(room);
       }
 
-      function addMessage({ user_id, username, level, hype_points, name_color, name_glow, name_font, text } = {}) {
+      function applyChatFlair(name, flair) {
+        if (typeof flair !== 'string' || !flair.trim()) return;
+        const value = flair.trim().toLowerCase();
+        if (/^#[0-9a-f]{3,8}$/i.test(value) || /^(rgb|hsl)a?\(/.test(value)) {
+          name.style.color = value;
+          name.style.textShadow = `0 0 8px ${value}`;
+        } else if (value === 'gold' || value === 'royal') {
+          name.style.color = '#FCD34D';
+          name.style.textShadow = '0 0 9px rgba(251,191,36,.75)';
+        } else if (value === 'fire') {
+          name.style.color = '#FB7185';
+          name.style.textShadow = '0 0 9px rgba(255,70,85,.8)';
+        } else if (value === 'ice' || value === 'neon') {
+          name.style.color = '#67E8F9';
+          name.style.textShadow = '0 0 9px rgba(6,182,212,.8)';
+        } else if (value === 'rainbow') {
+          name.style.background = 'linear-gradient(90deg,#22d3ee,#a78bfa,#f472b6,#fbbf24)';
+          name.style.webkitBackgroundClip = 'text';
+          name.style.color = 'transparent';
+        }
+      }
+
+      function addMessage({ user_id, username, level, hype_points, name_color, name_glow, name_font, active_badge, chat_flair, name_aura_enabled, name_aura_color, text } = {}) {
         const row = el('div');
         const name = el('strong', '', username);
-        const meta = user?.user_metadata || {};
+        const meta = user_id === user?.id ? (user?.user_metadata || {}) : {};
         const effectiveLevel = Math.max(1, Number(level || meta.level || 1));
         const badge = el('span', 'level-badge', `[LVL ${effectiveLevel}]${hype_points !== undefined ? ` · ${hype_points} HP` : ''}`);
         name.style.color = effectiveLevel >= 3 && (name_color || meta.name_color) ? (name_color || meta.name_color) : '#06B6D4';
@@ -1660,7 +2213,11 @@
           const font = name_font || meta.name_font;
           name.style.fontFamily = font === 'Mono' ? 'JetBrains Mono, monospace' : font;
         }
-        row.append(name, badge);
+        applyChatFlair(name, chat_flair);
+        if (name_aura_enabled) applyNameAura(name, { name_aura_enabled, name_aura_color });
+        row.append(name);
+        if (active_badge) row.append(el('span', 'chat-active-badge', active_badge));
+        row.append(badge);
         if (user_id === activeStream?.user_id || username.toLowerCase() === activeStream?.username?.toLowerCase()) {
           row.append(el('span', 'streamer-badge', '(Streamer)'));
         }
@@ -1684,7 +2241,7 @@
         if (!account || !text || !channel) return;
         $('chatInput').value = '';
         try {
-          const profile = await db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', account.id).maybeSingle();
+          const profile = await db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font,active_badge,chat_flair,name_aura_enabled,name_aura_color').eq('id', account.id).maybeSingle();
           const xp = Number(profile.data?.xp ?? 0);
           const payload = {
             user_id: account.id,
@@ -1694,12 +2251,17 @@
             name_color: profile.data?.name_color || '#06B6D4',
             name_glow: !!profile.data?.name_glow,
             name_font: profile.data?.name_font || 'Inter',
+            active_badge: profile.data?.active_badge || null,
+            chat_flair: profile.data?.chat_flair || null,
+            name_aura_enabled: !!profile.data?.name_aura_enabled,
+            name_aura_color: profile.data?.name_aura_color || profile.data?.name_color || null,
             text,
             timestamp: Date.now()
           };
           if (chat !== channel) return; // switched streams meanwhile
           channel.send({ type: 'broadcast', event: 'chat', payload });
           addMessage(payload); // broadcasts are not echoed back to the sender
+          trackQuestProgress('chat_messages');
         } catch (error) {
           $('chatInput').value = text;
           warnAccount(error);
@@ -1756,6 +2318,7 @@
           return;
         }
         activeStream = stream;
+        trackWatchParty(stream);
         showDetails(stream);
         loadFollow();
         $('placeholder').textContent = 'Connecting to live stream...';
@@ -1785,13 +2348,24 @@
       $('unlockAudio').onclick = playWithSound;
       $('partyQueueAdd').onclick = () => {
         const url = $('partyQueueInput').value.trim();
-        if (!url || !activeStream) return;
+        if (!url || !activeStream || !user || activeStream.allow_viewer_links === false) return;
         const queue = Array.isArray(activeStream.watch_queue) ? activeStream.watch_queue : [];
-        activeStream.watch_queue = [...queue, url];
-        activeStream.watch_url = url;
-        db.from('live_streams').update({ watch_queue: activeStream.watch_queue, watch_url: url }).eq('user_id', activeStream.user_id);
+        activeStream.watch_queue = Array.from(new Set([...queue, url]));
+        db.channel(`live-room-${activeStream.user_id}`).send({
+          type: 'broadcast',
+          event: 'watch-queue-add',
+          payload: { url, from: user.id }
+        });
         renderPartyQueue(activeStream);
         $('partyQueueInput').value = '';
+      };
+      $('partyQueueRightAdd').onclick = () => {
+        $('partyQueueInput').value = $('partyQueueRightInput').value;
+        $('partyQueueAdd').click();
+        $('partyQueueRightInput').value = '';
+      };
+      $('partyQueueRightInput').onkeydown = event => {
+        if (event.key === 'Enter') $('partyQueueRightAdd').click();
       };
       $('partyReactions').querySelectorAll('[data-reaction]').forEach(button => {
         button.onclick = () => {
@@ -1808,6 +2382,14 @@
       });
       $('creatorPill').onclick = openProfile;
       $('profileClose').onclick = closeProfile;
+      $('headerQuests').onclick = openQuests;
+      $('profileQuests').onclick = openQuests;
+      $('questsClose').onclick = closeQuests;
+      $('questsTab').onclick = () => switchShopTab('quests');
+      $('shopTab').onclick = () => switchShopTab('shop');
+      $('questsModal').addEventListener('click', event => {
+        if (event.target === $('questsModal')) closeQuests();
+      });
       $('profileGuest').onclick = () => openAuth(false);
       $('follow').onclick = () => (user ? toggleFollow() : ($('followSignIn').hidden = false));
       $('followSignIn').onclick = () => openAuth(false);
@@ -1838,7 +2420,11 @@
       document.addEventListener('pointerdown', event => {
         if (!event.composedPath().includes($('contextMenu'))) closeMenu();
       }, true);
-      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMenu(); });
+      document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        closeMenu();
+        if (!$('questsModal').hidden) closeQuests();
+      });
       root.addEventListener('scroll', closeMenu);
       window.addEventListener('resize', closeMenu);
       window.addEventListener('blur', closeMenu);
