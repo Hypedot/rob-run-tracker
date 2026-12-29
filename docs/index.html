@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7815970787735761" crossorigin="anonymous"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Yellowtail&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700;800&family=Orbitron:wght@700;800&display=swap" rel="stylesheet">
@@ -593,6 +594,17 @@
     .seo-summary strong { color: var(--text); font-weight: 600; }
     footer { margin-top: 32px; padding-top: 18px; border-top: 2px dashed var(--line-2); font: 0.72rem var(--mono); color: var(--muted); }
     footer a { color: rgb(var(--sig)); }
+    .policy-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+    .policy-links a { border: 0; text-decoration: none; cursor: pointer; }
+    .policy-modal { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 18px; background: rgba(3,4,6,.82); backdrop-filter: blur(8px); }
+    .policy-modal[hidden] { display: none; }
+    .policy-card { width: min(620px, 100%); max-height: calc(100vh - 36px); overflow-y: auto; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: #12141C; color: #f1f5f9; box-shadow: 0 24px 80px rgba(0,0,0,.55); font: 0.82rem/1.7 var(--mono); }
+    .policy-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .policy-card h2 { margin: 0; color: rgb(var(--sig)); font: 700 1.05rem var(--cond); letter-spacing: .04em; text-transform: uppercase; }
+    .policy-card button { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 10px; background: #252832; color: #fff; font: 700 0.72rem var(--mono); cursor: pointer; }
+    .policy-card-body { padding: 18px 20px 22px; color: #b0b7c3; }
+    .policy-card-body h3 { margin: 14px 0 4px; color: #fff; font-size: 0.78rem; }
+    .policy-card-body h3:first-child { margin-top: 0; }
 
     /* ---------- Scroll reveal ---------- */
     .reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
@@ -879,6 +891,15 @@
           </div>
         </div>
       </div>
+      <div id="privateModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="privateTitle" hidden>
+        <div class="panel dialog">
+          <h2 id="privateTitle">Private Stream — Enter Password</h2>
+          <input id="privatePassword" type="password" placeholder="Password" aria-label="Password" />
+          <p id="privateError" role="status"></p>
+          <button id="privateUnlock" class="btn btn-grad" type="button">Unlock Stream</button>
+          <button id="privateCancel" class="link" type="button">Cancel</button>
+        </div>
+      </div>
       <div id="authModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
         <div class="panel dialog">
           <h2 id="authTitle"></h2>
@@ -953,6 +974,7 @@
       let follow = { count: null, following: false, notify: false, busy: false };
       let followRun = 0;
       let sayGoodbye = null;
+      let unlockedPrivateStream = null;
       let statsTimer = null;
       let lastStats = null;
       let copiedTimer = null;
@@ -1095,9 +1117,11 @@
         const run = ++followRun;
         const pattern = escapeLike(stream.username);
         const [total, own] = await Promise.all([
-          db.from('follows').select('id', { count: 'exact', head: true }).ilike('streamer_username', pattern),
+          db.from('follows').select('id', { count: 'exact', head: true })
+            .or(`streamer_id.eq.${stream.user_id},and(streamer_id.is.null,streamer_username.ilike.${pattern})`),
           user
-            ? db.from('follows').select('notify_live').eq('follower_id', user.id).ilike('streamer_username', pattern)
+            ? db.from('follows').select('notify_live').eq('follower_id', user.id)
+                .or(`streamer_id.eq.${stream.user_id},and(streamer_id.is.null,streamer_username.ilike.${pattern})`)
             : { data: [] }
         ]);
         if (run !== followRun) return;
@@ -1134,14 +1158,23 @@
 
       const toggleFollow = () => follow.following
         ? saveFollow({ following: false, notify: false, count: step(-1) }, (id, _name, pattern) =>
-            db.from('follows').delete().eq('follower_id', id).ilike('streamer_username', pattern))
+            activeStream?.user_id
+              ? db.from('follows').delete().eq('follower_id', id).eq('streamer_id', activeStream.user_id)
+              : db.from('follows').delete().eq('follower_id', id).ilike('streamer_username', pattern))
         : saveFollow({ following: true, count: step(1) }, (id, name) =>
-            db.from('follows').insert({ follower_id: id, streamer_username: name, notify_live: false }));
+            db.from('follows').insert({
+              follower_id: id,
+              streamer_id: activeStream?.user_id,
+              streamer_username: name,
+              notify_live: false
+            }));
 
       const toggleNotify = () => {
         const notify = !follow.notify;
         return saveFollow({ notify }, (id, _name, pattern) =>
-          db.from('follows').update({ notify_live: notify }).eq('follower_id', id).ilike('streamer_username', pattern));
+          activeStream?.user_id
+            ? db.from('follows').update({ notify_live: notify }).eq('follower_id', id).eq('streamer_id', activeStream.user_id)
+            : db.from('follows').update({ notify_live: notify }).eq('follower_id', id).ilike('streamer_username', pattern));
       };
 
       async function loadClips(stream) {
@@ -1400,7 +1433,10 @@
       }
 
       async function loadDirectory(run) {
-        const { data, error } = await db.from('live_streams').select('*').eq('is_live', true).order('started_at', { ascending: false });
+        const { data, error } = await db.from('live_streams').select('*')
+          .eq('is_live', true)
+          .or('is_private.is.false,is_private.is.null')
+          .order('started_at', { ascending: false });
         if (run !== generation) return;
         $('directory').hidden = false;
         if (error) return showStatus(`Unable to load live streams: ${error.message}`);
@@ -1540,6 +1576,31 @@
           $('offline').hidden = false;
           return;
         }
+        if (stream.is_private && stream.user_id !== unlockedPrivateStream) {
+          $('privateError').textContent = '';
+          $('privatePassword').value = '';
+          $('privateModal').hidden = false;
+          $('privateUnlock').onclick = async () => {
+            try {
+              const { data, error } = await db.rpc('verify_stream_password', {
+                p_streamer_username: stream.username,
+                p_password: $('privatePassword').value
+              });
+              if (error) throw error;
+              if (data !== true) {
+                $('privateError').textContent = 'Incorrect password.';
+                return;
+              }
+              unlockedPrivateStream = stream.user_id;
+              $('privateModal').hidden = true;
+              route();
+            } catch (error) {
+              $('privateError').textContent = error.message || 'Could not verify password.';
+            }
+          };
+          $('privateCancel').onclick = () => { $('privateModal').hidden = true; goTo(''); };
+          return;
+        }
         activeStream = stream;
         showDetails(stream);
         loadFollow();
@@ -1557,8 +1618,9 @@
           if (activeStream) {
             if ((row?.user_id || old?.user_id) !== activeStream.user_id) return;
             if (!row?.is_live) return route();
+            if (row?.is_private) return route();
             showDetails(row);
-          } else if (row?.is_live && row.username?.toLowerCase() === username) {
+          } else if (row?.is_live && row.is_private !== true && row.username?.toLowerCase() === username) {
             route();
           }
         })
@@ -4226,11 +4288,76 @@
     <footer>
       Auto-refreshes every 30 seconds • Powered by Hyped ROB RUN Tracker • Mobile alerts via ntfy.sh • Data by <a href="https://metaforge.app" target="_blank" rel="noopener">MetaForge</a><br>
       Fan-made tool. Not affiliated with or endorsed by Kefir or ROB RUN.
+      <div class="policy-links" aria-label="Legal policies">
+        <a href="#privacy-policy" data-policy="privacy">Privacy Policy</a>
+        <span aria-hidden="true">•</span>
+        <a href="#terms-of-service" data-policy="terms">Terms of Service</a>
+      </div>
     </footer>
+  </div>
+
+  <div id="policyModal" class="policy-modal" role="dialog" aria-modal="true" aria-labelledby="policyTitle" hidden>
+    <div class="policy-card">
+      <div class="policy-card-head">
+        <h2 id="policyTitle">Privacy Policy</h2>
+        <button id="policyClose" type="button" aria-label="Close policy">Close</button>
+      </div>
+      <div id="policyBody" class="policy-card-body"></div>
+    </div>
   </div>
  
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
  
+  <script>
+  (() => {
+    const modal = document.getElementById('policyModal');
+    const title = document.getElementById('policyTitle');
+    const body = document.getElementById('policyBody');
+    if (!modal || !title || !body) return;
+
+    const privacy = `
+      <h3>Cookies and advertising</h3>
+      <p>Hyped uses Google AdSense and Google cookies or similar technologies to serve and measure advertising. Google and its partners may use cookies to personalize or measure ads according to your Google advertising preferences.</p>
+      <h3>Authentication and account data</h3>
+      <p>Sign-in and account identities are handled through Supabase Auth. Provider profile data and authentication identifiers may be used to maintain your session, username and community features.</p>
+      <h3>Clips and live streams</h3>
+      <p>User-published clips, stream titles and live chat messages may be stored or transmitted through Supabase services. Public clips and public live streams can be visible to other visitors. Private streams require the correct password before viewing.</p>
+      <h3>Choices and contact</h3>
+      <p>You can manage advertising preferences through Google Ad Settings. Do not submit information you do not want to be publicly visible, and do not share passwords or sensitive personal information in chat or clip metadata.</p>
+    `;
+
+    const terms = `
+      <h3>Use of the site</h3>
+      <p>Hyped provides a fan-made server tracker and HypeDrop clip and live-streaming portal. Use the site lawfully and do not interfere with public services, accounts or other visitors.</p>
+      <h3>User-generated content</h3>
+      <p>You are responsible for clips, stream titles, chat messages and profile information you publish. Only upload content you own or are authorized to share. We may remove content or restrict access that violates these rules or applicable law.</p>
+      <h3>Supabase authentication</h3>
+      <p>Some features require an authenticated Supabase account. You are responsible for keeping account credentials secure and for activity performed through your session.</p>
+      <h3>Advertisements and third parties</h3>
+      <p>The portal may show advertising and use third-party services such as Google AdSense and Supabase. Third-party services operate under their own privacy and consent settings.</p>
+      <h3>Availability</h3>
+      <p>Live stream availability, wipe tracking and community services are provided as-is and may change or become unavailable without notice.</p>
+    `;
+
+    function openPolicy(type) {
+      title.textContent = type === 'terms' ? 'Terms of Service' : 'Privacy Policy';
+      body.innerHTML = type === 'terms' ? terms : privacy;
+      modal.hidden = false;
+      document.getElementById('policyClose')?.focus();
+    }
+
+    document.querySelectorAll('[data-policy]').forEach(link => {
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        openPolicy(link.getAttribute('data-policy'));
+      });
+    });
+    document.getElementById('policyClose')?.addEventListener('click', () => { modal.hidden = true; });
+    modal.addEventListener('click', event => { if (event.target === modal) modal.hidden = true; });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') modal.hidden = true; });
+  })();
+  </script>
+
   <script>
   (() => {
     const WORKER_URL = "https://rob-run-tracker." + "benel14.workers.dev";
