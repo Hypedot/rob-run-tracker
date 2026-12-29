@@ -674,6 +674,7 @@
       .card-body h3, .card-body p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
       .pill { padding: 5px 12px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(6,7,9,.6); }
       .pill-live { left: 12px; border: 0; background: #FF4655; color: #fff; font: 700 10px 'JetBrains Mono', monospace; }
+      .pill-party { left: 12px; border: 0; background: linear-gradient(90deg, #7C3AED, #C026D3); color: #fff; font: 700 10px 'JetBrains Mono', monospace; box-shadow: 0 0 16px rgba(168,85,247,.45); }
       .pill-cyan { color: #06B6D4; border-color: rgba(6,182,212,.3); }
       .pill-gold { color: #FBBF24; border-color: rgba(251,191,36,.3); }
       .empty, .offline { text-align: center; padding: 40px 24px; margin-top: 28px; }
@@ -710,6 +711,9 @@
       .member { display: flex; align-items: center; gap: 10px; }
       .member strong { flex: 1; color: #9ca3af; }
       .member strong.on { color: #34d399; }
+      #profileProgress { color: #d1d5db; }
+      .xp-track { height: 8px; border-radius: 999px; overflow: hidden; background: #090511; margin: 8px 0; }
+      .xp-track i { display: block; height: 100%; background: linear-gradient(90deg,#06B6D4,#FBBF24); }
       .bell { background: #252832; }
       .bell[aria-pressed="true"] { background: rgba(251,191,36,.25); box-shadow: inset 0 0 0 1px #FBBF24; }
       #followError { color: #FF4655; font-size: 12px; }
@@ -754,6 +758,15 @@
       .stats strong { color: #06B6D4; }
       .stats p { display: flex; justify-content: space-between; gap: 8px; }
       .stats p span:first-child { color: #9ca3af; }
+      .party-bar { position: absolute; top: 52px; right: 16px; z-index: 3; max-width: 360px; border: 1px solid rgba(168,85,247,.55); border-radius: 10px; background: rgba(46,16,101,.82); box-shadow: 0 0 24px rgba(168,85,247,.20); padding: 8px 10px; font: 700 10px 'JetBrains Mono', monospace; color: #ddd6fe; }
+      .party-bar span { display: block; color: #c4b5fd; font-weight: 500; }
+      .party-queue { position: absolute; right: 16px; bottom: 64px; z-index: 4; width: 260px; border: 1px solid rgba(168,85,247,.42); border-radius: 10px; background: rgba(17,10,34,.92); padding: 8px; }
+      .party-queue strong { display: block; font-size: 10px; color: #c4b5fd; }
+      .party-queue-row { display: flex; gap: 6px; margin-top: 6px; }
+      .party-queue-row input { flex: 1; min-width: 0; border: 1px solid rgba(168,85,247,.35); border-radius: 7px; background: #090511; color: #fff; font-size: 10px; padding: 6px 8px; }
+      .party-queue-row button { border-radius: 7px; background: #7C3AED; color: #fff; font-size: 10px; padding: 6px 8px; }
+      #partyReactions { position: absolute; left: 16px; bottom: 64px; z-index: 5; display: flex; gap: 6px; }
+      #partyReactions button { width: 34px; height: 34px; border: 1px solid rgba(168,85,247,.35); border-radius: 999px; background: rgba(17,10,34,.82); font-size: 16px; }
       .copied { position: absolute; left: 50%; bottom: 64px; z-index: 3; transform: translateX(-50%); white-space: nowrap; color: #34d399; background: rgba(0,0,0,.8); }
       #fullscreen { display: flex; align-items: center; }
       .messages p { color: #d1d5db; }
@@ -769,7 +782,7 @@
           <a href="/" class="brand"><span class="cyan">HYPED // </span>HypeDrop Live</a>
           <nav class="nav"><a href="/clips/">Clip Hub</a><a href="/">Server Tracker</a></nav>
           <div>
-            <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+            <a class="btn btn-grad" href="https://github.com/Hypedot/hypedrop-desktop/releases/download/v1.6.1/HypeDrop-Setup.exe" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
             <p class="muted" style="font-size:10px;margin-top:7px">First-time Windows tip: If SmartScreen appears, click More info → Run anyway.</p>
           </div>
         </div>
@@ -816,6 +829,24 @@
                 <p><span>FPS</span><span id="statFps">—</span></p>
                 <p><span>Bitrate</span><span id="statBitrate">—</span></p>
                 <p><span>State</span><span id="statState">Connecting</span></p>
+              </div>
+              <div id="partyBar" class="party-bar" hidden>
+                WATCH PARTY • SYNCED CINEMA
+                <span id="partySync">Synced • Host Controls</span>
+              </div>
+              <div id="partyQueue" class="party-queue" hidden>
+                <strong>Shared Video Queue</strong>
+                <div id="partyQueueItems"></div>
+                <div class="party-queue-row">
+                  <input id="partyQueueInput" type="url" placeholder="YouTube or video URL" aria-label="Add video to queue" />
+                  <button id="partyQueueAdd" type="button">Add</button>
+                </div>
+              </div>
+              <div id="partyReactions" hidden>
+                <button type="button" data-reaction="😂">😂</button>
+                <button type="button" data-reaction="🔥">🔥</button>
+                <button type="button" data-reaction="💀">💀</button>
+                <button type="button" data-reaction="👏">👏</button>
               </div>
               <span id="copied" class="pill copied" role="status" hidden></span>
               <div id="contextMenu" class="menu" role="menu" hidden>
@@ -867,7 +898,7 @@
           <div class="actions">
             <button id="browse" class="btn btn-cyan">Browse Active Streams</button>
             <div>
-              <a class="btn btn-gold" href="https://github.com/Hypedot/hypedrop-desktop/releases/latest" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
+              <a class="btn btn-gold" href="https://github.com/Hypedot/hypedrop-desktop/releases/download/v1.6.1/HypeDrop-Setup.exe" target="_blank" rel="noreferrer">Download HypeDrop Desktop</a>
               <p class="muted" style="font-size:10px;margin-top:7px">First-time Windows tip: If SmartScreen appears, click More info → Run anyway.</p>
             </div>
           </div>
@@ -885,6 +916,7 @@
             <button id="profileClose" class="link" type="button">Close</button>
           </div>
           <div class="drawer-body">
+            <div id="profileProgress" class="muted" style="margin-bottom:14px"></div>
             <h3>Public Clips</h3>
             <div id="clipGrid" class="clip-grid"></div>
           </div>
@@ -1085,6 +1117,20 @@
         renderAccount();
         renderFollow();
         loadFollow();
+        if (user) {
+          db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', user.id).maybeSingle()
+            .then(({ data }) => {
+              const xp = Number(data?.xp ?? 0);
+              const level = Math.max(1, Number(data?.level ?? Math.floor(xp / 250) + 1));
+              const hp = Number(data?.hype_points ?? 0);
+              $('chatName').textContent = usernameOf()
+                ? `LVL ${level} · ${hp} HP · @${usernameOf()}`
+                : 'Setting up your username…';
+            })
+            .catch(() => {
+              $('chatName').textContent = usernameOf() ? `LVL 1 · 0 HP · @${usernameOf()}` : 'Setting up your username…';
+            });
+        }
         if (user && needsName()) ensureUsername().catch(warnAccount);
       }
 
@@ -1226,6 +1272,26 @@
         $('profileModal').hidden = false;
         renderFollow();
         loadClips(activeStream);
+        db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', activeStream.user_id).maybeSingle()
+          .then(({ data }) => {
+            const xp = Number(data?.xp ?? 0);
+            const level = Math.max(1, Number(data?.level ?? Math.floor(xp / 250) + 1));
+            const hp = Number(data?.hype_points ?? 0);
+            const inLevel = xp % 250;
+            const perks = [
+              [3, 'Custom Color'],
+              [5, 'Glowing Name'],
+              [7, 'Custom Font'],
+              [10, 'Gradient + Flair']
+            ].map(([milestone, perk]) => `${level >= milestone ? '✓' : '○'} LVL ${milestone} ${perk}`).join(' · ');
+            $('profileProgress').innerHTML =
+              `<strong>LVL ${level}</strong> · <strong>${hp} HP</strong>` +
+              `<div class="xp-track"><i style="width:${Math.min(100, (inLevel / 250) * 100)}%"></i></div>` +
+              `<span>${inLevel} / 250 XP · ${perks}</span>`;
+          })
+          .catch(() => {
+            $('profileProgress').textContent = 'LVL 1 · 0 / 250 XP · 0 HP';
+          });
       }
 
       function closeProfile() {
@@ -1440,6 +1506,26 @@
         return teardown;
       }
 
+      function floatReaction(emoji) {
+        const node = el('span', '', emoji);
+        node.style.position = 'absolute';
+        node.style.bottom = '120px';
+        node.style.left = `${20 + Math.random() * 60}%`;
+        node.style.zIndex = '6';
+        node.style.fontSize = '24px';
+        node.style.transition = 'bottom 1.8s ease, opacity 1.8s';
+        ui.querySelector('.video-box').append(node);
+        requestAnimationFrame(() => { node.style.bottom = '70%'; node.style.opacity = '0'; });
+        setTimeout(() => node.remove(), 1800);
+      }
+
+      function renderPartyQueue(stream) {
+        const queue = Array.isArray(stream.watch_queue) && stream.watch_queue.length
+          ? stream.watch_queue
+          : (stream.watch_url ? [stream.watch_url] : []);
+        $('partyQueueItems').replaceChildren(...queue.map((url, index) => el('p', 'muted', `${index + 1}. ${url}`)));
+      }
+
       async function loadDirectory(run) {
         const { data, error } = await db.from('live_streams').select('*')
           .eq('is_live', true)
@@ -1451,7 +1537,7 @@
         $('directoryGrid').replaceChildren(...data.map(stream => {
           const card = el('button', 'panel stream-card');
           const thumb = el('div', 'thumb', '●');
-          thumb.append(el('span', 'pill pill-live', 'LIVE'));
+          thumb.append(el('span', stream.stream_mode === 'watch_together' ? 'pill pill-party' : 'pill pill-live', stream.stream_mode === 'watch_together' ? 'WATCH PARTY' : 'LIVE'));
           const body = el('div', 'card-body');
           body.append(
             el('h3', '', stream.title || 'Live Gameplay'),
@@ -1468,10 +1554,19 @@
         $('title').textContent = stream.title || 'Live Gameplay';
         $('streamer').textContent = `@${stream.username}`;
         $('creatorPill').textContent = `@${stream.username}`;
+        if (stream.stream_mode === 'watch_together') $('creatorPill').title = 'WATCH PARTY • SYNCED CINEMA';
         $('pro').hidden = !stream.is_pro;
         $('game').textContent = stream.game || 'Gaming';
         $('quality').textContent = stream.quality || '720p 60fps';
         $('viewers').textContent = `${Number(stream.viewer_count || 0)} viewers`;
+        const party = stream.stream_mode === 'watch_together';
+        $('partyBar').hidden = !party;
+        $('partyQueue').hidden = !party;
+        $('partyReactions').hidden = !party;
+        $('statsHud').hidden = party ? true : $('statsHud').hidden;
+        $('menuStats').hidden = party;
+        ui.querySelector('.pill-live').textContent = party ? 'WATCH PARTY' : '● LIVE';
+        ui.querySelector('.pill-live').style.background = party ? 'linear-gradient(90deg,#7C3AED,#C026D3)' : '#FF4655';
         if (stream.stream_mode === 'watch_together' && stream.watch_url) {
           const host = $('watchTogether');
           host.hidden = false;
@@ -1512,6 +1607,10 @@
             if (partyVideo && payload.action === 'pause') partyVideo.pause();
             if (partyVideo && payload.action === 'play') partyVideo.play().catch(() => {});
           }
+          $('partySync').textContent = `Synced • ${payload.action === 'pause' ? 'Paused' : 'Host Controls'} • ${Math.round(payload.currentTime || 0)}s`;
+        });
+        room.on('broadcast', { event: 'watch-reaction' }, ({ payload }) => {
+          if (payload?.emoji) floatReaction(payload.emoji);
         });
         // Lets the broadcaster drop this connection instead of reporting it as lost.
         sayGoodbye = () => send('bye');
@@ -1549,20 +1648,19 @@
         channels.push(room);
       }
 
-      function addMessage({ user_id, username, text } = {}) {
+      function addMessage({ user_id, username, level, hype_points, name_color, name_glow, name_font, text } = {}) {
         const row = el('div');
         const name = el('strong', '', username);
         const meta = user?.user_metadata || {};
-        if (meta.username === username) {
-          const level = Math.max(1, Number(meta.level || 1));
-          const badge = el('span', 'level-badge', `[LVL ${level}]`);
-          name.style.color = level >= 3 && meta.name_color ? meta.name_color : '#06B6D4';
-          if (level >= 5 && meta.name_glow) name.style.textShadow = '0 0 8px currentColor';
-          if (level >= 7 && meta.name_font) name.style.fontFamily = meta.name_font === 'Mono' ? 'JetBrains Mono, monospace' : meta.name_font;
-          row.append(name, badge);
-        } else {
-          row.append(name);
+        const effectiveLevel = Math.max(1, Number(level || meta.level || 1));
+        const badge = el('span', 'level-badge', `[LVL ${effectiveLevel}]${hype_points !== undefined ? ` · ${hype_points} HP` : ''}`);
+        name.style.color = effectiveLevel >= 3 && (name_color || meta.name_color) ? (name_color || meta.name_color) : '#06B6D4';
+        if (effectiveLevel >= 5 && (name_glow || meta.name_glow)) name.style.textShadow = '0 0 8px currentColor';
+        if (effectiveLevel >= 7 && (name_font || meta.name_font)) {
+          const font = name_font || meta.name_font;
+          name.style.fontFamily = font === 'Mono' ? 'JetBrains Mono, monospace' : font;
         }
+        row.append(name, badge);
         if (user_id === activeStream?.user_id || username.toLowerCase() === activeStream?.username?.toLowerCase()) {
           row.append(el('span', 'streamer-badge', '(Streamer)'));
         }
@@ -1586,7 +1684,19 @@
         if (!account || !text || !channel) return;
         $('chatInput').value = '';
         try {
-          const payload = { user_id: account.id, username: await ensureUsername(), text, timestamp: Date.now() };
+          const profile = await db.from('profiles').select('xp,level,hype_points,name_color,name_glow,name_font').eq('id', account.id).maybeSingle();
+          const xp = Number(profile.data?.xp ?? 0);
+          const payload = {
+            user_id: account.id,
+            username: await ensureUsername(),
+            level: Math.max(1, Number(profile.data?.level ?? Math.floor(xp / 250) + 1)),
+            hype_points: Number(profile.data?.hype_points ?? 0),
+            name_color: profile.data?.name_color || '#06B6D4',
+            name_glow: !!profile.data?.name_glow,
+            name_font: profile.data?.name_font || 'Inter',
+            text,
+            timestamp: Date.now()
+          };
           if (chat !== channel) return; // switched streams meanwhile
           channel.send({ type: 'broadcast', event: 'chat', payload });
           addMessage(payload); // broadcasts are not echoed back to the sender
@@ -1673,6 +1783,29 @@
       $('chatSend').onclick = sendChat;
       $('chatInput').onkeydown = event => { if (event.key === 'Enter') sendChat(); };
       $('unlockAudio').onclick = playWithSound;
+      $('partyQueueAdd').onclick = () => {
+        const url = $('partyQueueInput').value.trim();
+        if (!url || !activeStream) return;
+        const queue = Array.isArray(activeStream.watch_queue) ? activeStream.watch_queue : [];
+        activeStream.watch_queue = [...queue, url];
+        activeStream.watch_url = url;
+        db.from('live_streams').update({ watch_queue: activeStream.watch_queue, watch_url: url }).eq('user_id', activeStream.user_id);
+        renderPartyQueue(activeStream);
+        $('partyQueueInput').value = '';
+      };
+      $('partyReactions').querySelectorAll('[data-reaction]').forEach(button => {
+        button.onclick = () => {
+          floatReaction(button.dataset.reaction);
+          const stream = activeStream;
+          if (stream) {
+            db.channel(`live-room-${stream.user_id}`).send({
+              type: 'broadcast',
+              event: 'watch-reaction',
+              payload: { emoji: button.dataset.reaction, timestamp: Date.now() }
+            });
+          }
+        };
+      });
       $('creatorPill').onclick = openProfile;
       $('profileClose').onclick = closeProfile;
       $('profileGuest').onclick = () => openAuth(false);
