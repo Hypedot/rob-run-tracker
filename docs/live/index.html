@@ -514,7 +514,23 @@
         const text = document.createElement('p');
         text.className = 'text-gray-300 mt-1';
         text.textContent = message.text;
-        row.append(name, text);
+        // Streamer / Mod badges
+        const isStreamer = message.user_id === (activeStream?.user_id) || message.role === 'streamer';
+        const isMod = message.role === 'mod' || message.role === 'moderator' || message.moderator;
+        row.append(name);
+        if (isStreamer) {
+          const b = document.createElement('span');
+          b.className = 'ml-1.5 px-1.5 py-px rounded bg-cyan/15 text-[10px] font-bold text-cyan';
+          b.textContent = '(Streamer)';
+          row.append(b);
+        }
+        if (isMod && !isStreamer) {
+          const b = document.createElement('span');
+          b.className = 'ml-1.5 px-1.5 py-px rounded bg-cyan/15 text-[10px] font-bold text-cyan';
+          b.textContent = 'Mod';
+          row.append(b);
+        }
+        row.append(text);
         chatMessagesEl.appendChild(row);
       }
       chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
@@ -552,8 +568,9 @@
       void load();
       return {
         async send(text) {
-          const { error } = await db.rpc('send_live_chat', { p_streamer_id: streamerId, p_text: text });
+          const { data, error } = await db.rpc('send_live_chat', { p_streamer_id: streamerId, p_text: text });
           if (error) throw new Error(error.message || 'The server did not answer');
+          if (data) add(Array.isArray(data) ? data : [data]);
         },
         close() {
           closed = true;
