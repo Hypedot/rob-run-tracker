@@ -227,6 +227,7 @@
     let generation = 0;
     let chat = null;
     let chatMessages = [];
+    let offlinePoll = null;
     // Server checks p_client_id against ^[a-z0-9-]{1,100}$.
     const viewerId = `viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`.toLowerCase();
 
@@ -299,6 +300,7 @@
     }
 
     async function loadDirectory() {
+      stopOfflinePoll();
       directory.classList.remove('hidden');
       theatre.classList.add('hidden');
       offline.classList.add('hidden');
@@ -960,6 +962,27 @@
       activeChat = chat = openLiveChat(db, stream.user_id, setChatMessages);
     }
 
+    // While the offline screen is up, check every 3s whether the streamer went
+    // live so the page can switch into the player without a manual refresh.
+    function stopOfflinePoll() {
+      if (offlinePoll) { clearInterval(offlinePoll); offlinePoll = null; }
+    }
+
+    function startOfflinePoll() {
+      stopOfflinePoll();
+      if (!requestedUsername) return;
+      offlinePoll = setInterval(async () => {
+        if (!requestedUsername) { stopOfflinePoll(); return; }
+        const { data } = await db.from('live_streams').select('user_id')
+          .ilike('username', escapeLike(requestedUsername))
+          .eq('is_live', true).maybeSingle();
+        if (data) {
+          stopOfflinePoll();
+          void loadRequestedStream();
+        }
+      }, 3000);
+    }
+
     function subscribeStreamUpdates(stream) {
       streamUpdateChannel = db.channel(`live-stream-${stream.user_id}`)
         .on('postgres_changes', {
@@ -972,6 +995,7 @@
             theatre.classList.add('hidden');
             offline.classList.remove('hidden');
             document.getElementById('offlineTitle').textContent = `@${requestedUsername} is currently offline`;
+            startOfflinePoll();
           } else {
             activeStream = next;
             document.getElementById('viewerBadge').textContent = `${Number(next.viewer_count || 0)} viewers`;
@@ -984,6 +1008,7 @@
       directory.classList.add('hidden');
       theatre.classList.add('hidden');
       offline.classList.add('hidden');
+      stopOfflinePoll();
       cleanupStream();
       clearStatus();
 
@@ -995,6 +1020,7 @@
       if (!data || data.is_live !== true) {
         offline.classList.remove('hidden');
         document.getElementById('offlineTitle').textContent = `@${requestedUsername} is currently offline`;
+        startOfflinePoll();
         return;
       }
 
