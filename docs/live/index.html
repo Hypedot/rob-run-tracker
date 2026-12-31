@@ -544,7 +544,8 @@
     }
 
     const CHAT_COLUMNS = 'id,user_id,username,text,created_at,look,removed';
-    const CHAT_POLL_MS = 2500;
+    // Poll every 2.5s until realtime is SUBSCRIBED, then drop to a 20s safety net.
+    const CHAT_POLL_MS = 2500, CHAT_POLL_CONNECTED_MS = 20000;
 
     function openLiveChat(db, streamerId, setMessages) {
       let closed = false;
@@ -552,6 +553,8 @@
       const removed = new Set();
       // Highest message id seen, so the poll only asks for rows it has not merged yet.
       let lastId = 0;
+      let connected = false;
+      let nextPoll = 0;
       const track = rows => {
         for (const row of rows) if (typeof row?.id === 'number') lastId = Math.max(lastId, row.id);
       };
@@ -576,7 +579,11 @@
           .order('id', { ascending: false }).limit(SHOWN);
         if (data) add(data);
       };
-      const timer = setInterval(() => { if (!closed) void poll().catch(() => {}); }, CHAT_POLL_MS);
+      const timer = setInterval(() => {
+        if (closed || Date.now() < nextPoll) return;
+        nextPoll = Date.now() + (connected ? CHAT_POLL_CONNECTED_MS : 0);
+        void poll().catch(() => {});
+      }, CHAT_POLL_MS);
       const rows = { schema: 'public', table: 'live_chat_messages', filter: `streamer_id=eq.${streamerId}` };
       const channel = db.channel(`live-chat-${streamerId}`)
         .on('postgres_changes', { event: 'INSERT', ...rows }, ({ new: row }) => {
@@ -584,9 +591,11 @@
         })
         .on('postgres_changes', { event: 'UPDATE', ...rows }, ({ new: row }) => add([row]))
         .on('system', {}, message => {
-          if (message?.extension === 'postgres_changes' && message.status === 'ok') void load();
+          if (message?.extension !== 'postgres_changes') return;
+          connected = message.status === 'ok';
+          if (connected) void load();
         });
-      void Promise.resolve(db.realtime.setAuth()).then(() => { if (!closed) channel.subscribe(); });
+      void Promise.resolve(db.realtime.setAuth()).then(() => { if (!closed) channel.subscribe(status => { if (status !== 'SUBSCRIBED') connected = false; }); });
       void load();
       return {
         async send(text) {
